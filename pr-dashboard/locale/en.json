@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pull request dashboard",
+    "description": "Lists the open pull requests you created and the pull requests where your review is requested (GitHub) or you are assigned as reviewer (GitLab), across GitHub, GitLab, and self-managed servers. Open Pull requests in the sidebar, then add each server with its URL and a personal access token. One account is supported per server. Tokens are stored on the Host through the credentials store and never sent back to the browser. The dashboard polls GitHub/GitLab on demand and shows at most 300 pull requests per server in each list; it does not push notifications or compute required-approver rules."
+  }
+}

@@ -1,0 +1,239 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apply } from '../index.js';
+
+function createContext() {
+  const records = new Map();
+  const routes = new Map();
+  let tool;
+  const ctx = {
+    credentials: {
+      async listRecords() {
+        return [...records.entries()].map(([key, record]) => ({ key, kind: record.kind }));
+      },
+      async readRecord(key) {
+        return records.get(key);
+      },
+      async modifyRecord(key, mutate) {
+        const next = await mutate(records.get(key));
+        if (next !== undefined) records.set(key, next);
+        return records.get(key);
+      },
+      async deleteRecord(key) {
+        records.delete(key);
+      },
+    },
+    connection: {
+      requestRejection() {
+        return undefined;
+      },
+    },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route);
+        return () => { routes.delete(route.path); };
+      },
+    },
+    tools: {
+      register(definition) {
+        tool = definition;
+        return () => {};
+      },
+    },
+    effect(callback) {
+      callback();
+    },
+  };
+  return { ctx, records, routes, getTool: () => tool };
+}
+
+function makeRequest(method, url, body, headers = {}) {
+  const request = { method, url, headers };
+  request[Symbol.asyncIterator] = async function* iterate() {
+    if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  };
+  return request;
+}
+
+function makeResponse() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: '',
+    setHeader(name, value) {
+      this.headers[name.toLowerCase()] = value;
+    },
+    end(body) {
+      this.body = body === undefined ? '' : String(body);
+    },
+  };
+}
+
+async function callRoute(route, request) {
+  const response = makeResponse();
+  await route.handler(request, response);
+  return response;
+}
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function overviewFixture() {
+  return {
+    data: {
+      viewer: { login: 'octo' },
+      authored: {
+        issueCount: 1,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [{
+          __typename: 'PullRequest',
+          number: 12,
+          title: 'Add the panel',
+          url: 'https://ghe.acme.com/acme/widgets/pull/12',
+          isDraft: false,
+          reviewDecision: 'APPROVED',
+          mergeStateStatus: 'CLEAN',
+          updatedAt: '2026-12-17T10:00:00Z',
+          createdAt: '2026-12-16T10:00:00Z',
+          author: { login: 'octo' },
+          repository: { nameWithOwner: 'acme/widgets' },
+        }],
+      },
+      requested: {
+        issueCount: 1,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [{
+          __typename: 'PullRequest',
+          number: 9,
+          title: 'Fix the bug',
+          url: 'https://ghe.acme.com/acme/widgets/pull/9',
+          isDraft: false,
+          reviewDecision: 'REVIEW_REQUIRED',
+          mergeStateStatus: 'BLOCKED',
+          updatedAt: '2026-12-17T11:00:00Z',
+          createdAt: '2026-12-15T10:00:00Z',
+          author: { login: 'alice' },
+          repository: { nameWithOwner: 'acme/widgets' },
+        }],
+      },
+    },
+  };
+}
+
+test('Host registers the panel routes and the shared agent tool', async () => {
+  const { ctx, routes, getTool } = createContext();
+  apply(ctx);
+  assert.equal(routes.has('/api/pr-dashboard/overview'), true);
+  assert.equal(routes.has('/api/pr-dashboard/hosts'), true);
+  const tool = getTool();
+  assert.equal(tool.name, 'pr_dashboard');
+  assert.equal(typeof tool.execute, 'function');
+  assert.deepEqual(tool.parameters.properties.refresh.type, 'boolean');
+
+  let response = await callRoute(routes.get('/api/pr-dashboard/overview'),
+    makeRequest('GET', '/api/pr-dashboard/overview'));
+  assert.equal(response.statusCode, 200);
+  let overview = JSON.parse(response.body);
+  assert.deepEqual(overview.hosts, []);
+  assert.deepEqual(overview.authored, []);
+  assert.deepEqual(overview.reviewRequested, []);
+  const toolOverview = JSON.parse(await tool.execute({}, { signal: new AbortController().signal }));
+  assert.deepEqual(toolOverview.hosts, []);
+
+  response = await callRoute(routes.get('/api/pr-dashboard/overview'),
+    makeRequest('POST', '/api/pr-dashboard/overview'));
+  assert.equal(response.statusCode, 405);
+});
+
+test('routes reject untrusted or unauthenticated requests', async () => {
+  const { ctx, routes } = createContext();
+  ctx.connection.requestRejection = () => 401;
+  apply(ctx);
+  const response = await callRoute(routes.get('/api/pr-dashboard/overview'),
+    makeRequest('GET', '/api/pr-dashboard/overview'));
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.body, '');
+});
+
+test('a saved host, overview, cache, tool, and deletion stay consistent without leaking tokens', async () => {
+  const { ctx, records, routes, getTool } = createContext();
+  apply(ctx);
+  const tool = getTool();
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url.href);
+    if (url.href === 'https://ghe.acme.com/api/v3/user') return jsonResponse({ login: 'octo' });
+    if (url.href === 'https://ghe.acme.com/api/graphql') return jsonResponse(overviewFixture());
+    throw new Error('unexpected URL ' + url.href);
+  };
+  try {
+    let response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
+      'POST', '/api/pr-dashboard/hosts',
+      { action: 'save', provider: 'github', baseUrl: 'https://ghe.acme.com', token: 'secret-token' },
+      { 'content-type': 'application/json' },
+    ));
+    assert.equal(response.statusCode, 200);
+    let payload = JSON.parse(response.body);
+    assert.equal(payload.ok, true);
+    assert.equal(payload.host.account, 'octo');
+    assert.equal(payload.host.provider, 'github');
+    assert.equal(JSON.stringify(payload).includes('secret-token'), false);
+    assert.equal(records.has('pr-dashboard/github-ghe-acme-com'), true);
+    assert.equal(records.get('pr-dashboard/github-ghe-acme-com').payload.token, 'secret-token');
+
+    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest(
+      'GET', '/api/pr-dashboard/overview?refresh=1'));
+    assert.equal(response.statusCode, 200);
+    const overview = JSON.parse(response.body);
+    assert.equal(overview.hosts.length, 1);
+    assert.equal(overview.hosts[0].account, 'octo');
+    assert.equal(overview.authored.length, 1);
+    assert.equal(overview.reviewRequested.length, 1);
+    assert.equal(overview.authored[0].hostLabel, 'ghe.acme.com');
+    assert.equal(overview.authored[0].status, 'ready');
+    assert.equal(JSON.stringify(overview).includes('secret-token'), false);
+    const graphqlCalls = calls.filter(url => url === 'https://ghe.acme.com/api/graphql').length;
+    assert.equal(graphqlCalls, 1);
+
+    const toolResult = JSON.parse(await tool.execute({}, { signal: new AbortController().signal }));
+    assert.equal(toolResult.authored.length, 1);
+    assert.equal(toolResult.hosts[0].id, 'github-ghe-acme-com');
+    assert.equal(JSON.stringify(toolResult).includes('secret-token'), false);
+    const graphqlCallsAfterTool = calls.filter(url => url === 'https://ghe.acme.com/api/graphql').length;
+    assert.equal(graphqlCallsAfterTool, graphqlCalls, 'the tool reuses the cached overview');
+
+    response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
+      'POST', '/api/pr-dashboard/hosts', { action: 'delete', id: 'github-ghe-acme-com' },
+      { 'content-type': 'application/json' },
+    ));
+    assert.equal(response.statusCode, 200);
+    assert.equal(records.size, 0);
+    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest(
+      'GET', '/api/pr-dashboard/overview'));
+    assert.deepEqual(JSON.parse(response.body).hosts, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('host writes require JSON, a known action, and a token when no saved one exists', async () => {
+  const { ctx, routes } = createContext();
+  apply(ctx);
+  const route = routes.get('/api/pr-dashboard/hosts');
+  let response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'save' }, { 'content-type': 'text/plain' }));
+  assert.equal(response.statusCode, 415);
+  response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'nope' }, { 'content-type': 'application/json' }));
+  assert.equal(response.statusCode, 400);
+  response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'save', provider: 'github', baseUrl: '' }, { 'content-type': 'application/json' }));
+  assert.equal(response.statusCode, 400);
+  assert.equal(JSON.parse(response.body).error.code, 'token_required');
+  response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'save', provider: 'bitbucket' }, { 'content-type': 'application/json' }));
+  assert.equal(response.statusCode, 400);
+  assert.equal(JSON.parse(response.body).error.code, 'invalid_provider');
+});
