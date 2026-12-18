@@ -237,3 +237,61 @@ test('host writes require JSON, a known action, and a token when no saved one ex
   assert.equal(response.statusCode, 400);
   assert.equal(JSON.parse(response.body).error.code, 'invalid_provider');
 });
+
+test('a host mutation during an in-flight overview prevents caching the stale snapshot', async () => {
+  const { ctx, records, routes } = createContext();
+  records.set('pr-dashboard/github-ghe-acme-com', {
+    kind: 'grant',
+    payload: {
+      v: 1,
+      provider: 'github',
+      baseUrl: 'https://ghe.acme.com',
+      label: 'ghe.acme.com',
+      account: 'octo',
+      token: 'secret-token',
+    },
+  });
+  apply(ctx);
+  const originalFetch = globalThis.fetch;
+  let resolveOverview;
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  let graphqlCalls = 0;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.href !== 'https://ghe.acme.com/api/graphql') throw new Error('unexpected URL ' + url.href);
+    graphqlCalls += 1;
+    if (graphqlCalls === 1) {
+      markStarted();
+      return new Promise(resolve => {
+        resolveOverview = () => resolve(jsonResponse(overviewFixture()));
+      });
+    }
+    return jsonResponse(overviewFixture());
+  };
+  try {
+    const pending = callRoute(routes.get('/api/pr-dashboard/overview'),
+      makeRequest('GET', '/api/pr-dashboard/overview'));
+    await started;
+    const removed = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
+      'POST', '/api/pr-dashboard/hosts',
+      { action: 'delete', id: 'github-ghe-acme-com' },
+      { 'content-type': 'application/json' },
+    ));
+    assert.equal(removed.statusCode, 200);
+    resolveOverview();
+    const first = await pending;
+    assert.equal(first.statusCode, 200);
+    assert.equal(JSON.parse(first.body).hosts.length, 1);
+
+    const second = await callRoute(routes.get('/api/pr-dashboard/overview'),
+      makeRequest('GET', '/api/pr-dashboard/overview'));
+    assert.equal(second.statusCode, 200);
+    const overview = JSON.parse(second.body);
+    assert.deepEqual(overview.hosts, []);
+    assert.equal(overview.cached, false);
+    assert.equal(graphqlCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

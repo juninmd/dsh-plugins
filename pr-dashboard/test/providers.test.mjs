@@ -306,3 +306,117 @@ test('credential validation reads the provider account with the configured token
   });
   assert.deepEqual(await validateCredential({ provider: 'gitlab', baseUrl: 'https://gitlab.acme.com', token: 'secret-token' }, gitlabFetch), { account: 'me' });
 });
+
+test('request timeout and cancellation cover reading the response body', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let abortSeen = false;
+  const hangingFetch = async (url, init) => ({
+    ok: true,
+    status: 200,
+    headers: new Headers(),
+    text: () => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        abortSeen = true;
+        reject(new DOMException('Aborted', 'AbortError'));
+      }, { once: true });
+    }),
+  });
+  const pending = fetchHostPullRequests(githubHost, { fetchImpl: hangingFetch });
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(15_000);
+  await assert.rejects(
+    pending,
+    error => error instanceof ProviderError && error.code === 'timeout',
+  );
+  assert.equal(abortSeen, true);
+  t.mock.timers.reset();
+
+  const controller = new AbortController();
+  const pendingAbort = fetchHostPullRequests(githubHost, { fetchImpl: hangingFetch, signal: controller.signal });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(
+    pendingAbort,
+    error => error instanceof ProviderError && error.code === 'aborted',
+  );
+});
+
+test('GitLab authored and review lists are fetched in parallel', async () => {
+  const started = [];
+  let releaseBoth;
+  const gate = new Promise(resolve => { releaseBoth = resolve; });
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; releaseBoth(); }, 500);
+  const fetchImpl = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/v4/user')) return jsonResponse({ username: 'me' });
+    started.push(url.searchParams.get('scope'));
+    if (started.length === 2) releaseBoth();
+    await gate;
+    return jsonResponse([], 200, { 'x-next-page': '' });
+  };
+  try {
+    const result = await fetchHostPullRequests(gitlabHost, { fetchImpl });
+    assert.equal(timedOut, false, 'both GitLab lists should start before either completes');
+    assert.deepEqual(started.sort(), ['all', 'created_by_me']);
+    assert.deepEqual(result.authored, []);
+    assert.deepEqual(result.reviewRequested, []);
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
+test('GitHub second pages for authored and review lists are fetched in parallel', async () => {
+  const started = [];
+  let releaseBoth;
+  const gate = new Promise(resolve => { releaseBoth = resolve; });
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; releaseBoth(); }, 500);
+  const fetchImpl = async (input, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('query PullRequests(')) {
+      return jsonResponse({
+        data: {
+          viewer: { login: 'octo' },
+          authored: { issueCount: 2, pageInfo: { hasNextPage: true, endCursor: 'a1' }, nodes: [] },
+          requested: { issueCount: 2, pageInfo: { hasNextPage: true, endCursor: 'r1' }, nodes: [] },
+        },
+      });
+    }
+    assert.match(body.query, /MorePullRequests/);
+    started.push(body.variables.after);
+    if (started.length === 2) releaseBoth();
+    await gate;
+    return jsonResponse({
+      data: {
+        search: {
+          issueCount: 2,
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [{
+            __typename: 'PullRequest',
+            number: body.variables.after === 'a1' ? 1 : 2,
+            title: 'PR ' + body.variables.after,
+            url: 'https://ghe.acme.com/a/b/pull/' + (body.variables.after === 'a1' ? 1 : 2),
+            isDraft: false,
+            reviewDecision: 'REVIEW_REQUIRED',
+            mergeStateStatus: 'BLOCKED',
+            updatedAt: '2026-12-17T10:00:00Z',
+            createdAt: '2026-12-17T09:00:00Z',
+            author: { login: 'octo' },
+            repository: { nameWithOwner: 'a/b' },
+          }],
+        },
+      },
+    });
+  };
+  try {
+    const result = await fetchHostPullRequests(githubHost, { fetchImpl });
+    assert.equal(timedOut, false, 'both GitHub second pages should start before either completes');
+    assert.deepEqual(started.sort(), ['a1', 'r1']);
+    assert.equal(result.authored.length, 1);
+    assert.equal(result.reviewRequested.length, 1);
+    assert.deepEqual(result.truncated, { authored: true, reviewRequested: true });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
