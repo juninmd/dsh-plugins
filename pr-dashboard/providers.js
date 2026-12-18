@@ -147,7 +147,7 @@ function networkDetail(error) {
   return message === '' ? 'The server could not be reached.' : `Network error: ${message}`;
 }
 
-function fetchWithDeadline(url, init, fetchImpl, signal) {
+function fetchWithDeadline(url, init, fetchImpl, signal, consume) {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -159,10 +159,20 @@ function fetchWithDeadline(url, init, fetchImpl, signal) {
     if (signal.aborted) controller.abort();
     else signal.addEventListener('abort', onAbort, { once: true });
   }
-  return Promise.resolve().then(() => fetchImpl(url, { ...init, signal: controller.signal }))
+  // The deadline and cancellation cover the full exchange, including reading
+  // the response body, so a stalled body cannot hang a request indefinitely.
+  return Promise.resolve()
+    .then(async () => {
+      const response = await fetchImpl(url, { ...init, signal: controller.signal });
+      return consume(response);
+    })
     .catch((error) => {
+      if (error instanceof ProviderError) throw error;
       if (timedOut) throw new ProviderError('timeout', 'The provider did not respond in time.');
       if (signal !== undefined && signal.aborted) {
+        throw new ProviderError('aborted', 'The request was cancelled.');
+      }
+      if (error && typeof error === 'object' && error.name === 'AbortError') {
         throw new ProviderError('aborted', 'The request was cancelled.');
       }
       throw new ProviderError('network', networkDetail(error));
@@ -201,7 +211,8 @@ async function readJson(response, label) {
   let text;
   try {
     text = await response.text();
-  } catch {
+  } catch (error) {
+    if (error && typeof error === 'object' && error.name === 'AbortError') throw error;
     throw new ProviderError('network', 'The response could not be read.');
   }
   if (text === '') throw new ProviderError('invalid_response', `${label} returned an empty response.`);
@@ -213,9 +224,10 @@ async function readJson(response, label) {
 }
 
 async function requestJson(url, init, fetchImpl, signal, label) {
-  const response = await fetchWithDeadline(url, init, fetchImpl, signal);
-  if (!response.ok) throw statusError(response);
-  return readJson(response, label);
+  return fetchWithDeadline(url, init, fetchImpl, signal, async (response) => {
+    if (!response.ok) throw statusError(response);
+    return readJson(response, label);
+  });
 }
 
 async function githubViewer(providerHost, token, fetchImpl, signal) {
@@ -402,13 +414,14 @@ const GITHUB_MORE_QUERY = `
 
 async function githubGraphql(host, token, query, variables, fetchImpl, signal) {
   const { graphqlUrl } = profileFor('github', host.baseUrl);
-  const response = await fetchWithDeadline(graphqlUrl, {
+  const body = await fetchWithDeadline(graphqlUrl, {
     method: 'POST',
     headers: { ...githubHeaders(token), 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables }),
-  }, fetchImpl, signal);
-  if (!response.ok) throw statusError(response);
-  const body = await readJson(response, 'GitHub');
+  }, fetchImpl, signal, async (response) => {
+    if (!response.ok) throw statusError(response);
+    return readJson(response, 'GitHub');
+  });
   const errors = body && Array.isArray(body.errors) ? body.errors : [];
   if (errors.length > 0) {
     const first = errors.find(entry => entry && typeof entry === 'object');
@@ -472,12 +485,14 @@ async function fetchGitHubHost(host, fetchImpl, signal) {
   if (viewerLogin === undefined || viewerLogin === '') {
     throw new ProviderError('invalid_response', 'GitHub did not return the signed-in account.');
   }
-  const authored = await collectGitHubSearch(
-    data.authored, 'is:pr is:open author:@me', host, host.token, 'authored', viewerLogin, fetchImpl, signal,
-  );
-  const requested = await collectGitHubSearch(
-    data.requested, 'is:pr is:open review-requested:@me', host, host.token, 'reviewRequested', viewerLogin, fetchImpl, signal,
-  );
+  const [authored, requested] = await Promise.all([
+    collectGitHubSearch(
+      data.authored, 'is:pr is:open author:@me', host, host.token, 'authored', viewerLogin, fetchImpl, signal,
+    ),
+    collectGitHubSearch(
+      data.requested, 'is:pr is:open review-requested:@me', host, host.token, 'reviewRequested', viewerLogin, fetchImpl, signal,
+    ),
+  ]);
   return {
     account: viewerLogin,
     authored: authored.items,
@@ -489,14 +504,15 @@ async function fetchGitHubHost(host, fetchImpl, signal) {
 async function gitlabList(apiBase, token, params, fetchImpl, signal) {
   const url = new URL(`${apiBase}/merge_requests`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
-  const response = await fetchWithDeadline(url.toString(), { headers: gitlabHeaders(token) }, fetchImpl, signal);
-  if (!response.ok) throw statusError(response);
-  const json = await readJson(response, 'GitLab');
-  if (!Array.isArray(json)) {
-    throw new ProviderError('invalid_response', 'GitLab returned an unexpected merge request list.');
-  }
-  const next = response.headers.get('x-next-page') || '';
-  return { items: json, next };
+  return fetchWithDeadline(url.toString(), { headers: gitlabHeaders(token) }, fetchImpl, signal, async (response) => {
+    if (!response.ok) throw statusError(response);
+    const json = await readJson(response, 'GitLab');
+    if (!Array.isArray(json)) {
+      throw new ProviderError('invalid_response', 'GitLab returned an unexpected merge request list.');
+    }
+    const next = response.headers.get('x-next-page') || '';
+    return { items: json, next };
+  });
 }
 
 async function collectGitLab(host, token, baseParams, fetchImpl, signal) {
@@ -533,19 +549,21 @@ async function collectGitLab(host, token, baseParams, fetchImpl, signal) {
 
 async function fetchGitLabHost(host, fetchImpl, signal) {
   const username = await gitlabUser(host, host.token, fetchImpl, signal);
-  const authored = await collectGitLab(host, host.token, {
-    scope: 'created_by_me',
-    state: 'opened',
-    order_by: 'updated_at',
-    sort: 'desc',
-  }, fetchImpl, signal);
-  const requested = await collectGitLab(host, host.token, {
-    scope: 'all',
-    state: 'opened',
-    reviewer_username: username,
-    order_by: 'updated_at',
-    sort: 'desc',
-  }, fetchImpl, signal);
+  const [authored, requested] = await Promise.all([
+    collectGitLab(host, host.token, {
+      scope: 'created_by_me',
+      state: 'opened',
+      order_by: 'updated_at',
+      sort: 'desc',
+    }, fetchImpl, signal),
+    collectGitLab(host, host.token, {
+      scope: 'all',
+      state: 'opened',
+      reviewer_username: username,
+      order_by: 'updated_at',
+      sort: 'desc',
+    }, fetchImpl, signal),
+  ]);
   const authoredItems = authored.items.map(mr => toGitLabItem(mr, host)).filter(item => item !== null);
   const requestedItems = requested.items.map(mr => toGitLabItem(mr, host)).filter(item => item !== null);
   return {

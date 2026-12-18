@@ -27,6 +27,7 @@ export function apply(ctx) {
   const webServer = ctx.webServer;
 
   let cache = null;
+  let revision = 0;
 
   function grantPayload(record) {
     if (!record || record.kind !== 'grant' || !record.payload || typeof record.payload !== 'object') return null;
@@ -99,6 +100,7 @@ export function apply(ctx) {
     if (!force && cache !== null && Date.now() - cache.at < CACHE_TTL_MS) {
       return { ...cache.data, cached: true };
     }
+    const startedRevision = revision;
     const hosts = await readHosts();
     const results = await Promise.all(hosts.map(async (host) => {
       try {
@@ -145,7 +147,7 @@ export function apply(ctx) {
       fetchedAt: new Date().toISOString(),
       cached: false,
     };
-    cache = { at: Date.now(), data };
+    if (revision === startedRevision) cache = { at: Date.now(), data };
     return data;
   }
 
@@ -192,6 +194,7 @@ export function apply(ctx) {
     if (sourceKey !== null && sourceKey !== targetKey) {
       await credentials.deleteRecord(sourceKey);
     }
+    revision += 1;
     cache = null;
     return publicHost({ id: nextId, provider, baseUrl, label: displayLabel, account });
   }
@@ -199,6 +202,7 @@ export function apply(ctx) {
   async function deleteHost(body) {
     const id = hostIdOrThrow(body.id);
     await credentials.deleteRecord(`${SCOPE}/${id}`);
+    revision += 1;
     cache = null;
     return { ok: true };
   }
