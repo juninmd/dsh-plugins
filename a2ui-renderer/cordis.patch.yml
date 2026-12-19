@@ -1,0 +1,3 @@
+- insert:
+    - id: a2ui-renderer
+      name: '@local/a2ui-renderer'

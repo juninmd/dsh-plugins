@@ -1,0 +1,19 @@
+# MCP Client (`@local/mcp-client`)
+
+Model Context Protocol (**2026-07-28** stateless core) client plugin for DeepSeek Harness, with optional **2025-11-25** legacy compatibility.
+
+## Features
+
+- **Stateless HTTP core (`2026-07-28`)**: sends `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: <method>` on every request without mandatory `initialize` or `Mcp-Session-Id`.
+- **Legacy fallback (`2025-11-25`)**: per-server option that performs `initialize` + `notifications/initialized` and forwards `Mcp-Session-Id`.
+- **Tasks Extension (`io.modelcontextprotocol/tasks`, SEP-2663)**: poll-based `tasks/get`, `tasks/update` (for `input_required`), and cooperative `tasks/cancel`, plus `-32021` extension-required error handling.
+- **MCP Apps Extension (`io.modelcontextprotocol/ui`, SEP-1865)**: detects `_meta.ui.resourceUri` (and early `_meta['ui/resourceUri']`), validates `ui://` URIs and `text/html;profile=mcp-app` MIME type, and renders HTML strictly inside a sandboxed `<iframe sandbox="allow-scripts" referrerPolicy="no-referrer">`.
+- **Streamable HTTP & ETag caching**: parses JSON and `text/event-stream` responses and sends `If-None-Match` for cacheable read methods (`tools/list`, `resources/list`, `resources/read`, `prompts/list`).
+- **Secure credentials**: bearer tokens stay in the Host `credentials` store (`mcp-client/<serverId>`) and are never returned to the browser.
+- **Agent tools**: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
+
+## Testing
+
+```bash
+npm test
+```
