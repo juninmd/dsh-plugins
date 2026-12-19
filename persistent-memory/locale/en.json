@@ -1,0 +1,6 @@
+{
+  "plugin": {
+    "name": "Persistent Bot Memory",
+    "description": "Grok-bot-style persistent persona, long-term memories, recall search, and cross-conversation summaries."
+  }
+}

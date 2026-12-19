@@ -33,18 +33,27 @@ Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional 
 - Tokens stay in the Host `credentials` store and never reach the browser.
 - Agent tools: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
 
+### [Persistent Bot Memory](persistent-memory/README.md)
+
+Grok-bot-style bot **Soul (`SOUL.md`)**, persistent bot persona, long-term memory, and cross-conversation summaries.
+
+- **Bot Soul (`SOUL.md`)**: identity, voice, core values, boundaries, and optional freeform `SOUL.md` markdown override.
+- Stores bot name, tone, default language, and custom instructions across sessions.
+- Categorized memories (`preference`, `fact`, `context`, `instruction`) with tags, importance (`1–5`), pinning, expiration, and deduplication.
+- Weighted recall scoring with compact `promptContext` output, episodic session summaries, atomic disk persistence (`~/.dsh/persistent-memory.json`), JSON export/import, and A2UI Card export.
+- Agent tools: `memory_recall`, `memory_remember`, `memory_forget`, `memory_soul`, `memory_persona`, and `memory_summarize`.
+
 ## Grok-bot Experience Roadmap
 
-Planned follow-up plugins building on the A2UI + MCP foundation:
+Planned follow-up plugins building on the A2UI + MCP + Persistent Memory foundation:
 
-- **Persistent Memory**: cross-conversation notes/preferences store with search and forget tools.
 - **Scheduler / Reminders (cron)**: recurring tasks and alerts that can trigger A2UI approval/notification cards.
 - **Extended GitHub/GitLab Actions**: issues, checks, diffs, comments, and PR review actions beyond the read-only dashboard.
 - **Real-time Web & X Search**: live search tool integration (via API/MCP server) with structured A2UI result cards.
 
 ## Installation
 
-This repository is a collection of standalone plugin packages, one folder per plugin. For a local checkout, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and install from the plugin's folder (for example `pr-dashboard`, `a2ui-renderer`, or `mcp-client`). Installing the folder links it into the active profile.
+This repository is a collection of standalone plugin packages, one folder per plugin. For a local checkout, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and install from the plugin's folder (for example `pr-dashboard`, `a2ui-renderer`, `mcp-client`, or `persistent-memory`). Installing the folder links it into the active profile.
 
 ## Repository layout
 
@@ -52,9 +61,10 @@ This repository is a collection of standalone plugin packages, one folder per pl
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
+persistent-memory/       Persistent bot persona, memory, and session summaries plugin
 ```
 
-All plugins have zero runtime npm dependencies: the client receives React from the DeepSeek Harness module loader, and the Host uses Node's built-in `fetch` and `node:crypto`.
+All plugins have zero runtime npm dependencies: the client receives React from the DeepSeek Harness module loader, and the Host uses Node's built-in `fetch`, `node:fs`, and `node:crypto`.
 
 ## Development
 
@@ -64,6 +74,7 @@ Requires Node.js 20 or newer; no install step is needed.
 npm --prefix pr-dashboard test
 npm --prefix a2ui-renderer test
 npm --prefix mcp-client test
+npm --prefix persistent-memory test
 ```
 
 ## License
