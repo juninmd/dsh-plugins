@@ -5,7 +5,20 @@ import { apply } from '../index.js';
 function createContext() {
   const routes = new Map();
   const tools = new Map();
+  const records = new Map();
   const ctx = {
+    credentials: {
+      async listRecords() {
+        return [...records.entries()].map(([key, rec]) => ({ key, kind: rec.kind }));
+      },
+      async readRecord(key) { return records.get(key); },
+      async modifyRecord(key, mutate) {
+        const next = await mutate(records.get(key));
+        if (next !== undefined) records.set(key, next);
+        return records.get(key);
+      },
+      async deleteRecord(key) { records.delete(key); },
+    },
     connection: { requestRejection: () => undefined },
     webServer: {
       register(route) {
@@ -21,7 +34,7 @@ function createContext() {
     },
     effect(cb) { cb(); },
   };
-  return { ctx, routes, tools };
+  return { ctx, routes, tools, records };
 }
 
 function makeReq(method, url, body) {
@@ -42,11 +55,14 @@ function makeRes() {
   };
 }
 
-test('persistent-memory host registers all 5 tools and serves state/persona/items/summaries', async () => {
+test('persistent-memory host registers all tools, persistent chat, and secure secret cards without leaking values', async () => {
   const { ctx, routes, tools } = createContext();
   apply(ctx, { filePath: null });
 
-  for (const name of ['memory_recall', 'memory_remember', 'memory_forget', 'memory_soul', 'memory_persona', 'memory_summarize']) {
+  for (const name of [
+    'memory_recall', 'memory_remember', 'memory_forget', 'memory_soul', 'memory_persona', 'memory_summarize',
+    'bot_chat_history', 'bot_request_secret', 'bot_has_secret',
+  ]) {
     assert.ok(tools.has(name), `missing tool ${name}`);
   }
 
@@ -76,6 +92,47 @@ test('persistent-memory host registers all 5 tools and serves state/persona/item
     title: 'Sprint 1',
     summary: 'Built A2UI, MCP 2026-07-28, and Persistent Memory.',
   });
+
+  // Persistent chat + /remember shortcut
+  const chatRes = makeRes();
+  await routes.get('/api/memory/chat').handler(
+    makeReq('POST', '/api/memory/chat', { text: '/remember Likes dark mode' }),
+    chatRes,
+  );
+  assert.equal(chatRes.statusCode, 200);
+  assert.equal(JSON.parse(chatRes.body).messages.length, 2);
+
+  // Agent requests a secret card in chat
+  const reqSecret = JSON.parse(await tools.get('bot_request_secret').execute({
+    key: 'OPENAI_API_KEY',
+    label: 'OpenAI Key',
+    reason: 'Needed for search plugin',
+  }));
+  assert.equal(reqSecret.request.status, 'pending');
+
+  // User submits the secret securely through the card
+  const saveSecretRes = makeRes();
+  await routes.get('/api/memory/secrets').handler(
+    makeReq('POST', '/api/memory/secrets', {
+      action: 'save',
+      key: 'OPENAI_API_KEY',
+      label: 'OpenAI Key',
+      value: 'sk-super-secret-value',
+    }),
+    saveSecretRes,
+  );
+  assert.equal(saveSecretRes.statusCode, 200);
+  assert.ok(!saveSecretRes.body.includes('sk-super-secret-value'));
+  assert.equal(JSON.parse(saveSecretRes.body).pending.length, 0);
+
+  // Verify bot_has_secret reports existence without revealing plaintext
+  const hasSecretRaw = await tools.get('bot_has_secret').execute({ key: 'OPENAI_API_KEY' });
+  assert.ok(!hasSecretRaw.includes('sk-super-secret-value'));
+  assert.equal(JSON.parse(hasSecretRaw).exists, true);
+
+  // Verify chat history never contains plaintext secret
+  const historyRaw = await tools.get('bot_chat_history').execute({});
+  assert.ok(!historyRaw.includes('sk-super-secret-value'));
 
   const recalled = JSON.parse(await tools.get('memory_recall').execute({ query: 'Portuguese' }));
   assert.equal(recalled.persona.name, 'Jarvis');

@@ -18,6 +18,8 @@ export const SCHEMA_VERSION = 1;
 export const CATEGORIES = ['preference', 'fact', 'context', 'instruction'];
 export const MAX_MEMORIES = 500;
 export const MAX_SUMMARIES = 100;
+export const MAX_MESSAGES = 300;
+export const MAX_SECRET_REQUESTS = 20;
 export const MAX_CONTENT_LENGTH = 2000;
 export const MAX_INSTRUCTIONS_LENGTH = 4000;
 export const MAX_SOUL_LENGTH = 8000;
@@ -137,6 +139,8 @@ export function createMemoryStore({
     persona: defaultPersona(),
     memories: [],
     summaries: [],
+    messages: [],
+    secretRequests: [],
   };
   let loaded = filePath === null;
   let writeChain = Promise.resolve();
@@ -154,6 +158,8 @@ export function createMemoryStore({
           persona: { ...defaultPersona(), ...(parsed.persona && typeof parsed.persona === 'object' ? parsed.persona : {}) },
           memories: Array.isArray(parsed.memories) ? parsed.memories : [],
           summaries: Array.isArray(parsed.summaries) ? parsed.summaries : [],
+          messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+          secretRequests: Array.isArray(parsed.secretRequests) ? parsed.secretRequests : [],
         };
       }
     } catch (error) {
@@ -576,10 +582,99 @@ export function createMemoryStore({
     return { importedMemories, importedSummaries };
   }
 
+  async function addMessage({ role = 'user', text = '', kind = 'text', meta = null } = {}) {
+    await ensureLoaded();
+    const cleanRole = role === 'assistant' || role === 'system' ? role : 'user';
+    const cleanText = String(text ?? '').trim();
+    if (cleanText === '' && kind === 'text') {
+      throw new MemoryStoreError('content_required', 'Message text cannot be empty.');
+    }
+    const entry = {
+      id: `msg-${crypto.randomBytes(6).toString('hex')}`,
+      role: cleanRole,
+      text: cleanText.slice(0, MAX_CONTENT_LENGTH * 2),
+      kind: typeof kind === 'string' && kind.trim() !== '' ? kind.trim().slice(0, 40) : 'text',
+      meta: meta && typeof meta === 'object' ? structuredClone(meta) : null,
+      createdAt: now(),
+    };
+    state.messages.push(entry);
+    if (state.messages.length > MAX_MESSAGES) {
+      state.messages.splice(0, state.messages.length - MAX_MESSAGES);
+    }
+    await persist();
+    return structuredClone(entry);
+  }
+
+  async function listMessages({ limit = 100 } = {}) {
+    await ensureLoaded();
+    const maxItems = Math.max(1, Math.min(MAX_MESSAGES, Number(limit) || 100));
+    return state.messages.slice(-maxItems).map((m) => structuredClone(m));
+  }
+
+  async function clearMessages() {
+    await ensureLoaded();
+    state.messages = [];
+    await persist();
+    return { ok: true };
+  }
+
+  async function requestSecret({ key, label = '', reason = '' } = {}) {
+    await ensureLoaded();
+    const cleanKey = String(key ?? '').trim().replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 80);
+    if (cleanKey === '') {
+      throw new MemoryStoreError('invalid_secret_key', 'Provide a valid secret key name.');
+    }
+    const existing = state.secretRequests.find((r) => r.key === cleanKey);
+    const ts = now();
+    if (existing) {
+      existing.label = String(label || existing.label || cleanKey).trim().slice(0, 120);
+      existing.reason = String(reason || existing.reason || '').trim().slice(0, 300);
+      existing.status = 'pending';
+      existing.updatedAt = ts;
+      await persist();
+      return structuredClone(existing);
+    }
+    const entry = {
+      key: cleanKey,
+      label: String(label || cleanKey).trim().slice(0, 120),
+      reason: String(reason || '').trim().slice(0, 300),
+      status: 'pending',
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    state.secretRequests.unshift(entry);
+    if (state.secretRequests.length > MAX_SECRET_REQUESTS) {
+      state.secretRequests.length = MAX_SECRET_REQUESTS;
+    }
+    await persist();
+    return structuredClone(entry);
+  }
+
+  async function listSecretRequests({ onlyPending = false } = {}) {
+    await ensureLoaded();
+    const list = onlyPending
+      ? state.secretRequests.filter((r) => r.status === 'pending')
+      : state.secretRequests;
+    return list.map((r) => structuredClone(r));
+  }
+
+  async function resolveSecretRequest(key, status = 'saved') {
+    await ensureLoaded();
+    const cleanKey = String(key ?? '').trim();
+    const item = state.secretRequests.find((r) => r.key === cleanKey);
+    if (!item) return null;
+    item.status = status === 'dismissed' ? 'dismissed' : 'saved';
+    item.updatedAt = now();
+    await persist();
+    return structuredClone(item);
+  }
+
   async function clearAll() {
     await ensureLoaded();
     state.memories = [];
     state.summaries = [];
+    state.messages = [];
+    state.secretRequests = [];
     await persist();
     return { ok: true };
   }
@@ -597,6 +692,12 @@ export function createMemoryStore({
     addSummary,
     deleteSummary,
     listSummaries,
+    addMessage,
+    listMessages,
+    clearMessages,
+    requestSecret,
+    listSecretRequests,
+    resolveSecretRequest,
     buildPromptContext,
     toA2UISurface,
     exportAll,

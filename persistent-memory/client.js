@@ -13,17 +13,41 @@ window.__ModuleLoader__.load({
     const PERSONA_API = '/api/memory/persona';
     const ITEMS_API = '/api/memory/items';
     const SUMMARIES_API = '/api/memory/summaries';
+    const CHAT_API = '/api/memory/chat';
+    const SECRETS_API = '/api/memory/secrets';
 
     const en = {
       panel: 'Bot',
       title: 'Persistent Bot Memory',
-      subtitle: 'Grok-bot-style soul, persistent persona, long-term memories, and cross-conversation history.',
+      subtitle: 'Grok-bot-style persistent chat, soul, persona, long-term memory, and secure secret cards.',
       refresh: 'Refresh',
+      tabChat: 'Chat',
       tabMemories: 'Memories',
       tabSoul: 'Soul',
       tabPersona: 'Persona',
       tabHistory: 'History',
       tabData: 'Data',
+      chatPlaceholder: 'Message your bot… (/remember <fact>, /secret <KEY_NAME>)',
+      chatSend: 'Send',
+      chatClear: 'Clear chat',
+      chatEmpty: 'Start a persistent conversation with your bot. Everything stays saved across sessions.',
+      addSecretBtn: '+ Secret / Password',
+      secretCardTitle: 'Secure Credential Input',
+      secretCardHint: 'Stored encrypted/isolated in the Host credentials store. Never saved in chat history or sent back to the browser.',
+      secretKey: 'Key name',
+      secretLabel: 'Label (optional)',
+      secretValue: 'Secret / Password',
+      secretShow: 'Show',
+      secretHide: 'Hide',
+      secretSave: 'Save securely',
+      secretDismiss: 'Dismiss',
+      secretSavedBadge: 'Saved on Host',
+      secretDelete: 'Delete',
+      savedSecretsTitle: 'Saved secrets (values hidden)',
+      noSecrets: 'No secrets saved yet.',
+      secretSavedNotice: 'Secret "{label}" saved securely on the Host.',
+      secretDeletedNotice: 'Secret "{key}" deleted.',
+      saveAsMemory: 'Remember',
       searchPlaceholder: 'Search memories…',
       allCategories: 'All categories',
       catPreference: 'Preference',
@@ -78,13 +102,35 @@ window.__ModuleLoader__.load({
     const pt = {
       panel: 'Bot',
       title: 'Memória Persistente do Bot',
-      subtitle: 'Experiência estilo Grok bot com soul, persona persistente, memória de longo prazo e histórico entre conversas.',
+      subtitle: 'Experiência estilo Grok bot com chat persistente, soul, persona, memória e cards seguros de secrets.',
       refresh: 'Atualizar',
+      tabChat: 'Chat',
       tabMemories: 'Memórias',
       tabSoul: 'Soul',
       tabPersona: 'Persona',
       tabHistory: 'Histórico',
       tabData: 'Dados',
+      chatPlaceholder: 'Converse com seu bot… (/remember <fato>, /secret <CHAVE>)',
+      chatSend: 'Enviar',
+      chatClear: 'Limpar chat',
+      chatEmpty: 'Comece uma conversa persistente com seu bot. Tudo fica salvo entre sessões.',
+      addSecretBtn: '+ Secret / Senha',
+      secretCardTitle: 'Entrada Segura de Credencial',
+      secretCardHint: 'Armazenado no cofre de credenciais do Host. Nunca é salvo no histórico do chat nem retornado ao navegador.',
+      secretKey: 'Nome da chave',
+      secretLabel: 'Rótulo (opcional)',
+      secretValue: 'Secret / Senha',
+      secretShow: 'Mostrar',
+      secretHide: 'Ocultar',
+      secretSave: 'Salvar com segurança',
+      secretDismiss: 'Dispensar',
+      secretSavedBadge: 'Salvo no Host',
+      secretDelete: 'Remover',
+      savedSecretsTitle: 'Secrets salvos (valores ocultos)',
+      noSecrets: 'Nenhum secret salvo ainda.',
+      secretSavedNotice: 'Secret "{label}" salvo com segurança no Host.',
+      secretDeletedNotice: 'Secret "{key}" removido.',
+      saveAsMemory: 'Lembrar',
       searchPlaceholder: 'Buscar memórias…',
       allCategories: 'Todas as categorias',
       catPreference: 'Preferência',
@@ -162,6 +208,14 @@ window.__ModuleLoader__.load({
       '.mem-bannerOk{background:rgba(47,138,118,.12);border-color:rgba(47,138,118,.4);}',
       '.mem-bannerErr{background:rgba(194,65,65,.12);border-color:rgba(194,65,65,.4);}',
       '.mem-pre{margin:0;padding:10px;border-radius:8px;background:rgba(127,127,127,.1);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:280px;white-space:pre-wrap;}',
+      '.mem-chatBox{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:460px;overflow:auto;padding:12px;border:1px solid rgba(127,127,127,.24);border-radius:10px;background:rgba(127,127,127,.03);}',
+      '.mem-bubble{max-width:85%;padding:10px 13px;border-radius:12px;display:flex;flex-direction:column;gap:6px;white-space:pre-wrap;word-break:break-word;}',
+      '.mem-bubbleUser{align-self:flex-end;background:rgba(47,138,118,.18);border:1px solid rgba(47,138,118,.4);}',
+      '.mem-bubbleBot{align-self:flex-start;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.24);}',
+      '.mem-bubbleSys{align-self:center;font-size:12px;opacity:.85;background:rgba(47,138,118,.08);border:1px dashed rgba(47,138,118,.35);}',
+      '.mem-bubbleMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;opacity:.7;}',
+      '.mem-secretCard{border:1px solid rgba(217,119,6,.45);background:rgba(217,119,6,.07);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;}',
+      '.mem-composer{display:flex;gap:8px;align-items:flex-end;}',
     ].join('\n');
 
     function fmt(template, vars) {
@@ -193,11 +247,80 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M9 16c1 .8 2 1.1 3 1.1s2-.3 3-1.1' }));
     }
 
+    function SecretInputCard({ t, initialKey, initialLabel, reason, onSave, onDismiss }) {
+      const [keyName, setKeyName] = useState(initialKey || '');
+      const [label, setLabel] = useState(initialLabel || '');
+      const [value, setValue] = useState('');
+      const [reveal, setReveal] = useState(false);
+
+      function submit(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!keyName.trim() || !value.trim()) return;
+        void onSave({ key: keyName.trim(), label: label.trim() || keyName.trim(), value });
+        setValue('');
+      }
+
+      return h('form', { className: 'mem-secretCard', onSubmit: submit },
+        h('div', { className: 'mem-row', style: { justifyContent: 'space-between' } },
+          h('strong', null, t('secretCardTitle')),
+          h('span', { className: 'mem-badge' }, initialKey || 'SECRET')),
+        reason ? h('p', { className: 'mem-sub', style: { margin: 0 } }, reason) : null,
+        h('p', { className: 'mem-sub', style: { margin: 0, fontSize: 12 } }, t('secretCardHint')),
+        h('div', { className: 'mem-row' },
+          h('label', { className: 'mem-field', style: { flex: '1 1 180px' } },
+            h('span', { className: 'mem-label' }, t('secretKey')),
+            h('input', {
+              className: 'mem-input mem-mono',
+              value: keyName,
+              readOnly: Boolean(initialKey),
+              placeholder: 'OPENAI_API_KEY',
+              onChange: (e) => setKeyName(e.target.value),
+            })),
+          h('label', { className: 'mem-field', style: { flex: '1 1 180px' } },
+            h('span', { className: 'mem-label' }, t('secretLabel')),
+            h('input', {
+              className: 'mem-input',
+              value: label,
+              placeholder: 'OpenAI Key',
+              onChange: (e) => setLabel(e.target.value),
+            }))),
+        h('label', { className: 'mem-field' },
+          h('span', { className: 'mem-label' }, t('secretValue')),
+          h('div', { className: 'mem-row' },
+            h('input', {
+              className: 'mem-input mem-mono',
+              style: { flex: 1 },
+              type: reveal ? 'text' : 'password',
+              autoComplete: 'new-password',
+              value,
+              onChange: (e) => setValue(e.target.value),
+            }),
+            h('button', {
+              type: 'button',
+              className: 'mem-btn',
+              onClick: () => setReveal((r) => !r),
+            }, reveal ? t('secretHide') : t('secretShow')))),
+        h('div', { className: 'mem-row' },
+          h('button', {
+            type: 'submit',
+            className: 'mem-btn mem-btnPrimary',
+            disabled: !keyName.trim() || !value.trim(),
+          }, t('secretSave')),
+          onDismiss
+            ? h('button', { type: 'button', className: 'mem-btn', onClick: () => onDismiss(initialKey) }, t('secretDismiss'))
+            : null));
+    }
+
     function Panel({ locale }) {
       const t = locale && typeof locale.bind === 'function' ? locale.bind(NS) : (k) => en[k] || k;
-      const [tab, setTab] = useState('memories');
+      const [tab, setTab] = useState('chat');
       const [search, setSearch] = useState('');
       const [categoryFilter, setCategoryFilter] = useState('');
+      const [messages, setMessages] = useState([]);
+      const [chatDraft, setChatDraft] = useState('');
+      const [secrets, setSecrets] = useState([]);
+      const [pendingSecrets, setPendingSecrets] = useState([]);
+      const [showSecretComposer, setShowSecretComposer] = useState(false);
       const [memories, setMemories] = useState([]);
       const [summaries, setSummaries] = useState([]);
       const [promptContext, setPromptContext] = useState('');
@@ -254,8 +377,36 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function loadChat() {
+        try {
+          const res = await fetch(CHAT_API, { cache: 'no-store' });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            setMessages(Array.isArray(data.messages) ? data.messages : []);
+            setPendingSecrets(Array.isArray(data.pendingSecrets) ? data.pendingSecrets : []);
+          }
+        } catch {
+          // Non-fatal.
+        }
+      }
+
+      async function loadSecrets() {
+        try {
+          const res = await fetch(SECRETS_API, { cache: 'no-store' });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            setSecrets(Array.isArray(data.secrets) ? data.secrets : []);
+            setPendingSecrets(Array.isArray(data.pending) ? data.pending : []);
+          }
+        } catch {
+          // Non-fatal.
+        }
+      }
+
       useEffect(() => {
         void loadState('', '');
+        void loadChat();
+        void loadSecrets();
       }, []);
 
       async function saveMemory(e) {
@@ -460,7 +611,123 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function sendChat(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const text = chatDraft.trim();
+        if (!text) return;
+        setError(null);
+        setNotice(null);
+        setChatDraft('');
+        try {
+          const res = await fetch(CHAT_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
+          setMessages(Array.isArray(data.messages) ? data.messages : []);
+          setPendingSecrets(Array.isArray(data.pendingSecrets) ? data.pendingSecrets : []);
+          if (/^\/remember\s+/i.test(text)) await loadState();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('actionFailed'));
+        }
+      }
+
+      async function clearChat() {
+        setError(null);
+        try {
+          const res = await fetch(CHAT_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'clear' }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
+          setMessages([]);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('actionFailed'));
+        }
+      }
+
+      async function quickRemember(text) {
+        setError(null);
+        setNotice(null);
+        try {
+          const res = await fetch(ITEMS_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'save', content: text, category: 'fact', importance: 4 }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
+          setNotice(t('memorySaved'));
+          await loadState();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('actionFailed'));
+        }
+      }
+
+      async function saveSecret({ key, label, value }) {
+        setError(null);
+        setNotice(null);
+        try {
+          const res = await fetch(SECRETS_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'save', key, label, value }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
+          setSecrets(Array.isArray(data.secrets) ? data.secrets : []);
+          setPendingSecrets(Array.isArray(data.pending) ? data.pending : []);
+          setShowSecretComposer(false);
+          setNotice(fmt(t('secretSavedNotice'), { label: data.secret?.label || key }));
+          await loadChat();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('actionFailed'));
+        }
+      }
+
+      async function dismissSecret(key) {
+        if (!key) {
+          setShowSecretComposer(false);
+          return;
+        }
+        setError(null);
+        try {
+          const res = await fetch(SECRETS_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'dismiss', key }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) setPendingSecrets(Array.isArray(data.pending) ? data.pending : []);
+        } catch {
+          // Non-fatal.
+        }
+      }
+
+      async function deleteSecret(key) {
+        setError(null);
+        setNotice(null);
+        try {
+          const res = await fetch(SECRETS_API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', key }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
+          setSecrets(Array.isArray(data.secrets) ? data.secrets : []);
+          setNotice(fmt(t('secretDeletedNotice'), { key }));
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('actionFailed'));
+        }
+      }
+
       const tabs = [
+        { id: 'chat', label: t('tabChat') },
         { id: 'memories', label: `${t('tabMemories')} (${memories.length})` },
         { id: 'soul', label: t('tabSoul') },
         { id: 'persona', label: t('tabPersona') },
@@ -469,7 +736,89 @@ window.__ModuleLoader__.load({
       ];
 
       let content = null;
-      if (tab === 'memories') {
+      if (tab === 'chat') {
+        content = h('div', { className: 'mem-col' },
+          h('div', { className: 'mem-row', style: { justifyContent: 'space-between' } },
+            h('span', { className: 'mem-sub', style: { margin: 0 } },
+              `${persona.name || 'Bot'} — ${soul.identity || ''}`),
+            h('div', { className: 'mem-row' },
+              h('button', {
+                type: 'button',
+                className: 'mem-btn',
+                onClick: () => setShowSecretComposer((v) => !v),
+              }, t('addSecretBtn')),
+              messages.length > 0
+                ? h('button', { type: 'button', className: 'mem-btn', onClick: () => { void clearChat(); } }, t('chatClear'))
+                : null)),
+          showSecretComposer
+            ? h(SecretInputCard, {
+              t,
+              initialKey: '',
+              initialLabel: '',
+              reason: '',
+              onSave: saveSecret,
+              onDismiss: () => setShowSecretComposer(false),
+            })
+            : null,
+          pendingSecrets.map((req) => h(SecretInputCard, {
+            key: `req-${req.key}`,
+            t,
+            initialKey: req.key,
+            initialLabel: req.label,
+            reason: req.reason,
+            onSave: saveSecret,
+            onDismiss: dismissSecret,
+          })),
+          h('div', { className: 'mem-chatBox' },
+            messages.length === 0
+              ? h('p', { className: 'mem-sub', style: { margin: 'auto', textAlign: 'center' } }, t('chatEmpty'))
+              : messages.map((msg) => {
+                const cls = msg.role === 'user'
+                  ? 'mem-bubble mem-bubbleUser'
+                  : (msg.role === 'system' ? 'mem-bubble mem-bubbleSys' : 'mem-bubble mem-bubbleBot');
+                return h('div', { key: msg.id, className: cls },
+                  h('span', null, msg.text),
+                  msg.role !== 'system'
+                    ? h('div', { className: 'mem-bubbleMeta' },
+                      h('span', null, msg.role === 'user' ? 'You' : (persona.name || 'Bot')),
+                      msg.kind === 'text'
+                        ? h('button', {
+                          type: 'button',
+                          className: 'mem-btn',
+                          style: { padding: '2px 7px', fontSize: 11 },
+                          onClick: () => { void quickRemember(msg.text); },
+                        }, t('saveAsMemory'))
+                        : null)
+                    : null);
+              })),
+          h('form', { className: 'mem-composer', onSubmit: sendChat },
+            h('input', {
+              className: 'mem-input',
+              style: { flex: 1 },
+              placeholder: t('chatPlaceholder'),
+              value: chatDraft,
+              onChange: (e) => setChatDraft(e.target.value),
+            }),
+            h('button', {
+              type: 'submit',
+              className: 'mem-btn mem-btnPrimary',
+              disabled: !chatDraft.trim(),
+            }, t('chatSend'))),
+          h('div', { className: 'mem-card' },
+            h('strong', null, t('savedSecretsTitle')),
+            secrets.length === 0
+              ? h('p', { className: 'mem-sub', style: { margin: 0 } }, t('noSecrets'))
+              : secrets.map((s) => h('div', { key: s.key, className: 'mem-row', style: { justifyContent: 'space-between' } },
+                h('div', { className: 'mem-row' },
+                  h('span', { className: 'mem-badge mem-badgePin' }, t('secretSavedBadge')),
+                  h('strong', { className: 'mem-mono' }, s.key),
+                  s.label !== s.key ? h('span', { className: 'mem-sub', style: { margin: 0 } }, s.label) : null),
+                h('button', {
+                  type: 'button',
+                  className: 'mem-btn mem-btnDanger',
+                  onClick: () => { void deleteSecret(s.key); },
+                }, t('secretDelete'))))));
+      } else if (tab === 'memories') {
         content = h('div', { className: 'mem-col' },
           h('form', { className: 'mem-card', onSubmit: saveMemory },
             h('strong', null, t('addMemory')),
