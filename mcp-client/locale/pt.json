@@ -1,0 +1,6 @@
+{
+  "plugin": {
+    "name": "Cliente MCP (2026-07-28)",
+    "description": "Conecte servidores MCP 2026-07-28 stateless (e legado 2025-11-25) com suporte a Tasks (SEP-2663) e MCP Apps em sandbox (SEP-1865)."
+  }
+}

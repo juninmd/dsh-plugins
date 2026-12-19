@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  A2UIProtocolError,
+  createA2UIStore,
+  deletePointer,
+  getPointer,
+  parseMessages,
+  resolveValue,
+  sanitizeUrl,
+  setPointer,
+} from '../protocol.js';
+
+test('RFC 6901 JSON Pointer get/set/delete and prototype-pollution guard', () => {
+  let model = setPointer({}, '/user/name', 'Ana');
+  model = setPointer(model, '/items/0', 'first');
+  model = setPointer(model, '/a~1b', 'escaped');
+  assert.equal(getPointer(model, '/user/name'), 'Ana');
+  assert.equal(getPointer(model, '/items/0'), 'first');
+  assert.equal(getPointer(model, '/a~1b'), 'escaped');
+  model = deletePointer(model, '/user/name');
+  assert.equal(getPointer(model, '/user/name'), undefined);
+  assert.throws(() => setPointer({}, '/__proto__/polluted', true), A2UIProtocolError);
+  assert.throws(() => getPointer({}, '/constructor/prototype'), A2UIProtocolError);
+});
+
+test('resolveValue handles paths, literals, and fallbacks', () => {
+  const model = { count: 42, label: 'Ready' };
+  assert.equal(resolveValue(model, { path: '/count' }), 42);
+  assert.equal(resolveValue(model, { path: '/missing' }, 'default'), 'default');
+  assert.equal(resolveValue(model, { literalString: 'hi' }), 'hi');
+  assert.equal(resolveValue(model, { literalNumber: 7 }), 7);
+  assert.equal(resolveValue(model, { literalBoolean: false }), false);
+});
+
+test('sanitizeUrl allows http/https/mailto and blocks javascript/data', () => {
+  assert.equal(sanitizeUrl('https://example.com/a'), 'https://example.com/a');
+  assert.equal(sanitizeUrl('http://localhost:3000'), 'http://localhost:3000/');
+  assert.equal(sanitizeUrl('mailto:dev@example.com'), 'mailto:dev@example.com');
+  assert.equal(sanitizeUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeUrl('data:text/html,<script>alert(1)</script>'), null);
+});
+
+test('parseMessages supports <a2ui-json> tags and JSONL streams', () => {
+  const tagged = 'Intro\n<a2ui-json>{"version":"v1.0","deleteSurface":{"surfaceId":"s1"}}</a2ui-json>';
+  assert.deepEqual(parseMessages(tagged), [{ version: 'v1.0', deleteSurface: { surfaceId: 's1' } }]);
+
+  const jsonl = [
+    '{"version":"v0.9.1","createSurface":{"surfaceId":"s2"}}',
+    '{"version":"v0.9.1","deleteSurface":{"surfaceId":"s2"}}',
+  ].join('\n');
+  assert.equal(parseMessages(jsonl).length, 2);
+});
+
+test('A2UI store supports v0.9.1/v1.0 lifecycle, renderer functions, and actions', () => {
+  const store = createA2UIStore({ now: () => '2026-12-19T00:00:00.000Z' });
+  store.applyBatch([
+    {
+      version: 'v1.0',
+      createSurface: { surfaceId: 'card-1', title: 'Approval', dataModel: { note: 'init' } },
+    },
+    {
+      version: 'v1.0',
+      updateComponents: {
+        surfaceId: 'card-1',
+        rootId: 'root',
+        components: [
+          { id: 'root', component: 'Card', children: ['btn'] },
+          { id: 'btn', component: 'Button', label: 'OK', action: { name: 'confirm' } },
+        ],
+      },
+    },
+    {
+      version: 'v0.9.1',
+      updateDataModel: { surfaceId: 'card-1', path: '/note', value: 'updated' },
+    },
+  ]);
+
+  const surfaces = store.listSurfaces();
+  assert.equal(surfaces.length, 1);
+  assert.equal(surfaces[0].dataModel.note, 'updated');
+  assert.equal(surfaces[0].components.length, 2);
+
+  const fnRes = store.applyMessage({
+    version: 'v1.0',
+    callRendererFunction: { callId: 'c1', functionName: 'validateRequired', args: { value: '' } },
+  });
+  assert.equal(fnRes.response.rendererFunctionResponse.result.valid, false);
+
+  const unknownFn = store.applyMessage({
+    version: 'v1.0',
+    callRendererFunction: { callId: 'c2', functionName: 'doesNotExist' },
+  });
+  assert.equal(unknownFn.response.rendererFunctionResponse.error.code, 'unknown_function');
+
+  assert.throws(() => store.applyMessage({
+    version: 'v1.0',
+    updateComponents: {
+      surfaceId: 'card-1',
+      components: [{ id: 'bad', component: 'ScriptTag' }],
+    },
+  }), A2UIProtocolError);
+
+  const action = store.recordAction({
+    surfaceId: 'card-1',
+    name: 'confirm',
+    sourceComponentId: 'btn',
+    context: { note: 'edited' },
+    dataModel: { note: 'edited' },
+  });
+  assert.equal(action.name, 'confirm');
+  assert.equal(store.listSurfaces()[0].dataModel.note, 'edited');
+  assert.equal(store.getActions({ drain: true }).length, 1);
+  assert.equal(store.getActions().length, 0);
+
+  store.applyMessage({ version: 'v1.0', deleteSurface: { surfaceId: 'card-1' } });
+  assert.equal(store.listSurfaces().length, 0);
+});
