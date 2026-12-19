@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const SUMMARIES_API = '/api/memory/summaries';
 
     const en = {
-      panel: 'Bot Memory',
+      panel: 'Bot',
       title: 'Persistent Bot Memory',
       subtitle: 'Grok-bot-style soul, persistent persona, long-term memories, and cross-conversation history.',
       refresh: 'Refresh',
@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
     };
 
     const pt = {
-      panel: 'Memória',
+      panel: 'Bot',
       title: 'Memória Persistente do Bot',
       subtitle: 'Experiência estilo Grok bot com soul, persona persistente, memória de longo prazo e histórico entre conversas.',
       refresh: 'Atualizar',
@@ -168,11 +168,29 @@ window.__ModuleLoader__.load({
       return String(template).replace(/\{(\w+)\}/g, (_m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : ''));
     }
 
-    function PanelIcon() {
-      return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
-        h('path', { d: 'M12 4C7.6 4 4 7.1 4 11c0 2.1 1 4 2.7 5.3L6 20l3.7-1.9c.7.2 1.5.3 2.3.3 4.4 0 8-3.1 8-7.4C20 7.1 16.4 4 12 4Z' }),
-        h('circle', { cx: 9.5, cy: 10.5, r: 1 }),
-        h('circle', { cx: 14.5, cy: 10.5, r: 1 }));
+    let activeBotLabel = '';
+
+    function PanelIcon({ size }) {
+      const dim = size || 16;
+      return h('svg', {
+        width: dim,
+        height: dim,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        focusable: false,
+        style: { display: 'block', flex: 'none' },
+      },
+      h('line', { x1: 12, y1: 3, x2: 12, y2: 6 }),
+      h('circle', { cx: 12, cy: 2.5, r: 1, fill: 'currentColor', stroke: 'none' }),
+      h('rect', { x: 4, y: 6.5, width: 16, height: 13, rx: 4 }),
+      h('circle', { cx: 9, cy: 12.5, r: 1.25, fill: 'currentColor', stroke: 'none' }),
+      h('circle', { cx: 15, cy: 12.5, r: 1.25, fill: 'currentColor', stroke: 'none' }),
+      h('path', { d: 'M9 16c1 .8 2 1.1 3 1.1s2-.3 3-1.1' }));
     }
 
     function Panel({ locale }) {
@@ -219,7 +237,12 @@ window.__ModuleLoader__.load({
           setMemories(Array.isArray(data.memories) ? data.memories : []);
           setSummaries(Array.isArray(data.summaries) ? data.summaries : []);
           setPromptContext(data.promptContext || '');
-          if (data.persona) setPersona(data.persona);
+          if (data.persona) {
+            setPersona(data.persona);
+            if (typeof data.persona.name === 'string' && data.persona.name.trim() !== '') {
+              activeBotLabel = data.persona.name.trim();
+            }
+          }
           if (data.soul) {
             setSoul(data.soul);
             setSoulValuesText(Array.isArray(data.soul.values) ? data.soul.values.join('\n') : '');
@@ -666,9 +689,9 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,
-          order: 15,
+          order: 5,
           locale: NS,
-          label: () => t('panel'),
+          label: () => activeBotLabel || t('panel'),
         }, PanelIcon));
       },
     };

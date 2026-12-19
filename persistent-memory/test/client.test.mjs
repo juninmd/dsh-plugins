@@ -46,6 +46,11 @@ test('persistent-memory client registers main panel, sidebar entry, and matching
   const sidebar = registrations.find((e) => e.slot === 'sidebar.panellist');
   assert.ok(sidebar);
   assert.equal(sidebar.registration.options.id, 'persistent-memory');
+  assert.equal(sidebar.registration.options.order, 5);
+  assert.equal(sidebar.registration.options.label(), 'panel');
+  assert.equal(typeof sidebar.registration.component, 'function');
   assert.deepEqual(Object.keys(dictionaries).sort(), ['en', 'pt']);
   assert.deepEqual(Object.keys(dictionaries.en).sort(), Object.keys(dictionaries.pt).sort());
+  assert.equal(dictionaries.en.panel, 'Bot');
+  assert.equal(dictionaries.pt.panel, 'Bot');
 });
