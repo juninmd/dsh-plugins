@@ -1,0 +1,6 @@
+{
+  "plugin": {
+    "name": "Memória Persistente do Bot",
+    "description": "Experiência estilo Grok bot com persona persistente, memória de longo prazo, busca de recall e resumos entre conversas."
+  }
+}
