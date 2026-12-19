@@ -184,51 +184,69 @@ window.__ModuleLoader__.load({
 
     const STYLES = `
 .mem-page { height: 100%; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; background: var(--dsw-alias-bg-base, transparent); color: var(--dsw-alias-label-primary, #1f2937); font-size: 14px; line-height: 1.5; }
-.mem-inner { max-width: 960px; margin: 0 auto; padding: 0 clamp(24px, 4vw, 48px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; }
+.mem-inner { max-width: 980px; margin: 0 auto; padding: 0 clamp(24px, 4vw, 48px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
 @media (max-width: 767px) { .mem-inner { padding-inline: 20px; } }
-.mem-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 28px 0 4px; }
+.mem-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0 6px; }
 [data-platform='darwin'] .mem-head { padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px)); }
-.mem-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; color: var(--dsw-alias-label-primary, inherit); }
-.mem-sub { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary, #64748b); }
-.mem-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); padding-bottom: 8px; }
-.mem-tab { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary, inherit); font: inherit; font-size: 13px; line-height: 20px; font-weight: 400; cursor: pointer; }
-.mem-tab:hover { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); color: var(--dsw-alias-label-primary, inherit); }
+.mem-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mem-avatar { width: 38px; height: 38px; flex: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 14%, var(--dsw-alias-bg-layer-2, transparent)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 30%, var(--dsw-alias-border-l2, transparent)); color: var(--dsw-alias-brand-primary, #2f8a76); }
+.mem-titleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mem-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; letter-spacing: -0.01em; color: var(--dsw-alias-label-primary, inherit); }
+.mem-sub { margin: 2px 0 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary, #64748b); }
+.mem-statusDot { width: 7px; height: 7px; border-radius: 999px; background: var(--dsw-alias-state-success-primary, #3fb950); display: inline-block; }
+.mem-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); align-self: flex-start; }
+.mem-tab { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--dsw-alias-label-secondary, inherit); font: inherit; font-size: 13px; line-height: 20px; font-weight: 400; cursor: pointer; transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+.mem-tab:hover { color: var(--dsw-alias-label-primary, inherit); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 45%, transparent); }
 .mem-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4b6b8c); outline-offset: 2px; }
-.mem-tabActive { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); border-color: var(--dsw-alias-border-l2, rgba(127,127,127,.3)); color: var(--dsw-alias-label-primary, inherit); font-weight: 500; }
-.mem-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32)); border-radius: 8px; background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-primary, inherit); font: inherit; font-size: 13px; line-height: 20px; font-weight: 400; cursor: pointer; }
-.mem-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); }
-.mem-btn:active:not(:disabled) { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); }
-.mem-btn:disabled { opacity: 0.55; cursor: default; }
+.mem-tabActive { background: var(--dsw-alias-bg-layer-1, rgba(255,255,255,.1)); border-color: var(--dsw-alias-border-l2, rgba(127,127,127,.28)); color: var(--dsw-alias-label-primary, inherit); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.mem-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32)); border-radius: 8px; background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-primary, inherit); font: inherit; font-size: 13px; line-height: 20px; font-weight: 400; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, transform 80ms ease; }
+.mem-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.1)); border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #888) 45%, transparent); }
+.mem-btn:active:not(:disabled) { transform: translateY(0.5px); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); }
+.mem-btn:disabled { opacity: 0.5; cursor: default; }
 .mem-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4b6b8c); outline-offset: 2px; }
 @media (pointer: coarse) { .mem-btn, .mem-tab { min-height: 40px; height: auto; padding-block: 8px; } }
-.mem-btnPrimary { background: var(--dsw-alias-brand-primary, #2f8a76); border-color: var(--dsw-alias-brand-primary, #2f8a76); color: #fff; font-weight: 500; }
-.mem-btnPrimary:hover:not(:disabled) { filter: brightness(1.06); background: var(--dsw-alias-brand-primary, #2f8a76); }
+.mem-btnPrimary { background: var(--dsw-alias-brand-primary, #2f8a76); border-color: var(--dsw-alias-brand-primary, #2f8a76); color: #fff; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.16); }
+.mem-btnPrimary:hover:not(:disabled) { filter: brightness(1.07); background: var(--dsw-alias-brand-primary, #2f8a76); border-color: var(--dsw-alias-brand-primary, #2f8a76); }
 .mem-btnDanger { color: var(--dsw-alias-state-error-primary, #c24141); }
-.mem-card { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.26)); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, transparent); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.mem-btnDanger:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c24141) 12%, transparent); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c24141) 40%, transparent); }
+.mem-card { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.26)); border-radius: 12px; background: var(--dsw-alias-bg-layer-1, transparent); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); transition: border-color 150ms ease, box-shadow 150ms ease; }
+.mem-card:hover { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 28%, var(--dsw-alias-border-l2, rgba(127,127,127,.28))); }
+.mem-cardPinned { border-left: 3px solid var(--dsw-alias-state-success-primary, #3fb950); }
 .mem-card > strong { font-weight: 500; font-size: 14px; line-height: 20px; }
 .mem-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .mem-col { display: flex; flex-direction: column; gap: 12px; }
-.mem-field { display: flex; flex-direction: column; gap: 4px; }
+.mem-field { display: flex; flex-direction: column; gap: 5px; }
 .mem-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--dsw-alias-label-secondary, inherit); }
-.mem-input { box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32)); background: var(--dsw-alias-bg-base, transparent); color: var(--dsw-alias-label-primary, inherit); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; line-height: 20px; }
-.mem-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4b6b8c); outline-offset: 1px; }
+.mem-input { box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32)); background: var(--dsw-alias-bg-base, transparent); color: var(--dsw-alias-label-primary, inherit); border-radius: 8px; padding: 8px 11px; font: inherit; font-size: 13px; line-height: 20px; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.mem-input:focus { border-color: var(--dsw-alias-brand-primary, #2f8a76); }
+.mem-input:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 55%, transparent); outline-offset: 1px; }
 .mem-textarea { min-height: 90px; resize: vertical; }
 .mem-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 18px; }
-.mem-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.28)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); color: var(--dsw-alias-label-secondary, inherit); }
+.mem-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.28)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); color: var(--dsw-alias-label-secondary, inherit); }
 .mem-badgePin { color: var(--dsw-alias-state-success-primary, #1f6f5e); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 12%, transparent); }
-.mem-banner { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 20px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3)); }
+.mem-badgeWarn { color: var(--dsw-alias-state-warn-primary, #d29922); border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 12%, transparent); }
+.mem-banner { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 20px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3)); }
 .mem-bannerOk { color: var(--dsw-alias-state-success-primary, #1f6f5e); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 38%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 10%, transparent); }
 .mem-bannerErr { color: var(--dsw-alias-state-error-primary, #c24141); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c24141) 38%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #c24141) 10%, transparent); }
-.mem-pre { margin: 0; padding: 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); color: var(--dsw-alias-label-primary, inherit); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 280px; white-space: pre-wrap; }
-.mem-chatBox { display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: 460px; overflow-y: auto; padding: 14px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.24)); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,.03)); }
-.mem-bubble { max-width: 85%; padding: 10px 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; white-space: pre-wrap; word-break: break-word; }
-.mem-bubbleUser { align-self: flex-end; background: color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 14%, var(--dsw-alias-bg-layer-1, transparent)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 35%, transparent); color: var(--dsw-alias-label-primary, inherit); }
-.mem-bubbleBot { align-self: flex-start; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.1)); border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); color: var(--dsw-alias-label-primary, inherit); }
-.mem-bubbleSys { align-self: center; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-success-primary, #1f6f5e); background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 10%, transparent); border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 35%, transparent); }
-.mem-bubbleMeta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary, inherit); }
-.mem-secretCard { border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 8%, var(--dsw-alias-bg-layer-1, transparent)); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.mem-pre { margin: 0; padding: 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); background: var(--dsw-alias-bg-base, rgba(127,127,127,.08)); color: var(--dsw-alias-label-primary, inherit); font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 360px; white-space: pre-wrap; }
+.mem-chatHeader { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.2)); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, transparent); }
+.mem-chatBox { display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: 460px; overflow-y: auto; padding: 16px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.24)); border-radius: 12px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,.03)); }
+.mem-bubble { max-width: 82%; padding: 10px 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; white-space: pre-wrap; word-break: break-word; }
+.mem-bubbleUser { align-self: flex-end; border-bottom-right-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 16%, var(--dsw-alias-bg-layer-2, transparent)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 36%, transparent); color: var(--dsw-alias-label-primary, inherit); }
+.mem-bubbleBot { align-self: flex-start; border-bottom-left-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.1)); border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.24)); color: var(--dsw-alias-label-primary, inherit); }
+.mem-bubbleSys { align-self: center; font-size: 12px; line-height: 18px; border-radius: 999px; padding: 5px 12px; color: var(--dsw-alias-state-success-primary, #1f6f5e); background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 10%, transparent); border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f8a76) 38%, transparent); }
+.mem-bubbleMeta { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary, inherit); }
+.mem-secretCard { border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 40%, transparent); border-left: 3px solid var(--dsw-alias-state-warn-primary, #d97706); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 7%, var(--dsw-alias-bg-layer-1, transparent)); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 .mem-secretCard strong { font-weight: 500; font-size: 14px; line-height: 20px; }
-.mem-composer { display: flex; gap: 8px; align-items: center; }
+.mem-composerWrap { display: flex; flex-direction: column; gap: 8px; }
+.mem-composer { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3)); background: var(--dsw-alias-bg-layer-1, transparent); }
+.mem-composerInput { flex: 1; border: none; background: transparent; color: var(--dsw-alias-label-primary, inherit); padding: 7px 10px; font: inherit; font-size: 13px; line-height: 20px; outline: none; }
+.mem-chipRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mem-chip { height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.26)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); color: var(--dsw-alias-label-secondary, inherit); font: inherit; font-size: 11px; line-height: 16px; cursor: pointer; transition: color 120ms ease, border-color 120ms ease; }
+.mem-chip:hover { color: var(--dsw-alias-label-primary, inherit); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #2f8a76) 40%, transparent); }
+.mem-splitGrid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 820px) { .mem-splitGrid { grid-template-columns: 1.35fr 0.95fr; align-items: start; } }
+.mem-emptyState { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 36px 20px; text-align: center; color: var(--dsw-alias-label-secondary, inherit); }
 `;
 
     function fmt(template, vars) {
@@ -260,6 +278,25 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M9 16c1 .8 2 1.1 3 1.1s2-.3 3-1.1' }));
     }
 
+    function LockGlyph({ size }) {
+      const dim = size || 14;
+      return h('svg', {
+        width: dim,
+        height: dim,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        focusable: false,
+        style: { display: 'block', flex: 'none' },
+      },
+      h('rect', { x: 4, y: 11, width: 16, height: 10, rx: 2 }),
+      h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }));
+    }
+
     function SecretInputCard({ t, initialKey, initialLabel, reason, onSave, onDismiss }) {
       const [keyName, setKeyName] = useState(initialKey || '');
       const [label, setLabel] = useState(initialLabel || '');
@@ -275,8 +312,10 @@ window.__ModuleLoader__.load({
 
       return h('form', { className: 'mem-secretCard', onSubmit: submit },
         h('div', { className: 'mem-row', style: { justifyContent: 'space-between' } },
-          h('strong', null, t('secretCardTitle')),
-          h('span', { className: 'mem-badge' }, initialKey || 'SECRET')),
+          h('div', { className: 'mem-row', style: { gap: 8 } },
+            h(LockGlyph, { size: 15 }),
+            h('strong', null, t('secretCardTitle'))),
+          h('span', { className: 'mem-badge mem-badgeWarn' }, initialKey || 'SECRET')),
         reason ? h('p', { className: 'mem-sub', style: { margin: 0 } }, reason) : null,
         h('p', { className: 'mem-sub', style: { margin: 0, fontSize: 12 } }, t('secretCardHint')),
         h('div', { className: 'mem-row' },
@@ -751,9 +790,11 @@ window.__ModuleLoader__.load({
       let content = null;
       if (tab === 'chat') {
         content = h('div', { className: 'mem-col' },
-          h('div', { className: 'mem-row', style: { justifyContent: 'space-between' } },
-            h('span', { className: 'mem-sub', style: { margin: 0 } },
-              `${persona.name || 'Bot'} — ${soul.identity || ''}`),
+          h('div', { className: 'mem-chatHeader' },
+            h('div', { className: 'mem-row', style: { gap: 8 } },
+              h('span', { className: 'mem-statusDot' }),
+              h('strong', { style: { fontWeight: 500, fontSize: 13 } }, persona.name || 'Bot'),
+              soul.identity ? h('span', { className: 'mem-sub', style: { margin: 0 } }, `— ${soul.identity}`) : null),
             h('div', { className: 'mem-row' },
               h('button', {
                 type: 'button',
@@ -784,7 +825,9 @@ window.__ModuleLoader__.load({
           })),
           h('div', { className: 'mem-chatBox' },
             messages.length === 0
-              ? h('p', { className: 'mem-sub', style: { margin: 'auto', textAlign: 'center' } }, t('chatEmpty'))
+              ? h('div', { className: 'mem-emptyState' },
+                h(PanelIcon, { size: 28 }),
+                h('p', { className: 'mem-sub', style: { margin: 0 } }, t('chatEmpty')))
               : messages.map((msg) => {
                 const cls = msg.role === 'user'
                   ? 'mem-bubble mem-bubbleUser'
@@ -798,25 +841,41 @@ window.__ModuleLoader__.load({
                         ? h('button', {
                           type: 'button',
                           className: 'mem-btn',
-                          style: { padding: '2px 7px', fontSize: 11 },
+                          style: { height: 22, padding: '0 8px', fontSize: 11 },
                           onClick: () => { void quickRemember(msg.text); },
                         }, t('saveAsMemory'))
                         : null)
                     : null);
               })),
-          h('form', { className: 'mem-composer', onSubmit: sendChat },
-            h('input', {
-              className: 'mem-input',
-              style: { flex: 1 },
-              placeholder: t('chatPlaceholder'),
-              value: chatDraft,
-              onChange: (e) => setChatDraft(e.target.value),
-            }),
-            h('button', {
-              type: 'submit',
-              className: 'mem-btn mem-btnPrimary',
-              disabled: !chatDraft.trim(),
-            }, t('chatSend'))),
+          h('div', { className: 'mem-composerWrap' },
+            h('div', { className: 'mem-chipRow' },
+              h('button', {
+                type: 'button',
+                className: 'mem-chip',
+                onClick: () => setChatDraft('/remember '),
+              }, '/remember'),
+              h('button', {
+                type: 'button',
+                className: 'mem-chip',
+                onClick: () => setChatDraft('/secret OPENAI_API_KEY'),
+              }, '/secret'),
+              h('button', {
+                type: 'button',
+                className: 'mem-chip',
+                onClick: () => setChatDraft('/clear'),
+              }, '/clear')),
+            h('form', { className: 'mem-composer', onSubmit: sendChat },
+              h('input', {
+                className: 'mem-composerInput',
+                placeholder: t('chatPlaceholder'),
+                value: chatDraft,
+                onChange: (e) => setChatDraft(e.target.value),
+              }),
+              h('button', {
+                type: 'submit',
+                className: 'mem-btn mem-btnPrimary',
+                disabled: !chatDraft.trim(),
+              }, t('chatSend')))),
           h('div', { className: 'mem-card' },
             h('strong', null, t('savedSecretsTitle')),
             secrets.length === 0
@@ -887,7 +946,7 @@ window.__ModuleLoader__.load({
             h('option', { value: 'instruction' }, t('catInstruction')))),
           memories.length === 0
             ? h('div', { className: 'mem-card' }, t('noMemories'))
-            : memories.map((m) => h('div', { key: m.id, className: 'mem-card' },
+            : memories.map((m) => h('div', { key: m.id, className: 'mem-card' + (m.pinned ? ' mem-cardPinned' : '') },
               h('div', { className: 'mem-row', style: { justifyContent: 'space-between' } },
                 h('div', { className: 'mem-row' },
                   m.pinned ? h('span', { className: 'mem-badge mem-badgePin' }, 'PIN') : null,
@@ -901,7 +960,7 @@ window.__ModuleLoader__.load({
                     t('forget')))),
               h('p', { style: { margin: 0 } }, m.content))));
       } else if (tab === 'soul') {
-        content = h('div', { className: 'mem-col' },
+        content = h('div', { className: 'mem-splitGrid' },
           h('form', { className: 'mem-card', onSubmit: saveSoul },
             h('label', { className: 'mem-field' },
               h('span', { className: 'mem-label' }, t('soulIdentity')),
@@ -1013,9 +1072,15 @@ window.__ModuleLoader__.load({
         h('style', null, STYLES),
         h('div', { className: 'mem-inner' },
           h('div', { className: 'mem-head' },
-            h('div', null,
-              h('h1', { className: 'mem-title' }, t('title')),
-              h('p', { className: 'mem-sub' }, t('subtitle'))),
+            h('div', { className: 'mem-brand' },
+              h('div', { className: 'mem-avatar' }, h(PanelIcon, { size: 20 })),
+              h('div', null,
+                h('div', { className: 'mem-titleRow' },
+                  h('h1', { className: 'mem-title' }, t('title')),
+                  h('span', { className: 'mem-badge mem-badgePin' },
+                    h('span', { className: 'mem-statusDot' }),
+                    persona.name || 'Bot')),
+                h('p', { className: 'mem-sub' }, t('subtitle')))),
             h('button', { type: 'button', className: 'mem-btn', onClick: () => { void loadState(); } }, t('refresh'))),
           h('div', { className: 'mem-tabs', role: 'tablist' },
             tabs.map((item) => h('button', {
