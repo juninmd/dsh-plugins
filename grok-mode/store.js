@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { DEFAULT_MODE, isMode } from './personas.js';
+import { DEFAULT_MODE, DEFAULT_STYLE, MAX_INSTRUCTION_CHARS, isMode, isStyle } from './personas.js';
 
 export const MAX_MEMORIES = 200;
 export const MAX_MEMORY_CHARS = 500;
@@ -65,7 +65,10 @@ function validMemory(entry) {
 }
 
 function emptyState() {
-  return { v: 1, mode: DEFAULT_MODE, followUps: true, memories: [] };
+  return {
+    v: 1, mode: DEFAULT_MODE, style: DEFAULT_STYLE, followUps: true, privateMode: false,
+    instructions: { about: '', respond: '' }, memories: [],
+  };
 }
 
 function parseState(text) {
@@ -73,7 +76,14 @@ function parseState(text) {
   const state = emptyState();
   if (!raw || typeof raw !== 'object') return state;
   if (isMode(raw.mode)) state.mode = raw.mode;
+  if (isStyle(raw.style)) state.style = raw.style;
   if (typeof raw.followUps === 'boolean') state.followUps = raw.followUps;
+  if (typeof raw.privateMode === 'boolean') state.privateMode = raw.privateMode;
+  if (raw.instructions && typeof raw.instructions === 'object') {
+    for (const key of ['about', 'respond']) {
+      if (typeof raw.instructions[key] === 'string') state.instructions[key] = raw.instructions[key].slice(0, MAX_INSTRUCTION_CHARS);
+    }
+  }
   if (Array.isArray(raw.memories)) {
     state.memories = raw.memories.filter(validMemory).slice(0, MAX_MEMORIES).map((entry) => ({
       id: entry.id,
@@ -152,6 +162,9 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     loadError,
     get mode() { return state.mode; },
     get followUps() { return state.followUps; },
+    get style() { return state.style; },
+    get privateMode() { return state.privateMode; },
+    get instructions() { return state.instructions; },
     get memories() { return state.memories; },
     snapshot,
     search,
@@ -167,7 +180,44 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
       if (typeof value !== 'boolean') throw new StoreError('bad_request', 'followUps must be a boolean.');
       return commit((next) => { next.followUps = value; return value; });
     },
+    setStyle(style) {
+      if (!isStyle(style)) throw new StoreError('invalid_style', `Unknown style "${style}".`);
+      return commit((next) => { next.style = style; return style; });
+    },
+    setPrivateMode(value) {
+      if (typeof value !== 'boolean') throw new StoreError('bad_request', 'privateMode must be a boolean.');
+      return commit((next) => { next.privateMode = value; return value; });
+    },
+    setInstructions({ about, respond } = {}) {
+      const patch = {};
+      for (const [key, value] of [['about', about], ['respond', respond]]) {
+        if (value === undefined) continue;
+        if (typeof value !== 'string') throw new StoreError('bad_request', `${key} must be a string.`);
+        const trimmed = value.trim();
+        if (trimmed.length > MAX_INSTRUCTION_CHARS) {
+          throw new StoreError('bad_request', `${key} is longer than ${MAX_INSTRUCTION_CHARS} characters.`);
+        }
+        patch[key] = trimmed;
+      }
+      return commit((next) => { Object.assign(next.instructions, patch); return { ...next.instructions }; });
+    },
+    update(id, { text, tags } = {}) {
+      const clean = text === undefined ? undefined : cleanText(text);
+      if (clean !== undefined && clean === '') return Promise.reject(new StoreError('bad_request', 'Memory text is empty.'));
+      if (clean !== undefined && clean.length > MAX_MEMORY_CHARS) {
+        return Promise.reject(new StoreError('bad_request', `Memory text is longer than ${MAX_MEMORY_CHARS} characters.`));
+      }
+      return commit((next) => {
+        const memory = next.memories.find((m) => m.id === id);
+        if (!memory) throw new StoreError('not_found', `No memory with id ${id}.`);
+        if (clean !== undefined) memory.text = clean;
+        if (tags !== undefined) memory.tags = cleanTags(tags);
+        memory.updatedAt = now().toISOString();
+        return { ...memory };
+      });
+    },
     remember(text, tags) {
+      if (state.privateMode) return Promise.reject(new StoreError('private_mode', 'Private mode is on, so new memories are not saved.'));
       const clean = cleanText(text);
       if (clean === '') return Promise.reject(new StoreError('bad_request', 'Memory text is empty.'));
       if (clean.length > MAX_MEMORY_CHARS) {

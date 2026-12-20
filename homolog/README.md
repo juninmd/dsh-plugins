@@ -37,4 +37,6 @@ Open the printed URL, pick a workspace, and chat:
 - Found and fixed: every panel answered **HTTP 400** because `connection.requestRejection` was removed in 0.2.2. Routes now declare `auth: 'required'`.
 - Grok mode: the personality section lands in the system prompt, a mid-session `/grok deepsearch` arrives as an incremental update with its replacement notice, memories arrive as runtime context, and state persists across restarts.
 
+Second run (same day, Grok mode v2): styles, private mode, custom instructions, DeeperSearch, and `memory_update` checked the same way. A switch made by a tool call reaches the model on the very next step. The mock now reads every message since the last assistant turn, because the harness can append a prompt update after the user's text.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

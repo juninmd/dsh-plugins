@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONTEXT_NAME, SECTION_NAME, STATE_PATH, apply, memoryContextText } from '../index.js';
+import { CONTEXT_NAME, INSTRUCTIONS_SECTION_NAME, SECTION_NAME, STATE_PATH, apply, memoryContextText } from '../index.js';
 
 function createContext() {
   const routes = new Map();
@@ -53,8 +53,8 @@ function setup() {
 test('registers prompt section, memory context, tools, commands, and route', () => {
   const { routes, tools, sections, contexts, commands } = setup();
   assert.ok(routes.has(STATE_PATH));
-  assert.deepEqual([...tools.keys()].sort(), ['grok_mode', 'memory_forget', 'memory_remember', 'memory_search']);
-  assert.deepEqual([...commands.keys()].sort(), ['forget', 'grok', 'memories', 'remember']);
+  assert.deepEqual([...tools.keys()].sort(), ['grok_mode', 'memory_forget', 'memory_remember', 'memory_search', 'memory_update']);
+  assert.deepEqual([...commands.keys()].sort(), ['forget', 'grok', 'memories', 'private', 'remember', 'style']);
   const section = sections.get(SECTION_NAME);
   assert.equal(section.interpolate, false);
   assert.ok(section.order > 10000 && section.order < 10200);
@@ -119,7 +119,8 @@ test('state route reads, mutates, validates, and enforces the connection fence',
   await handler(makeReq('GET'), res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.json().mode, 'grok');
-  assert.deepEqual(res.json().modes, ['grok', 'fun', 'deepsearch', 'off']);
+  assert.deepEqual(res.json().modes, ['grok', 'fun', 'deepsearch', 'deepersearch', 'off']);
+  assert.deepEqual(res.json().styles, ['default', 'concise', 'formal', 'socratic']);
 
   res = makeRes();
   await handler(makeReq('POST', { action: 'remember', text: 'Likes dark mode' }), res);
@@ -172,4 +173,47 @@ test('memory context is bounded', () => {
   assert.match(text, /older memories not shown/);
   assert.match(text, /memory 59 /);
   assert.doesNotMatch(text, /memory 0 /);
+});
+
+test('style, private mode, custom instructions, and memory edits', async () => {
+  const { tools, sections, contexts, commands, routes } = setup();
+  const handler = routes.get(STATE_PATH).handler;
+  const post = async (body) => { const res = makeRes(); await handler(makeReq('POST', body), res); return res; };
+
+  const saved = JSON.parse(await tools.get('memory_remember').execute({ text: 'Lives in Recife' }));
+  const edited = JSON.parse(await tools.get('memory_update').execute({ id: saved.memory.id, text: 'Lives in Recife, Brazil', tags: ['home'] }));
+  assert.equal(edited.memory.text, 'Lives in Recife, Brazil');
+  assert.deepEqual(edited.memory.tags, ['home']);
+  assert.equal(JSON.parse(await tools.get('memory_update').execute({ id: 'm_00000000', text: 'x' })).error.code, 'not_found');
+
+  assert.equal((await commands.get('style').handler({ rawInput: 'socratic' })).kind, 'success');
+  assert.match(sections.get(SECTION_NAME).text({}), /Socratic/);
+  assert.equal((await commands.get('style').handler({ rawInput: 'loud' })).kind, 'error');
+  const viaTool = JSON.parse(await tools.get('grok_mode').execute({ mode: 'deepersearch', style: 'formal' }));
+  assert.equal(viaTool.style, 'formal');
+  assert.match(sections.get(SECTION_NAME).text({}), /DeeperSearch[\s\S]*8 to 15 searches[\s\S]*formal/);
+
+  assert.match(contexts.get(CONTEXT_NAME).text({}), /Recife/);
+  assert.match((await commands.get('private').handler({ rawInput: 'on' })).text, /Private mode on/);
+  assert.equal(contexts.get(CONTEXT_NAME).text({}), '');
+  assert.match(sections.get(SECTION_NAME).text({}), /Private mode is on/);
+  assert.equal(JSON.parse(await tools.get('memory_remember').execute({ text: 'secret plan' })).error.code, 'private_mode');
+  assert.equal(JSON.parse(await tools.get('memory_search').execute({})).error.code, 'private_mode');
+  assert.equal((await post({ action: 'remember', text: 'nope' })).statusCode, 409);
+  assert.match((await commands.get('grok').handler({ rawInput: 'status' })).text, /private: on/);
+  await commands.get('private').handler({ rawInput: '' });
+  assert.match(contexts.get(CONTEXT_NAME).text({}), /Recife/);
+
+  assert.equal(sections.get(INSTRUCTIONS_SECTION_NAME).text({}), '');
+  let res = await post({ action: 'set-instructions', about: 'Senior TypeScript dev in Recife', respond: 'Answer in Portuguese, code in English' });
+  assert.equal(res.json().instructions.respond, 'Answer in Portuguese, code in English');
+  const custom = sections.get(INSTRUCTIONS_SECTION_NAME).text({});
+  assert.match(custom, /know about them\nSenior TypeScript dev/);
+  assert.match(custom, /how the user wants you to respond\nAnswer in Portuguese/i);
+  assert.equal((await post({ action: 'set-instructions', about: 'x'.repeat(4001) })).statusCode, 400);
+  assert.equal((await post({ action: 'set-style', style: 'concise' })).json().style, 'concise');
+  assert.doesNotMatch(sections.get(SECTION_NAME).text({}), /↳/);
+  assert.equal((await post({ action: 'set-private', value: 'yes' })).statusCode, 400);
+  res = await post({ action: 'update-memory', id: saved.memory.id, text: 'Lives in Olinda' });
+  assert.equal(res.json().memories[0].text, 'Lives in Olinda');
 });

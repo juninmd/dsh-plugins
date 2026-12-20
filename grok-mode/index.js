@@ -7,7 +7,10 @@
  * routes behind the sidebar panel. State persists in one local JSON file.
  */
 
-import { MODE_IDS, isMode, modeLabel, personalityText } from './personas.js';
+import {
+  MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, isMode, isStyle, modeLabel,
+  personalityText, styleLabel,
+} from './personas.js';
 import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile } from './store.js';
 
 export const name = 'grok-mode';
@@ -15,6 +18,7 @@ export const inject = ['webServer', 'connection', 'tools', 'systemPrompt'];
 
 export const STATE_PATH = '/api/grok-mode/state';
 export const SECTION_NAME = 'grok-mode:personality';
+export const INSTRUCTIONS_SECTION_NAME = 'grok-mode:custom-instructions';
 export const CONTEXT_NAME = 'grok-mode:memories';
 /** After first-party guidance (tools end near 10000), before the deployment persona suffix (10200). */
 const SECTION_ORDER = 10100;
@@ -52,9 +56,13 @@ function publicState(store) {
   return {
     mode: state.mode,
     modes: MODE_IDS,
+    style: state.style,
+    styles: STYLE_IDS,
     followUps: state.followUps,
+    privateMode: state.privateMode,
+    instructions: state.instructions,
     memories: state.memories,
-    limits: { memoryChars: MAX_MEMORY_CHARS },
+    limits: { memoryChars: MAX_MEMORY_CHARS, instructionChars: MAX_INSTRUCTION_CHARS },
   };
 }
 
@@ -67,7 +75,10 @@ function errorStatus(code) {
   switch (code) {
     case 'bad_request':
     case 'invalid_mode':
+    case 'invalid_style':
       return 400;
+    case 'private_mode':
+      return 409;
     case 'not_found':
       return 404;
     default:
@@ -96,16 +107,25 @@ export function apply(ctx, config = {}) {
     name: SECTION_NAME,
     order: SECTION_ORDER,
     interpolate: false,
-    text: () => personalityText(store.mode, { followUps: store.followUps }),
+    text: () => personalityText(store.mode, { followUps: store.followUps, style: store.style, privateMode: store.privateMode }),
     replacement: 'The Grok mode personality changed; follow the new instructions below from now on.',
     retirement: 'The Grok mode personality is off; drop its tone and formatting instructions.',
   }), 'grok-mode: personality section');
+
+  ctx.effect(() => ctx.systemPrompt.section({
+    name: INSTRUCTIONS_SECTION_NAME,
+    order: SECTION_ORDER + 10,
+    interpolate: false,
+    text: () => customInstructionsText(store.instructions),
+    replacement: 'The user changed their custom instructions; follow the new version below.',
+    retirement: 'The user cleared their custom instructions; they no longer apply.',
+  }), 'grok-mode: custom instructions section');
 
   ctx.effect(() => ctx.systemPrompt.context({
     name: CONTEXT_NAME,
     order: CONTEXT_ORDER,
     interpolate: false,
-    text: () => memoryContextText(store.memories),
+    text: () => (store.privateMode ? '' : memoryContextText(store.memories)),
   }), 'grok-mode: memories context');
 
   /* ---------- shared operations ---------- */
@@ -143,12 +163,14 @@ export function apply(ctx, config = {}) {
     name: 'grok_mode',
     description: 'Read or switch the Grok-style personality mode for every session. '
       + 'Modes: "grok" (witty, direct, truth-seeking; default), "fun" (playful and irreverent), '
-      + '"deepsearch" (multi-search research reports with sources), "off" (no personality layer). '
-      + 'Switch only when the user asks for a different mode or style. Omit mode to read the current one.',
+      + '"deepsearch" (multi-search research reports with sources), "deepersearch" (8 to 15 searches, '
+      + 'structured report with confidence), "off" (no personality layer). Styles: "default", "concise", '
+      + '"formal", "socratic". Switch only when the user asks for a different mode or style. Omit both to read the current settings.',
     parameters: {
       type: 'object',
       properties: {
         mode: { type: 'string', enum: MODE_IDS, description: 'Mode to switch to. Omit to read the current mode.' },
+        style: { type: 'string', enum: STYLE_IDS, description: 'Response style to switch to.' },
         followUps: { type: 'boolean', description: 'Turn suggested follow-up questions at the end of answers on or off.' },
       },
       additionalProperties: false,
@@ -159,13 +181,16 @@ export function apply(ctx, config = {}) {
       try {
         const previous = store.mode;
         if (args && args.mode !== undefined) await store.setMode(args.mode);
+        if (args && args.style !== undefined) await store.setStyle(args.style);
         if (args && args.followUps !== undefined) await store.setFollowUps(args.followUps);
         return json({
           ok: true,
           mode: store.mode,
           label: modeLabel(store.mode),
           previous,
+          style: store.style,
           followUps: store.followUps,
+          privateMode: store.privateMode,
           note: previous !== store.mode ? 'The new personality applies from the next model step.' : undefined,
         });
       } catch (error) {
@@ -214,10 +239,37 @@ export function apply(ctx, config = {}) {
     output: textOutput,
     isConcurrencySafe: () => true,
     async execute(args) {
+      if (store.privateMode) return json({ ok: false, error: { code: 'private_mode', message: 'Private mode is on; memories are hidden.' } });
       const results = store.search(args && args.query, args && args.limit);
       return json({ ok: true, total: store.memories.length, count: results.length, memories: results });
     },
   }), 'grok-mode: memory_search tool');
+
+  ctx.effect(() => ctx.tools.register({
+    name: 'memory_update',
+    description: 'Correct a saved long-term memory when the user says it is wrong or out of date. '
+      + 'Pass the memory id and the corrected self-contained fact.',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
+        text: { type: 'string', description: 'The corrected fact.' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Replacement tags (up to 5).' },
+      },
+      required: ['id', 'text'],
+      additionalProperties: false,
+    },
+    output: textOutput,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      try {
+        if (store.privateMode) throw new StoreError('private_mode', 'Private mode is on; memories cannot change.');
+        return json({ ok: true, memory: await store.update(args.id, { text: args.text, tags: args.tags }) });
+      } catch (error) {
+        return json({ ok: false, error: errorView(error) });
+      }
+    },
+  }), 'grok-mode: memory_update tool');
 
   ctx.effect(() => ctx.tools.register({
     name: 'memory_forget',
@@ -255,12 +307,44 @@ export function apply(ctx, config = {}) {
         input: { hint: `[${MODE_IDS.join('|')}]` },
         handler: async ({ rawInput }) => {
           const wanted = String(rawInput ?? '').trim().toLowerCase();
-          if (wanted === '') {
-            return { kind: 'success', text: `Grok mode: ${modeLabel(store.mode)}. Follow-ups: ${store.followUps ? 'on' : 'off'}.\n${usage}` };
+          if (wanted === '' || wanted === 'status') {
+            return {
+              kind: 'success',
+              text: `Grok mode: ${modeLabel(store.mode)} · style: ${styleLabel(store.style)} · follow-ups: ${store.followUps ? 'on' : 'off'} · private: ${store.privateMode ? 'on' : 'off'} · memories: ${store.memories.length}\n${usage}`,
+            };
           }
           if (!isMode(wanted)) return { kind: 'error', text: `Unknown mode "${wanted}".\n${usage}` };
           await store.setMode(wanted);
           return { kind: 'success', text: `Grok mode set to ${modeLabel(wanted)}.` };
+        },
+      });
+      sub.commands.register({
+        name: 'style',
+        description: 'Show or switch the response style',
+        input: { hint: `[${STYLE_IDS.join('|')}]` },
+        handler: async ({ rawInput }) => {
+          const wanted = String(rawInput ?? '').trim().toLowerCase();
+          if (wanted === '') return { kind: 'success', text: `Style: ${styleLabel(store.style)}. Usage: /style [${STYLE_IDS.join('|')}]` };
+          if (!isStyle(wanted)) return { kind: 'error', text: `Unknown style "${wanted}". Usage: /style [${STYLE_IDS.join('|')}]` };
+          await store.setStyle(wanted);
+          return { kind: 'success', text: `Style set to ${styleLabel(wanted)}.` };
+        },
+      });
+      sub.commands.register({
+        name: 'private',
+        description: 'Private mode: hide memories and stop saving new ones',
+        input: { hint: '[on|off]' },
+        handler: async ({ rawInput }) => {
+          const wanted = String(rawInput ?? '').trim().toLowerCase();
+          const next = wanted === '' ? !store.privateMode : wanted === 'on' ? true : wanted === 'off' ? false : null;
+          if (next === null) return { kind: 'error', text: 'Usage: /private [on|off]' };
+          await store.setPrivateMode(next);
+          return {
+            kind: 'success',
+            text: next
+              ? 'Private mode on: memories are hidden from the agent and nothing new is saved.'
+              : 'Private mode off: memories are back.',
+          };
         },
       });
       sub.commands.register({
@@ -354,6 +438,19 @@ export function apply(ctx, config = {}) {
         return {};
       case 'set-follow-ups':
         await store.setFollowUps(body.value);
+        return {};
+      case 'set-style':
+        await store.setStyle(body.style);
+        return {};
+      case 'set-private':
+        await store.setPrivateMode(body.value);
+        return {};
+      case 'set-instructions':
+        await store.setInstructions({ about: body.about, respond: body.respond });
+        return {};
+      case 'update-memory':
+        if (typeof body.id !== 'string') throw new StoreError('bad_request', 'Memory id is required.');
+        await store.update(body.id, { text: body.text, tags: body.tags });
         return {};
       case 'remember':
         return { result: await rememberOp(body.text, body.tags) };

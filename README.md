@@ -6,11 +6,13 @@ My DeepSeek Harness plugin collection.
 
 ### [Grok mode](grok-mode/README.md)
 
-A Grok-style experience: a witty personality layer, long-term memory across sessions, DeepSearch research reports, and follow-up suggestions.
+A Grok-style experience: personality modes, response styles, custom instructions, long-term memory with a private mode, and DeepSearch research reports.
 
-- Modes: **Grok** (witty, direct, truth-seeking), **Fun**, **DeepSearch** (multi-search reports with sources), and **Off**, switchable from the panel, with `/grok <mode>`, or by asking.
-- Long-term memory the model sees in every session; manage it with `/remember`, `/forget`, `/memories`, the panel, or by asking.
-- Agent tools: `grok_mode`, `memory_remember`, `memory_search`, and `memory_forget`. State stays in a local `0600` file.
+![Grok mode panel](docs/evidence/grok-mode/panel-pt.png)
+
+- Modes: **Grok**, **Fun**, **DeepSearch**, **DeeperSearch**, and **Off**; styles: **Default**, **Concise**, **Formal**, **Socratic**.
+- Custom instructions ("what to know about you" and "how to respond"), editable memory with export, and **private mode**.
+- Commands `/grok`, `/style`, `/private`, `/remember`, `/forget`, `/memories`; tools `grok_mode` and `memory_remember`/`search`/`update`/`forget`.
 
 ### [Pull request dashboard](pr-dashboard/README.md)
 
