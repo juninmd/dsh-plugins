@@ -28,6 +28,7 @@ Open the printed URL, pick a workspace, and chat:
 | `CALL memory_remember {"text":"Has a cat called Byte"}` | The model calls the tool; the chat shows the plugin's real result. |
 | `CALL a2ui_render {...}` then open **A2UI** | The surface renders in the panel. |
 | `/grok fun`, `/remember …`, `/memories` | Slash commands run on the Host. |
+| `/agent Mika`, then any message | The reply starts with "Oi, aqui é Mika": the agent persona reached the system prompt. |
 
 `/tmp/mock-llm.jsonl` holds each request the harness sent, including the assembled `system` prompt (look for `# Grok mode`) and the `<grok-mode-memories>` runtime context.
 
@@ -38,5 +39,7 @@ Open the printed URL, pick a workspace, and chat:
 - Grok mode: the personality section lands in the system prompt, a mid-session `/grok deepsearch` arrives as an incremental update with its replacement notice, memories arrive as runtime context, and state persists across restarts.
 
 Second run (same day, Grok mode v2): styles, private mode, custom instructions, DeeperSearch, and `memory_update` checked the same way. A switch made by a tool call reaches the model on the very next step. The mock now reads every message since the last assistant turn, because the harness can append a prompt update after the user's text.
+
+Third run (same day, agents): the starter agents appear as sidebar rows with avatars and previews; an agent created in the panel appears at once. **Chat** creates a session titled with the agent's name in the first workspace and opens it; the mock's reply starts with "Oi, aqui é Mika", which it only does when the system prompt carries `# You are Mika (grok-mode agent)`. **Run now** queues the routine prompt in that session, `/agent Byte` binds an ordinary session, and the title-generation request, which is not a chat turn, carries no persona. The sidebar preview follows each reply.
 
 Screenshots: [`docs/evidence`](../docs/evidence).
