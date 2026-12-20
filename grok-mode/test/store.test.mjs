@@ -88,4 +88,23 @@ test('personality text depends on mode and follow-ups', () => {
   assert.doesNotMatch(personalityText('grok', { followUps: false }), /↳/);
   assert.match(personalityText('deepsearch'), /3 to 6 targeted searches/);
   assert.match(personalityText('fun'), /fun mode is on/);
+  assert.match(personalityText('deepersearch'), /8 to 15 searches/);
+  assert.match(personalityText('off', { style: 'formal' }), /Response preferences[\s\S]*formal/);
+  assert.equal(personalityText('off', { style: 'default' }), '');
+  assert.match(personalityText('grok', { privateMode: true }), /Private mode is on/);
+  assert.doesNotMatch(personalityText('grok', { privateMode: true }), /call memory_remember\./);
+});
+
+test('store keeps style, private mode, and instructions across reloads', async () => {
+  const file = tempFile();
+  const store = createStore({ file });
+  await store.setStyle('socratic');
+  await store.setPrivateMode(true);
+  await store.setInstructions({ about: '  Dev  ', respond: 'Short' });
+  await assert.rejects(store.remember('x'), { code: 'private_mode' });
+  const again = createStore({ file });
+  assert.equal(again.style, 'socratic');
+  assert.equal(again.privateMode, true);
+  assert.deepEqual(again.instructions, { about: 'Dev', respond: 'Short' });
+  assert.throws(() => again.setStyle('loud'), { code: 'invalid_style' });
 });
