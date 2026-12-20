@@ -4,6 +4,14 @@ My DeepSeek Harness plugin collection.
 
 ## Plugins
 
+### [Grok mode](grok-mode/README.md)
+
+A Grok-style experience: a witty personality layer, long-term memory across sessions, DeepSearch research reports, and follow-up suggestions.
+
+- Modes: **Grok** (witty, direct, truth-seeking), **Fun**, **DeepSearch** (multi-search reports with sources), and **Off**, switchable from the panel, with `/grok <mode>`, or by asking.
+- Long-term memory the model sees in every session; manage it with `/remember`, `/forget`, `/memories`, the panel, or by asking.
+- Agent tools: `grok_mode`, `memory_remember`, `memory_search`, and `memory_forget`. State stays in a local `0600` file.
+
 ### [Pull request dashboard](pr-dashboard/README.md)
 
 A sidebar panel that lists open pull requests you created and pull requests where your review is requested, across GitHub, GitLab, and self-managed servers (custom domains supported).
@@ -35,23 +43,29 @@ Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional 
 
 ## Grok-bot Experience Roadmap
 
-Planned follow-up plugins building on the A2UI + MCP foundation:
-
-- **Persistent Memory**: cross-conversation notes/preferences store with search and forget tools.
-- **Scheduler / Reminders (cron)**: recurring tasks and alerts that can trigger A2UI approval/notification cards.
+- **Persistent Memory**: done in [Grok mode](grok-mode/README.md).
+- **Real-time search**: Grok mode's DeepSearch drives the harness's built-in `web_search` and `web_fetch`; X search still needs an API or MCP server.
+- **Scheduler / Reminders**: the harness now ships `schedule_*` tools; a follow-up can surface them as A2UI notification cards.
 - **Extended GitHub/GitLab Actions**: issues, checks, diffs, comments, and PR review actions beyond the read-only dashboard.
-- **Real-time Web & X Search**: live search tool integration (via API/MCP server) with structured A2UI result cards.
 
 ## Installation
 
-This repository is a collection of standalone plugin packages, one folder per plugin. For a local checkout, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and install from the plugin's folder (for example `pr-dashboard`, `a2ui-renderer`, or `mcp-client`). Installing the folder links it into the active profile.
+This repository is a collection of standalone plugin packages, one folder per plugin. For a local checkout, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and install from the plugin's folder (for example `grok-mode`, `pr-dashboard`, `a2ui-renderer`, or `mcp-client`). Installing the folder links it into the active profile. From a terminal:
+
+```bash
+dsh plugin --profile web add link:/path/to/dsh-plugins/grok-mode
+```
+
+Tested on DeepSeek Harness 0.3.0-rc.4. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
 
 ## Repository layout
 
 ```text
+grok-mode/               Grok-style personality, memory, and DeepSearch plugin package
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
+homolog/                 Scripted model for homologating the plugins inside a real harness
 ```
 
 All plugins have zero runtime npm dependencies: the client receives React from the DeepSeek Harness module loader, and the Host uses Node's built-in `fetch` and `node:crypto`.
@@ -64,7 +78,10 @@ Requires Node.js 20 or newer; no install step is needed.
 npm --prefix pr-dashboard test
 npm --prefix a2ui-renderer test
 npm --prefix mcp-client test
+npm --prefix grok-mode test
 ```
+
+To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
 
 ## License
 

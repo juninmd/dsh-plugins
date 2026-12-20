@@ -1,0 +1,6 @@
+{
+  "plugin": {
+    "name": "Grok mode",
+    "description": "A Grok-style experience: witty personality modes, long-term memory across sessions, DeepSearch research reports, and follow-up suggestions."
+  }
+}

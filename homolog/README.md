@@ -1,0 +1,40 @@
+# Homologation inside DeepSeek Harness
+
+Unit tests mock the harness. This folder runs the plugins inside a **real** DeepSeek Harness, with a scripted model standing in for DeepSeek, so every route, tool, prompt section, and panel is exercised through the actual Host, agent loop, and Web UI without an API key.
+
+## Steps
+
+```bash
+# 1. Install the harness (any folder) and link the plugins into a profile.
+npm install @deepseek-ai/dsh@0.3.0-rc.4
+export DSH_HOME=$PWD/dsh-home
+for p in pr-dashboard a2ui-renderer mcp-client grok-mode; do
+  npx dsh plugin --profile web add link:/path/to/dsh-plugins/$p
+done
+
+# 2. Start the scripted model (logs every request to /tmp/mock-llm.jsonl).
+node /path/to/dsh-plugins/homolog/mock-llm.mjs &
+
+# 3. Boot the Web profile against it.
+DEEPSEEK_BASE_URL=http://127.0.0.1:4900/anthropic DEEPSEEK_API_KEY=sk-mock \
+  npx dsh web --no-open --port 4810
+```
+
+Open the printed URL, pick a workspace, and chat:
+
+| Message | What it proves |
+|---|---|
+| `hello` | The reply lists every tool the harness offered the model, so each plugin's tools are loaded. |
+| `CALL memory_remember {"text":"Has a cat called Byte"}` | The model calls the tool; the chat shows the plugin's real result. |
+| `CALL a2ui_render {...}` then open **A2UI** | The surface renders in the panel. |
+| `/grok fun`, `/remember …`, `/memories` | Slash commands run on the Host. |
+
+`/tmp/mock-llm.jsonl` holds each request the harness sent, including the assembled `system` prompt (look for `# Grok mode`) and the `<grok-mode-memories>` runtime context.
+
+## Last run (2026-12-20, DeepSeek Harness 0.3.0-rc.4)
+
+- All four plugins load; their tools reach the model (`pr_dashboard`, `a2ui_render`, `a2ui_actions`, `mcp_*`, `grok_mode`, `memory_*`).
+- Found and fixed: every panel answered **HTTP 400** because `connection.requestRejection` was removed in 0.2.2. Routes now declare `auth: 'required'`.
+- Grok mode: the personality section lands in the system prompt, a mid-session `/grok deepsearch` arrives as an incremental update with its replacement notice, memories arrive as runtime context, and state persists across restarts.
+
+Screenshots: [`docs/evidence`](../docs/evidence).
