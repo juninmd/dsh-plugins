@@ -23,6 +23,7 @@ test('routes require authentication through the WebServer and work without reque
     systemPrompt: { section() { return () => {}; }, context() { return () => {}; } },
     effect(cb) { cb(); },
     plugin() {},
+    on() { return () => {}; },
   };
   apply(ctx, { stateFile: join(mkdtempSync(join(tmpdir(), 'auth-compat-')), 'state.json') });
   assert.ok(routes.size > 0);

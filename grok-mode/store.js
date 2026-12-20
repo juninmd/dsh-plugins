@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DEFAULT_MODE, DEFAULT_STYLE, MAX_INSTRUCTION_CHARS, isMode, isStyle } from './personas.js';
+import { emptyCrew, parseCrew } from './crew.js';
 
 export const MAX_MEMORIES = 200;
 export const MAX_MEMORY_CHARS = 500;
@@ -67,7 +68,7 @@ function validMemory(entry) {
 function emptyState() {
   return {
     v: 1, mode: DEFAULT_MODE, style: DEFAULT_STYLE, followUps: true, privateMode: false,
-    instructions: { about: '', respond: '' }, memories: [],
+    instructions: { about: '', respond: '' }, memories: [], crew: emptyCrew(),
   };
 }
 
@@ -93,6 +94,7 @@ function parseState(text) {
       updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : entry.createdAt,
     }));
   }
+  state.crew = parseCrew(raw.crew);
   return state;
 }
 
@@ -166,6 +168,11 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     get privateMode() { return state.privateMode; },
     get instructions() { return state.instructions; },
     get memories() { return state.memories; },
+    get crew() { return state.crew; },
+    /** Run `fn(crew)` on a draft copy of the crew and persist it; throws leave state unchanged. */
+    mutateCrew(fn) {
+      return commit((next) => fn(next.crew));
+    },
     snapshot,
     search,
     onChange(listener) {

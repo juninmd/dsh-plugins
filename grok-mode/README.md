@@ -1,8 +1,36 @@
 # Grok mode
 
-A Grok-style experience for DeepSeek Harness: personality modes, response styles, custom instructions, long-term memory with a private mode, DeepSearch and DeeperSearch research reports, follow-up suggestions, slash commands, and a sidebar panel to control it all.
+A Grok-style experience for DeepSeek Harness: **your own agents** with a name, personality, avatar, voice, and daily routines right in the main sidebar, plus personality modes, response styles, custom instructions, long-term memory with a private mode, DeepSearch and DeeperSearch research reports, follow-up suggestions, and slash commands.
 
-![Grok mode panel in Portuguese](../docs/evidence/grok-mode/panel-pt.png)
+![An agent's profile, with the agents in the main sidebar](../docs/evidence/grok-mode/agents-profile-pt.png)
+
+## My agents
+
+Each agent is a row in the harness's **main left sidebar**, under Grok mode: its avatar, its name, and a preview of its last message (or its role until it says something). A green dot means it has an active routine. There is no separate list screen.
+
+Click an agent to open its profile:
+
+- **Chat** opens the agent's own session (created on first use, titled with its name, in your first workspace). **New chat** starts another one. Typing in **Message …** or clicking a **suggestion** sends it to that session and opens it.
+- **Last message** shows the agent's latest reply, with **Listen** to hear it in the agent's voice.
+- **Routines** run a prompt in the agent's chat at a local time on chosen weekdays (for example "Daily summary: news and AI, every day at 08:00"). Each one has an on/off switch, **Run now**, and delete. The agent can also create one when you ask for something recurring (`agent_routine_create`).
+- **Voice** picks one of the browser's speech-synthesis voices for the agent.
+- **Edit** changes the name, role, personality text, mode, response style, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
+
+In a bound session the agent's persona replaces the global personality: the system prompt says "You are Mika", adds the role and personality text, and applies the agent's own mode and style. Other sessions keep the global Grok mode. Type `/agent <name>` in any chat to bring an agent there, or `/agent off` to remove it.
+
+Three starter agents are created on first use (Mika, generalist with an 08:00 daily summary; Radar, research with sources; Byte, pragmatic engineer). Create more in **Grok mode → My agents** (up to 24); they show up in the sidebar at once.
+
+| Agents in the sidebar | Creating an agent |
+|---|---|
+| ![Sidebar](../docs/evidence/grok-mode/agents-sidebar-pt.png) | ![Create](../docs/evidence/grok-mode/agents-create-pt.png) |
+
+| Chat with Mika (her persona reaches the model) | `/agent Byte` in an ordinary session |
+|---|---|
+| ![Chat](../docs/evidence/grok-mode/agents-chat-pt.png) | ![Command](../docs/evidence/grok-mode/agents-command-pt.png) |
+
+The replies in these screenshots come from the homologation's scripted model, which answers in character to prove that the persona reached the prompt.
+
+![Profile in English](../docs/evidence/grok-mode/agents-profile-en.png)
 
 ## Inspired by Grok
 
@@ -35,6 +63,7 @@ All taken inside DeepSeek Harness 0.3.0-rc.4 (see [homolog](../homolog/README.md
 
 | Piece | Where |
 |---|---|
+| Agent persona (bound sessions) | Same section `grok-mode:personality`: "You are <name>", role, personality text, then the agent's own mode and style rules |
 | Mode, style, memory rules, follow-ups | System-prompt section `grok-mode:personality` at order 10100, after first-party guidance and before the deployment persona suffix |
 | Custom instructions | Section `grok-mode:custom-instructions` at order 10110, marked as user preferences that never override safety or permission rules |
 | Memories | Runtime context `grok-mode:memories` (newest 40, at most 4,000 characters), marked as background rather than instructions; empty in private mode |
@@ -50,6 +79,7 @@ Changes apply to every session from the next model step. A running session recei
 | `memory_search` | Search memories, ignoring accents and case; no query lists the newest. |
 | `memory_update` | Correct a memory by id. |
 | `memory_forget` | Delete by id, or by query when exactly one memory matches; otherwise returns candidates. |
+| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt, optional weekdays) to the agent bound to the current session. |
 
 ## Slash commands
 
@@ -61,12 +91,15 @@ Changes apply to every session from the next model step. A running session recei
 | `/remember <fact>` | Save a memory without spending a model turn. |
 | `/forget <id\|words>` | Forget a memory. |
 | `/memories [words]` | List memories. |
+| `/agent [name\|off]` | Bring one of your agents into this session, or remove it. |
 
 Commands register only where the composition mounts `@deepseek-ai/dsh-commands` (the Web and TUI profiles do).
 
 ## Storage and privacy
 
 State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
+
+Agents, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, once per day each) and sends the prompt through the harness's session controller. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
 
 HTTP route: `GET`/`POST /api/grok-mode/state` with `auth: 'required'`, so only authenticated owner connections reach it.
 

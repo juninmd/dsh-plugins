@@ -12,6 +12,8 @@ import {
   personalityText, styleLabel,
 } from './personas.js';
 import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile } from './store.js';
+import { CrewError } from './crew.js';
+import { installCrew } from './crew-host.js';
 
 export const name = 'grok-mode';
 export const inject = ['webServer', 'connection', 'tools', 'systemPrompt'];
@@ -51,9 +53,10 @@ export function memoryContextText(memories) {
   ].filter((line) => line !== null).join('\n');
 }
 
-function publicState(store) {
+function publicState(store, crew) {
   const state = store.snapshot();
   return {
+    crew: crew ? crew.view() : undefined,
     mode: state.mode,
     modes: MODE_IDS,
     style: state.style,
@@ -67,7 +70,7 @@ function publicState(store) {
 }
 
 function errorView(error) {
-  if (error instanceof StoreError) return { code: error.code, message: error.message };
+  if (error instanceof StoreError || error instanceof CrewError) return { code: error.code, message: error.message };
   return { code: 'internal', message: 'Unexpected error.' };
 }
 
@@ -81,6 +84,11 @@ function errorStatus(code) {
       return 409;
     case 'not_found':
       return 404;
+    case 'conflict':
+    case 'limit':
+      return 409;
+    case 'unavailable':
+      return 503;
     default:
       return 500;
   }
@@ -101,13 +109,16 @@ export function apply(ctx, config = {}) {
     ctx.logger.warn?.('grok-mode: could not read %s, starting empty: %s', store.file, store.loadError.message);
   }
 
+  const crew = installCrew(ctx, store, { cwd: typeof config.agentCwd === 'string' && config.agentCwd !== '' ? config.agentCwd : undefined });
+
   /* ---------- prompt ---------- */
 
   ctx.effect(() => ctx.systemPrompt.section({
     name: SECTION_NAME,
     order: SECTION_ORDER,
     interpolate: false,
-    text: () => personalityText(store.mode, { followUps: store.followUps, style: store.style, privateMode: store.privateMode }),
+    text: (assemble) => crew.personaFor(assemble?.session?.id, { followUps: store.followUps, privateMode: store.privateMode })
+      ?? personalityText(store.mode, { followUps: store.followUps, style: store.style, privateMode: store.privateMode }),
     replacement: 'The Grok mode personality changed; follow the new instructions below from now on.',
     retirement: 'The Grok mode personality is off; drop its tone and formatting instructions.',
   }), 'grok-mode: personality section');
@@ -432,6 +443,8 @@ export function apply(ctx, config = {}) {
   }
 
   async function handleAction(body) {
+    const crewResult = await crew.handleAction(body);
+    if (crewResult !== undefined) return crewResult;
     switch (body.action) {
       case 'set-mode':
         await store.setMode(body.mode);
@@ -472,7 +485,7 @@ export function apply(ctx, config = {}) {
     handler: async (req, res) => {
       if (rejected(req, res)) return;
       if (req.method === 'GET') {
-        sendJson(res, 200, { ok: true, ...publicState(store) });
+        sendJson(res, 200, { ok: true, ...publicState(store, crew) });
         return;
       }
       if (req.method !== 'POST') {
@@ -488,7 +501,7 @@ export function apply(ctx, config = {}) {
       }
       try {
         const extra = await handleAction(await readJsonBody(req));
-        sendJson(res, 200, { ok: true, ...extra, ...publicState(store) });
+        sendJson(res, 200, { ok: true, ...extra, ...publicState(store, crew) });
       } catch (error) {
         const view = errorView(error);
         sendJson(res, error && error.code === 'payload_too_large' ? 413 : errorStatus(view.code), { ok: false, error: view });

@@ -3,46 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createContext, makeReq, makeRes } from './helpers.mjs';
 import { CONTEXT_NAME, INSTRUCTIONS_SECTION_NAME, SECTION_NAME, STATE_PATH, apply, memoryContextText } from '../index.js';
-
-function createContext() {
-  const routes = new Map();
-  const tools = new Map();
-  const sections = new Map();
-  const contexts = new Map();
-  const commands = new Map();
-  const ctx = {
-    connection: { requestRejection: ({ headers }) => (headers.authorization === 'bad' ? 401 : undefined) },
-    webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path); } },
-    tools: { register(def) { tools.set(def.name, def); return () => tools.delete(def.name); } },
-    systemPrompt: {
-      section(def) { sections.set(def.name, def); return () => sections.delete(def.name); },
-      context(def) { contexts.set(def.name, def); return () => contexts.delete(def.name); },
-    },
-    effect(cb) { cb(); },
-    plugin(def) {
-      def.apply({ commands: { register(cmd) { commands.set(cmd.name, cmd); return () => commands.delete(cmd.name); } } });
-    },
-  };
-  return { ctx, routes, tools, sections, contexts, commands };
-}
-
-function makeReq(method, body, headers = {}) {
-  const req = { method, url: STATE_PATH, headers: { 'content-type': 'application/json', ...headers } };
-  req[Symbol.asyncIterator] = async function* () {
-    if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-  };
-  return req;
-}
-
-function makeRes() {
-  return {
-    statusCode: 200, headers: {}, body: '',
-    setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
-    end(b) { this.body = b === undefined ? '' : String(b); },
-    json() { return JSON.parse(this.body); },
-  };
-}
 
 function setup() {
   const env = createContext();
@@ -53,8 +15,8 @@ function setup() {
 test('registers prompt section, memory context, tools, commands, and route', () => {
   const { routes, tools, sections, contexts, commands } = setup();
   assert.ok(routes.has(STATE_PATH));
-  assert.deepEqual([...tools.keys()].sort(), ['grok_mode', 'memory_forget', 'memory_remember', 'memory_search', 'memory_update']);
-  assert.deepEqual([...commands.keys()].sort(), ['forget', 'grok', 'memories', 'private', 'remember', 'style']);
+  assert.deepEqual([...tools.keys()].sort(), ['agent_routine_create', 'grok_mode', 'memory_forget', 'memory_remember', 'memory_search', 'memory_update']);
+  assert.deepEqual([...commands.keys()].sort(), ['agent', 'forget', 'grok', 'memories', 'private', 'remember', 'style']);
   const section = sections.get(SECTION_NAME);
   assert.equal(section.interpolate, false);
   assert.ok(section.order > 10000 && section.order < 10200);

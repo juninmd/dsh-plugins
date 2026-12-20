@@ -6,13 +6,14 @@ My DeepSeek Harness plugin collection.
 
 ### [Grok mode](grok-mode/README.md)
 
-A Grok-style experience: personality modes, response styles, custom instructions, long-term memory with a private mode, and DeepSearch research reports.
+A Grok-style experience: your own agents with personality, avatar, voice, and routines in the main sidebar, plus personality modes, response styles, custom instructions, long-term memory with a private mode, and DeepSearch research reports.
 
-![Grok mode panel](docs/evidence/grok-mode/panel-pt.png)
+![Agents in the sidebar and an agent profile](docs/evidence/grok-mode/agents-profile-pt.png)
 
+- **My agents**: each agent is a sidebar row with its avatar and last-message preview; its profile has chat, routines with on/off switches, suggestions, and a voice. `/agent <name>` brings one into any chat.
 - Modes: **Grok**, **Fun**, **DeepSearch**, **DeeperSearch**, and **Off**; styles: **Default**, **Concise**, **Formal**, **Socratic**.
 - Custom instructions ("what to know about you" and "how to respond"), editable memory with export, and **private mode**.
-- Commands `/grok`, `/style`, `/private`, `/remember`, `/forget`, `/memories`; tools `grok_mode` and `memory_remember`/`search`/`update`/`forget`.
+- Commands `/grok`, `/style`, `/private`, `/remember`, `/forget`, `/memories`, `/agent`; tools `grok_mode`, `memory_remember`/`search`/`update`/`forget`, and `agent_routine_create`.
 
 ### [Pull request dashboard](pr-dashboard/README.md)
 

@@ -1,4 +1,4 @@
-/* Client half of the Grok mode bundle: personality modes, memories, and prompt ideas. */
+/* Client half of the Grok mode bundle: personality modes, memories, prompt ideas, and your agents in the sidebar. */
 window.__ModuleLoader__.load({
   id: '@local/grok-mode',
   factory(require) {
@@ -77,6 +77,79 @@ window.__ModuleLoader__.load({
       idea4: 'Remember that I prefer short answers with code examples.',
       idea5: 'DeeperSearch: compare the latest open-weight LLMs on coding benchmarks.',
       idea6: 'Remind me every Friday at 5 PM to review my open pull requests.',
+      crewHeading: 'My agents',
+      navUnavailable: 'Could not open the chat: the workspace view is not loaded.',
+      agentMode: 'Mode',
+      crewCount: '{n} of {max}',
+      crewHelp: 'Each agent has its own name, personality, avatar, voice, and routines, and shows up in the left sidebar. Click one to see its profile or chat with it.',
+      avatar: 'Avatar',
+      avatarColor: 'Avatar color',
+      avatarFace: 'Avatar face',
+      avatarShape: 'Avatar shape',
+      face_happy: 'Happy', face_wink: 'Wink', face_cool: 'Cool', face_sleepy: 'Sleepy', face_surprised: 'Surprised', face_grin: 'Grin',
+      shape_blob: 'Blob', shape_round: 'Round', shape_square: 'Square', shape_ghost: 'Ghost',
+      agentName: 'Name',
+      agentNamePh: 'e.g. Luna',
+      agentTagline: 'Role',
+      agentTaglinePh: 'e.g. Writing coach who loves puns',
+      agentPersona: 'Personality',
+      agentPersonaPh: 'How does this agent think and talk? e.g. Warm, curious, answers with an example first, never uses jargon.',
+      agentPersonaEmpty: 'No personality text yet; it uses the selected mode.',
+      agentCreate: 'Create agent',
+      agentCreateHelp: 'It appears in the sidebar right away.',
+      agentCreated: '{name} is in the sidebar. Say hi!',
+      agentChat: 'Chat',
+      agentNewChat: 'New chat',
+      agentEdit: 'Edit',
+      agentDelete: 'Delete agent',
+      agentDeleteConfirm: 'Delete {name}? Its chats stay, without the persona.',
+      agentGone: 'This agent was deleted.',
+      agentCommandHint: 'Tip: type /agent {name} in any chat to bring this agent there.',
+      routineCount: '{n} routines',
+      routineCountOne: '1 routine',
+      chatCountOne: '1 chat',
+      chatCount: '{n} chats',
+      lastMessage: 'Last message',
+      lastMessageEmpty: '{name} has not said anything yet. Send a message or run a routine.',
+      askPlaceholder: 'Message {name}…',
+      askSend: 'Send',
+      suggestions: 'Suggestions',
+      sugTodayBrief: 'Give me today\'s summary: news, AI, and anything relevant to my projects.',
+      sugExplain: 'Explain the most important tech story of the week in 5 lines.',
+      sugRoutine: 'Every morning at 8, send me a briefing of the tech news.',
+      sugRoast: 'Roast my week of commits, then give me a pep talk.',
+      sugFunFact: 'Tell me a fun fact I can share at lunch.',
+      sugResearch: 'Research this week\'s open-weight model releases, with sources.',
+      sugCompare: 'Compare the top 3 AI coding agents, with sources and a confidence level.',
+      sugWhatCanYouDo: 'What can you do for me?',
+      profile: 'Agent profile',
+      routines: 'Routines',
+      routineNew: 'New',
+      routinesEmpty: '{name} has no routines. Create one here or ask in the chat: "every day at 8, …".',
+      routineTitle: 'Title',
+      routineTitlePh: 'e.g. Daily summary',
+      routineTime: 'Time',
+      routineDays: 'Days',
+      routinePrompt: 'What should the agent do?',
+      routinePromptPh: 'e.g. Search the news about AI and open source, and give me the 5 most important items with links.',
+      routineAdd: 'Add routine',
+      routineRunNow: 'Run now',
+      routineDelete: 'Delete routine',
+      routineStarted: '“{title}” started. Open the chat to follow it.',
+      everyDayAt: 'Every day at {time}',
+      weekdaysAt: 'Weekdays at {time}',
+      daysAt: '{days} at {time}',
+      paused: 'paused',
+      on: 'on',
+      off: 'off',
+      schedulerOff: 'Routines and chat need the session controller, which this harness profile does not load.',
+      voiceHeading: 'Voice',
+      voiceCurrent: 'Voice: {voice}',
+      voiceDefault: 'Browser default',
+      voiceTest: 'Test',
+      voiceListen: 'Listen',
+      voiceSample: 'Hi, I am {name}. This is how I sound.',
+      voiceUnsupported: 'This browser has no speech synthesis.',
     };
 
     const pt = {
@@ -146,6 +219,79 @@ window.__ModuleLoader__.load({
       idea4: 'Lembre que eu prefiro respostas curtas com exemplos de código.',
       idea5: 'DeeperSearch: compare os LLMs open-weight mais recentes em benchmarks de código.',
       idea6: 'Me lembre toda sexta às 17h de revisar meus pull requests abertos.',
+      crewHeading: 'Meus agentes',
+      navUnavailable: 'Não deu para abrir a conversa: a visão de workspaces não está carregada.',
+      agentMode: 'Modo',
+      crewCount: '{n} de {max}',
+      crewHelp: 'Cada agente tem nome, personalidade, avatar, voz e rotinas próprios, e aparece na barra lateral. Clique em um para ver o perfil ou conversar.',
+      avatar: 'Avatar',
+      avatarColor: 'Cor do avatar',
+      avatarFace: 'Rosto do avatar',
+      avatarShape: 'Forma do avatar',
+      face_happy: 'Feliz', face_wink: 'Piscadinha', face_cool: 'Estiloso', face_sleepy: 'Sonolento', face_surprised: 'Surpreso', face_grin: 'Sorrisão',
+      shape_blob: 'Gota', shape_round: 'Redondo', shape_square: 'Quadrado', shape_ghost: 'Fantasminha',
+      agentName: 'Nome',
+      agentNamePh: 'ex.: Luna',
+      agentTagline: 'Papel',
+      agentTaglinePh: 'ex.: Revisora de textos que adora trocadilhos',
+      agentPersona: 'Personalidade',
+      agentPersonaPh: 'Como esse agente pensa e fala? ex.: Calorosa, curiosa, sempre começa com um exemplo, nunca usa jargão.',
+      agentPersonaEmpty: 'Sem texto de personalidade; usa o modo escolhido.',
+      agentCreate: 'Criar agente',
+      agentCreateHelp: 'Ele aparece na barra lateral na hora.',
+      agentCreated: '{name} já está na barra lateral. Diga oi!',
+      agentChat: 'Conversar',
+      agentNewChat: 'Nova conversa',
+      agentEdit: 'Editar',
+      agentDelete: 'Excluir agente',
+      agentDeleteConfirm: 'Excluir {name}? As conversas ficam, sem a persona.',
+      agentGone: 'Este agente foi excluído.',
+      agentCommandHint: 'Dica: digite /agent {name} em qualquer chat para chamar este agente lá.',
+      routineCount: '{n} rotinas',
+      routineCountOne: '1 rotina',
+      chatCountOne: '1 conversa',
+      chatCount: '{n} conversas',
+      lastMessage: 'Última mensagem',
+      lastMessageEmpty: '{name} ainda não disse nada. Mande uma mensagem ou rode uma rotina.',
+      askPlaceholder: 'Mensagem para {name}…',
+      askSend: 'Enviar',
+      suggestions: 'Sugestões',
+      sugTodayBrief: 'Me dê o resumo de hoje: notícias, IA e o que for relevante para os meus projetos.',
+      sugExplain: 'Explique a notícia de tecnologia mais importante da semana em 5 linhas.',
+      sugRoutine: 'Toda manhã às 8h, me mande um resumo das notícias de tecnologia.',
+      sugRoast: 'Zoe meus commits da semana e depois me dê uma palavra de incentivo.',
+      sugFunFact: 'Me conte uma curiosidade para eu contar no almoço.',
+      sugResearch: 'Pesquise os lançamentos de modelos open-weight desta semana, com fontes.',
+      sugCompare: 'Compare os 3 principais agentes de código com IA, com fontes e nível de confiança.',
+      sugWhatCanYouDo: 'O que você pode fazer por mim?',
+      profile: 'Perfil do agente',
+      routines: 'Rotinas',
+      routineNew: 'Nova',
+      routinesEmpty: '{name} não tem rotinas. Crie aqui ou peça no chat: "todo dia às 8, …".',
+      routineTitle: 'Título',
+      routineTitlePh: 'ex.: Resumo diário',
+      routineTime: 'Horário',
+      routineDays: 'Dias',
+      routinePrompt: 'O que o agente deve fazer?',
+      routinePromptPh: 'ex.: Pesquise as notícias de IA e open source e me traga as 5 mais importantes com links.',
+      routineAdd: 'Adicionar rotina',
+      routineRunNow: 'Executar agora',
+      routineDelete: 'Excluir rotina',
+      routineStarted: '“{title}” começou. Abra a conversa para acompanhar.',
+      everyDayAt: 'Todo dia às {time}',
+      weekdaysAt: 'Dias úteis às {time}',
+      daysAt: '{days} às {time}',
+      paused: 'pausada',
+      on: 'ligada',
+      off: 'desligada',
+      schedulerOff: 'Rotinas e chat precisam do controlador de sessões, que este perfil do harness não carrega.',
+      voiceHeading: 'Voz',
+      voiceCurrent: 'Voz: {voice}',
+      voiceDefault: 'Padrão do navegador',
+      voiceTest: 'Testar',
+      voiceListen: 'Ouvir',
+      voiceSample: 'Oi, eu sou {name}. É assim que eu falo.',
+      voiceUnsupported: 'Este navegador não tem síntese de voz.',
     };
 
     const MODE_ORDER = ['grok', 'fun', 'deepsearch', 'deepersearch', 'off'];
@@ -306,6 +452,498 @@ window.__ModuleLoader__.load({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+
+    /* ================= My agents ================= */
+
+    const AGENT_PANEL_PREFIX = 'grok-agent-';
+    const agentPanelId = (agentId) => `${AGENT_PANEL_PREFIX}${agentId}`;
+    let navigation = null;
+
+    /** One crew snapshot shared by the sidebar rows, trailing previews, and panels. */
+    const crewStore = { data: null, listeners: new Set(), inflight: null };
+    function setCrew(crew) {
+      if (!crew) return;
+      crewStore.data = crew;
+      for (const listener of [...crewStore.listeners]) listener(crew);
+    }
+    function refreshCrew() {
+      if (crewStore.inflight) return crewStore.inflight;
+      crewStore.inflight = callApi('GET').then((state) => setCrew(state.crew)).catch(() => {}).finally(() => { crewStore.inflight = null; });
+      return crewStore.inflight;
+    }
+    function useCrew() {
+      const [crew, setLocal] = useState(crewStore.data);
+      useEffect(() => {
+        crewStore.listeners.add(setLocal);
+        if (crewStore.data) setLocal(crewStore.data); else void refreshCrew();
+        return () => { crewStore.listeners.delete(setLocal); };
+      }, []);
+      return crew;
+    }
+    async function crewAct(body) {
+      const state = await callApi('POST', body);
+      setCrew(state.crew);
+      return state;
+    }
+    let getService = () => null;
+    function workspaceNavigation() {
+      const nav = navigation || getService('uiWorkspace');
+      return nav && typeof nav.openSession === 'function' ? nav : null;
+    }
+    function openSession(sessionId) {
+      const nav = workspaceNavigation();
+      if (!nav) throw new Error('navigation unavailable');
+      nav.openSession(sessionId);
+    }
+
+    /* ---------- avatar ---------- */
+
+    const SHAPES = {
+      blob: 'M33 4c12 0 23 6 26 17s0 21-6 29-16 11-25 10S10 54 6 44 3 24 9 15 21 4 33 4z',
+      round: 'M32 4a28 28 0 1 1 0 56a28 28 0 1 1 0-56z',
+      square: 'M18 5h28a13 13 0 0 1 13 13v28a13 13 0 0 1-13 13H18A13 13 0 0 1 5 46V18A13 13 0 0 1 18 5z',
+      ghost: 'M8 32a24 24 0 0 1 48 0v26l-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5L8 58z',
+    };
+    const INK = '#14161a';
+
+    function faceParts(face) {
+      const eye = (cx, key) => h('circle', { key, cx, cy: 29, r: 3.4, fill: INK });
+      const smile = (key, d) => h('path', { key, d: d || 'M24 39q8 7 16 0', stroke: INK, strokeWidth: 3, strokeLinecap: 'round', fill: 'none' });
+      const blush = [h('ellipse', { key: 'b1', cx: 18, cy: 37, rx: 3.5, ry: 2.2, fill: '#ff6b8a', opacity: 0.45 }), h('ellipse', { key: 'b2', cx: 46, cy: 37, rx: 3.5, ry: 2.2, fill: '#ff6b8a', opacity: 0.45 })];
+      switch (face) {
+        case 'wink':
+          return [eye(24, 'e1'), h('path', { key: 'e2', d: 'M36 29.5q4-4 8 0', stroke: INK, strokeWidth: 3, strokeLinecap: 'round', fill: 'none' }), smile('m'), ...blush];
+        case 'cool':
+          return [h('path', { key: 'g', d: 'M15 25h34v3q0 7-7 7h-4q-6 0-6-6h0q0 6-6 6h-4q-7 0-7-7z', fill: INK }), smile('m', 'M26 42q6 3 12 0')];
+        case 'sleepy':
+          return [h('path', { key: 'e1', d: 'M20 30q4 3 8 0', stroke: INK, strokeWidth: 3, strokeLinecap: 'round', fill: 'none' }), h('path', { key: 'e2', d: 'M36 30q4 3 8 0', stroke: INK, strokeWidth: 3, strokeLinecap: 'round', fill: 'none' }), h('circle', { key: 'm', cx: 32, cy: 41, r: 2.6, fill: INK }), h('text', { key: 'z', x: 47, y: 18, fontSize: 9, fontWeight: 700, fill: INK, opacity: 0.6 }, 'z')];
+        case 'surprised':
+          return [h('circle', { key: 'e1', cx: 24, cy: 28, r: 4.5, fill: '#fff', stroke: INK, strokeWidth: 2.5 }), h('circle', { key: 'p1', cx: 24, cy: 28, r: 2, fill: INK }), h('circle', { key: 'e2', cx: 40, cy: 28, r: 4.5, fill: '#fff', stroke: INK, strokeWidth: 2.5 }), h('circle', { key: 'p2', cx: 40, cy: 28, r: 2, fill: INK }), h('ellipse', { key: 'm', cx: 32, cy: 41, rx: 3.5, ry: 4.5, fill: INK })];
+        case 'grin':
+          return [eye(24, 'e1'), eye(40, 'e2'), h('path', { key: 'm', d: 'M22 37h20q0 9-10 9t-10-9z', fill: INK }), h('path', { key: 't', d: 'M25 37.5h14v2.5H25z', fill: '#fff' }), ...blush];
+        default:
+          return [eye(24, 'e1'), eye(40, 'e2'), smile('m'), ...blush];
+      }
+    }
+
+    function Avatar({ avatar, size, title }) {
+      const a = avatar || {};
+      const shape = SHAPES[a.shape] || SHAPES.blob;
+      const light = /^#f[0-9a-f]f[0-9a-f]f/i.test(a.color || '');
+      return h('svg', {
+        width: size || 16, height: size || 16, viewBox: '0 0 64 64', role: title ? 'img' : undefined,
+        'aria-hidden': title ? undefined : true, 'aria-label': title || undefined, focusable: false,
+        style: { display: 'block', flex: 'none', overflow: 'visible' },
+      },
+      h('path', { d: shape, fill: a.color || '#a3a3a3', stroke: light ? 'rgba(0,0,0,.18)' : 'none', strokeWidth: light ? 1.5 : 0 }),
+      h('ellipse', { cx: 22, cy: 15, rx: 7, ry: 4, fill: '#fff', opacity: 0.28, transform: 'rotate(-20 22 15)' }),
+      faceParts(a.face));
+    }
+
+    function useAgent(agentId) {
+      const crew = useCrew();
+      return { crew, agent: crew ? crew.agents.find((a) => a.id === agentId) || null : null };
+    }
+
+    function makeAgentIcon(agentId) {
+      return function AgentIcon({ size }) {
+        const { agent } = useAgent(agentId);
+        return h(Avatar, { avatar: agent && agent.avatar, size: size || 16 });
+      };
+    }
+
+    function shortTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return '';
+      const today = new Date();
+      if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    }
+
+    function makeAgentTrailing(agentId) {
+      return function AgentTrailing({ wide }) {
+        const { agent } = useAgent(agentId);
+        if (!agent) return null;
+        const live = agent.routines.some((r) => r.enabled);
+        if (!wide) return live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null;
+        const preview = agent.lastMessage ? agent.lastMessage.text : agent.tagline;
+        if (!preview) return null;
+        return h('span', { className: 'grk-trail' },
+          h('style', null, TRAIL_STYLES),
+          h('span', { className: 'grk-trailText' }, preview),
+          live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null);
+      };
+    }
+
+    const TRAIL_STYLES = `
+.grk-trail { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 128px; margin-left: 6px; }
+.grk-trailText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.grk-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; flex: none; }
+`;
+
+    function weekdayNames() {
+      const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'short' });
+      return [0, 1, 2, 3, 4, 5, 6].map((d) => fmt.format(new Date(2026, 11, 20 + d)).replace('.', ''));
+    }
+
+    function routineWhen(t, routine) {
+      const days = routine.days;
+      if (days.length === 7) return t('everyDayAt', { time: routine.time });
+      if (days.join() === '1,2,3,4,5') return t('weekdaysAt', { time: routine.time });
+      const names = weekdayNames();
+      return t('daysAt', { days: days.map((d) => names[d]).join(', '), time: routine.time });
+    }
+
+    function Toggle({ checked, onChange, label, disabled }) {
+      return h('button', {
+        type: 'button', role: 'switch', className: 'grk-toggle', 'aria-checked': checked ? 'true' : 'false',
+        'aria-label': label, disabled, onClick: () => onChange(!checked),
+      }, h('span', { className: 'grk-knob' }));
+    }
+
+    function AvatarPicker({ t, crew, value, onChange, name }) {
+      const opts = crew.options;
+      return h('div', { className: 'grk-picker' },
+        h('div', { className: 'grk-pickPreview' }, h(Avatar, { avatar: value, size: 72, title: name || t('avatar') })),
+        h('div', { className: 'grk-pickRows' },
+          h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarColor') }, opts.colors.map((color) => h('button', {
+            key: color, type: 'button', role: 'radio', className: 'grk-swatch', 'aria-checked': value.color === color ? 'true' : 'false',
+            'aria-label': color, style: { background: color }, onClick: () => onChange({ ...value, color }),
+          }))),
+          h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarFace') }, opts.faces.map((face) => h('button', {
+            key: face, type: 'button', role: 'radio', className: 'grk-faceBtn', 'aria-checked': value.face === face ? 'true' : 'false',
+            'aria-label': t(`face_${face}`), title: t(`face_${face}`), onClick: () => onChange({ ...value, face }),
+          }, h(Avatar, { avatar: { ...value, face }, size: 28 })))),
+          h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarShape') }, opts.shapes.map((shape) => h('button', {
+            key: shape, type: 'button', role: 'radio', className: 'grk-faceBtn', 'aria-checked': value.shape === shape ? 'true' : 'false',
+            'aria-label': t(`shape_${shape}`), title: t(`shape_${shape}`), onClick: () => onChange({ ...value, shape }),
+          }, h(Avatar, { avatar: { ...value, shape }, size: 28 }))))));
+    }
+
+    /** Create or edit an agent's identity: name, role, persona, mode, style, avatar. */
+    function AgentEditor({ t, crew, agent, onDone, onCancel }) {
+      const fid = useId();
+      const [form, setForm] = useState(() => ({
+        name: agent ? agent.name : '',
+        tagline: agent ? agent.tagline : '',
+        persona: agent ? agent.persona : '',
+        mode: agent ? agent.mode : 'grok',
+        style: agent ? agent.style : 'default',
+        avatar: agent ? agent.avatar : { color: crew.options.colors[Math.floor(Math.random() * crew.options.colors.length)], face: 'happy', shape: 'blob' },
+      }));
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState('');
+      const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+      async function submit(event) {
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+          const result = agent
+            ? await crewAct({ action: 'update-agent', id: agent.id, patch: form })
+            : await crewAct({ action: 'create-agent', agent: form });
+          onDone && onDone(result.agent);
+          if (!agent) setForm({ ...form, name: '', tagline: '', persona: '' });
+        } catch (failure) {
+          setError(failure.message);
+        } finally {
+          setBusy(false);
+        }
+      }
+      return h('form', { className: 'grk-editor', onSubmit: submit },
+        h(AvatarPicker, { t, crew, value: form.avatar, name: form.name, onChange: (avatar) => setForm({ ...form, avatar }) }),
+        h('div', { className: 'grk-grid2' },
+          h('div', null,
+            h('label', { className: 'grk-label', htmlFor: `${fid}-n` }, t('agentName')),
+            h('input', { id: `${fid}-n`, className: 'grk-input', style: { width: '100%' }, required: true, maxLength: 40, value: form.name, placeholder: t('agentNamePh'), onChange: set('name') })),
+          h('div', null,
+            h('label', { className: 'grk-label', htmlFor: `${fid}-t` }, t('agentTagline')),
+            h('input', { id: `${fid}-t`, className: 'grk-input', style: { width: '100%' }, maxLength: 80, value: form.tagline, placeholder: t('agentTaglinePh'), onChange: set('tagline') }))),
+        h('label', { className: 'grk-label', htmlFor: `${fid}-p` }, t('agentPersona')),
+        h('textarea', { id: `${fid}-p`, className: 'grk-textarea', maxLength: crew.limits.personaChars, value: form.persona, placeholder: t('agentPersonaPh'), onChange: set('persona') }),
+        h('div', { className: 'grk-grid2' },
+          h('div', null,
+            h('label', { className: 'grk-label', htmlFor: `${fid}-m` }, t('agentMode')),
+            h('select', { id: `${fid}-m`, className: 'grk-input', style: { width: '100%' }, value: form.mode, onChange: set('mode') },
+              MODE_ORDER.map((m) => h('option', { key: m, value: m }, `${MODE_EMOJI[m]} ${t(`mode_${m}`)}`)))),
+          h('div', null,
+            h('label', { className: 'grk-label', htmlFor: `${fid}-s` }, t('styleHeading')),
+            h('select', { id: `${fid}-s`, className: 'grk-input', style: { width: '100%' }, value: form.style, onChange: set('style') },
+              STYLE_ORDER.map((s) => h('option', { key: s, value: s }, t(`style_${s}`)))))),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        h('div', { className: 'grk-actions' },
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || form.name.trim() === '' }, agent ? t('save') : t('agentCreate')),
+          onCancel ? h('button', { type: 'button', className: 'grk-btn', onClick: onCancel }, t('cancel')) : null,
+          agent ? null : h('span', { className: 'grk-muted' }, t('agentCreateHelp'))));
+    }
+
+    function RoutineForm({ t, agent, onDone }) {
+      const fid = useId();
+      const names = weekdayNames();
+      const [form, setForm] = useState({ title: '', time: '08:00', prompt: '', days: [0, 1, 2, 3, 4, 5, 6] });
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState('');
+      async function submit(event) {
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+          await crewAct({ action: 'add-routine', agentId: agent.id, routine: form });
+          onDone();
+        } catch (failure) {
+          setError(failure.message);
+        } finally {
+          setBusy(false);
+        }
+      }
+      const toggleDay = (d) => setForm({ ...form, days: form.days.includes(d) ? form.days.filter((x) => x !== d) : [...form.days, d].sort() });
+      return h('form', { className: 'grk-card', onSubmit: submit },
+        h('label', { className: 'grk-label', htmlFor: `${fid}-t`, style: { marginTop: 0 } }, t('routineTitle')),
+        h('input', { id: `${fid}-t`, className: 'grk-input', style: { width: '100%' }, required: true, maxLength: 80, value: form.title, placeholder: t('routineTitlePh'), onChange: (e) => setForm({ ...form, title: e.target.value }) }),
+        h('div', { className: 'grk-row', style: { marginTop: 8, alignItems: 'center' } },
+          h('input', { type: 'time', className: 'grk-input', style: { flex: '0 0 110px' }, required: true, value: form.time, 'aria-label': t('routineTime'), onChange: (e) => setForm({ ...form, time: e.target.value }) }),
+          h('div', { className: 'grk-days', role: 'group', 'aria-label': t('routineDays') }, names.map((name, d) => h('button', {
+            key: d, type: 'button', className: 'grk-day', 'aria-pressed': form.days.includes(d) ? 'true' : 'false', onClick: () => toggleDay(d),
+          }, name.slice(0, 3))))),
+        h('label', { className: 'grk-label', htmlFor: `${fid}-p` }, t('routinePrompt')),
+        h('textarea', { id: `${fid}-p`, className: 'grk-textarea', required: true, maxLength: 1000, value: form.prompt, placeholder: t('routinePromptPh'), onChange: (e) => setForm({ ...form, prompt: e.target.value }) }),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        h('div', { className: 'grk-actions' },
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || form.days.length === 0 }, t('routineAdd')),
+          h('button', { type: 'button', className: 'grk-btn', onClick: onDone }, t('cancel'))));
+    }
+
+    function useVoices() {
+      const [voices, setVoices] = useState([]);
+      useEffect(() => {
+        if (typeof speechSynthesis === 'undefined') return undefined;
+        const read = () => setVoices(speechSynthesis.getVoices());
+        read();
+        speechSynthesis.addEventListener('voiceschanged', read);
+        return () => speechSynthesis.removeEventListener('voiceschanged', read);
+      }, []);
+      return voices;
+    }
+
+    function speak(text, voiceName) {
+      if (typeof speechSynthesis === 'undefined' || !text) return false;
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text.slice(0, 600));
+      const voice = speechSynthesis.getVoices().find((v) => v.name === voiceName);
+      if (voice) { utterance.voice = voice; utterance.lang = voice.lang; } else utterance.lang = document.documentElement.lang || 'pt-BR';
+      speechSynthesis.speak(utterance);
+      return true;
+    }
+
+    const SUGGESTIONS = {
+      grok: ['sugTodayBrief', 'sugExplain', 'sugRoutine'],
+      fun: ['sugRoast', 'sugFunFact', 'sugRoutine'],
+      deepsearch: ['sugResearch', 'sugCompare', 'sugRoutine'],
+      deepersearch: ['sugResearch', 'sugCompare', 'sugRoutine'],
+      off: ['sugWhatCanYouDo', 'sugExplain', 'sugRoutine'],
+    };
+
+    function AgentPanelBody({ t, agentId }) {
+      const { crew, agent } = useAgent(agentId);
+      const pid = useId();
+      const voices = useVoices();
+      const [busy, setBusy] = useState('');
+      const [error, setError] = useState('');
+      const [notice, setNotice] = useState('');
+      const [editing, setEditing] = useState(false);
+      const [addingRoutine, setAddingRoutine] = useState(false);
+      const [message, setMessage] = useState('');
+      const [confirmDelete, setConfirmDelete] = useState(false);
+
+      async function run(key, body, after) {
+        setBusy(key);
+        setError('');
+        setNotice('');
+        try {
+          const result = await crewAct(body);
+          if (after) await after(result);
+          return result;
+        } catch (failure) {
+          setError(`${t('saveFailed')} ${failure.message}`);
+          return null;
+        } finally {
+          setBusy('');
+        }
+      }
+
+      async function openChat(fresh) {
+        if (!workspaceNavigation()) { setError(t('navUnavailable')); return; }
+        await run(fresh ? 'new' : 'open', { action: 'open-agent', agentId, fresh: fresh === true }, async (result) => {
+          try {
+            openSession(result.sessionId);
+          } catch {
+            // the home session no longer opens (deleted or archived): start a fresh one
+            const again = await crewAct({ action: 'open-agent', agentId, fresh: true });
+            openSession(again.sessionId);
+          }
+        });
+      }
+
+      async function ask(text) {
+        const value = text.trim();
+        if (value === '') return;
+        const result = await run('ask', { action: 'ask-agent', agentId, text: value }, (r) => { try { openSession(r.sessionId); } catch { /* stay on the profile */ } });
+        if (result) setMessage('');
+      }
+
+      if (!crew) return h('p', { className: 'grk-help', role: 'status' }, t('loading'));
+      if (!agent) return h('p', { className: 'grk-empty' }, t('agentGone'));
+
+      const voiceLabel = agent.voice || t('voiceDefault');
+      const headerChips = [
+        h('span', { key: 'm', className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
+        h('span', { key: 's', className: 'grk-chip' }, t(`style_${agent.style}`)),
+        h('span', { key: 'r', className: 'grk-chip' }, t(agent.routines.length === 1 ? 'routineCountOne' : 'routineCount', { n: agent.routines.length })),
+        agent.sessions > 0 ? h('span', { key: 'c', className: 'grk-chip' }, t(agent.sessions === 1 ? 'chatCountOne' : 'chatCount', { n: agent.sessions })) : null,
+      ];
+
+      return h('div', { className: 'grk-agentLayout' },
+        h('div', { className: 'grk-agentMain' },
+          h('div', { className: 'grk-hero' },
+            h('div', { className: 'grk-heroAvatar' }, h(Avatar, { avatar: agent.avatar, size: 88, title: agent.name })),
+            h('div', { style: { minWidth: 0 } },
+              h('h1', { className: 'grk-title' }, agent.name),
+              agent.tagline ? h('p', { className: 'grk-sub' }, agent.tagline) : null,
+              h('div', { className: 'grk-chips' }, headerChips),
+              h('div', { className: 'grk-actions', style: { marginTop: 14 } },
+                h('button', { type: 'button', className: 'grk-btn grk-btnPrimary', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void openChat(false); } }, `💬 ${t('agentChat')}`),
+                h('button', { type: 'button', className: 'grk-btn', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void openChat(true); } }, t('agentNewChat')),
+                h('button', { type: 'button', className: 'grk-btn', 'aria-expanded': editing ? 'true' : 'false', onClick: () => setEditing(!editing) }, `✏️ ${t('agentEdit')}`)))),
+          error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+          notice ? h('div', { className: 'grk-banner', role: 'status' }, notice) : null,
+          editing ? h('section', { className: 'grk-section' },
+            h(AgentEditor, { t, crew, agent, onDone: () => setEditing(false), onCancel: () => setEditing(false) }),
+            h('div', { className: 'grk-actions' }, confirmDelete
+              ? [h('span', { key: 'q' }, t('agentDeleteConfirm', { name: agent.name })),
+                h('button', { key: 'y', type: 'button', className: 'grk-btn grk-btnDanger', onClick: () => { void run('delete', { action: 'delete-agent', id: agent.id }); } }, t('agentDelete')),
+                h('button', { key: 'n', type: 'button', className: 'grk-btn', onClick: () => setConfirmDelete(false) }, t('cancel'))]
+              : h('button', { type: 'button', className: 'grk-btn grk-btnDanger', onClick: () => setConfirmDelete(true) }, t('agentDelete')))) : null,
+          h('section', { className: 'grk-section', 'aria-labelledby': `${pid}-last` },
+            h('h2', { id: `${pid}-last`, className: 'grk-h2' }, t('lastMessage')),
+            agent.lastMessage
+              ? h('div', { className: 'grk-bubbleRow' },
+                h(Avatar, { avatar: agent.avatar, size: 28 }),
+                h('div', { className: 'grk-bubble' },
+                  h('div', { className: 'grk-bubbleText' }, agent.lastMessage.text),
+                  h('div', { className: 'grk-memMeta', style: { marginTop: 6 } },
+                    h('span', null, shortTime(agent.lastMessage.at)),
+                    h('button', { type: 'button', className: 'grk-link', onClick: () => { if (!speak(agent.lastMessage.text, agent.voice)) setNotice(t('voiceUnsupported')); } }, `🔊 ${t('voiceListen')}`))))
+              : h('p', { className: 'grk-empty' }, t('lastMessageEmpty', { name: agent.name })),
+            h('form', { className: 'grk-composer', onSubmit: (e) => { e.preventDefault(); void ask(message); } },
+              h('input', { className: 'grk-input', value: message, maxLength: 4000, placeholder: t('askPlaceholder', { name: agent.name }), 'aria-label': t('askPlaceholder', { name: agent.name }), onChange: (e) => setMessage(e.target.value) }),
+              h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy !== '' || message.trim() === '' || !crew.schedulerReady }, t('askSend')))),
+          h('section', { className: 'grk-section', 'aria-labelledby': `${pid}-sug` },
+            h('h2', { id: `${pid}-sug`, className: 'grk-h2' }, t('suggestions')),
+            h('div', { className: 'grk-ideas' }, (SUGGESTIONS[agent.mode] || SUGGESTIONS.grok).map((key) => h('button', {
+              key, type: 'button', className: 'grk-idea', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void ask(t(key)); },
+            }, t(key)))))),
+        h('aside', { className: 'grk-agentSide', 'aria-label': t('profile') },
+          h('section', { className: 'grk-sideCard', 'aria-labelledby': `${pid}-rt` },
+            h('div', { className: 'grk-h2', style: { justifyContent: 'space-between' } },
+              h('span', { id: `${pid}-rt` }, `⏰ ${t('routines')}`),
+              h('button', { type: 'button', className: 'grk-link', onClick: () => setAddingRoutine(!addingRoutine) }, addingRoutine ? t('cancel') : `+ ${t('routineNew')}`)),
+            !crew.schedulerReady ? h('p', { className: 'grk-muted' }, t('schedulerOff')) : null,
+            addingRoutine ? h(RoutineForm, { t, agent, onDone: () => setAddingRoutine(false) }) : null,
+            agent.routines.length === 0 && !addingRoutine ? h('p', { className: 'grk-muted' }, t('routinesEmpty', { name: agent.name })) : null,
+            h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
+              h('div', { className: 'grk-routineText' },
+                h('div', { className: 'grk-routineTitle' }, routine.title),
+                h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${t('paused')}`)),
+              h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
+              h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId, routineId: routine.id }); } }, '✕'),
+              h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId, routineId: routine.id, patch: { enabled: value } }); } }))))),
+          h('section', { className: 'grk-sideCard', 'aria-labelledby': `${pid}-vc` },
+            h('div', { id: `${pid}-vc`, className: 'grk-h2' }, `🎙️ ${t('voiceHeading')}`),
+            h('p', { className: 'grk-muted', style: { margin: '0 0 8px' } }, t('voiceCurrent', { voice: voiceLabel })),
+            h('div', { className: 'grk-row' },
+              h('select', { className: 'grk-input', 'aria-label': t('voiceHeading'), value: agent.voice, onChange: (e) => { void run('voice', { action: 'update-agent', id: agent.id, patch: { voice: e.target.value } }); } },
+                h('option', { value: '' }, t('voiceDefault')),
+                agent.voice && !voices.some((v) => v.name === agent.voice) ? h('option', { value: agent.voice }, agent.voice) : null,
+                voices.map((v) => h('option', { key: v.name, value: v.name }, `${v.name} (${v.lang})`))),
+              h('button', { type: 'button', className: 'grk-btn', onClick: () => { if (!speak(t('voiceSample', { name: agent.name }), agent.voice)) setNotice(t('voiceUnsupported')); } }, t('voiceTest')))),
+          h('section', { className: 'grk-sideCard' },
+            h('div', { className: 'grk-h2' }, `🧠 ${t('agentPersona')}`),
+            h('p', { className: 'grk-muted grk-persona' }, agent.persona || t('agentPersonaEmpty')),
+            h('p', { className: 'grk-muted', style: { marginTop: 8 } }, t('agentCommandHint', { name: agent.name })))));
+    }
+
+    function makeAgentPanel(agentId) {
+      return function AgentPanel({ t }) {
+        return h('div', { className: 'grk-page' },
+          h('style', null, STYLES + AGENT_STYLES),
+          h('div', { className: 'grk-inner grk-innerWide' }, h(AgentPanelBody, { t, agentId })));
+      };
+    }
+
+    function CrewSection({ t }) {
+      const crew = useCrew();
+      const [created, setCreated] = useState('');
+      if (!crew) return null;
+      return h('section', { className: 'grk-section', 'aria-labelledby': 'grk-crew-h' },
+        h('style', null, AGENT_STYLES),
+        h('h2', { id: 'grk-crew-h', className: 'grk-h2' }, t('crewHeading'),
+          h('span', { className: 'grk-count' }, t('crewCount', { n: crew.agents.length, max: crew.limits.agents }))),
+        h('p', { className: 'grk-help' }, t('crewHelp')),
+        h('div', { className: 'grk-crewStrip', 'aria-hidden': true }, crew.agents.map((a) => h('span', { key: a.id, className: 'grk-crewFace', title: a.name }, h(Avatar, { avatar: a.avatar, size: 30 })))),
+        created ? h('div', { className: 'grk-banner', role: 'status' }, t('agentCreated', { name: created })) : null,
+        h('div', { className: 'grk-card' }, h(AgentEditor, { t, crew, agent: null, onDone: (agent) => setCreated(agent ? agent.name : '') })));
+    }
+
+    const AGENT_STYLES = `
+.grk-innerWide { max-width: 1120px; }
+.grk-agentLayout .grk-banner { border: 1px solid var(--dsw-alias-border-l1); }
+.grk-agentLayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; padding-top: 28px; }
+[data-platform='darwin'] .grk-agentLayout { padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px)); }
+@media (max-width: 900px) { .grk-agentLayout { grid-template-columns: minmax(0, 1fr); } }
+.grk-hero { display: flex; gap: 18px; align-items: center; }
+.grk-heroAvatar { flex: none; filter: drop-shadow(0 6px 14px rgba(0,0,0,.18)); animation: grk-bob 4s ease-in-out infinite; }
+@keyframes grk-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+@media (prefers-reduced-motion: reduce) { .grk-heroAvatar { animation: none; } }
+.grk-agentSide { display: flex; flex-direction: column; gap: 14px; }
+.grk-sideCard { padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); }
+.grk-sideCard .grk-h2 { margin-bottom: 8px; }
+.grk-card { margin-top: 10px; padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); }
+.grk-bubbleRow { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+.grk-bubble { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 4px 16px 16px 16px; background: var(--dsw-alias-bg-layer-2); }
+.grk-bubbleText { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.grk-composer { display: flex; gap: 8px; margin-top: 12px; }
+.grk-link { padding: 0; border: 0; background: none; color: var(--dsw-alias-brand-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.grk-link:focus-visible, .grk-iconBtn:focus-visible, .grk-toggle:focus-visible, .grk-swatch:focus-visible, .grk-faceBtn:focus-visible, .grk-day:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-routines { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.grk-routine { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l1); }
+.grk-routine:first-child { border-top: 0; }
+.grk-routine[data-enabled='false'] .grk-routineTitle { color: var(--dsw-alias-label-secondary); }
+.grk-routineText { flex: 1; min-width: 0; }
+.grk-routineTitle { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
+@media (hover: hover) { .grk-iconBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); } }
+.grk-toggle { position: relative; width: 34px; height: 20px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; transition: background .15s; }
+.grk-toggle[aria-checked='true'] { background: #22c55e; }
+.grk-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); }
+.grk-days { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.grk-day { min-width: 34px; height: 28px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; text-transform: capitalize; }
+.grk-day[aria-pressed='true'] { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); border-color: transparent; }
+.grk-picker { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.grk-pickPreview { padding: 8px; border-radius: 16px; background: var(--dsw-alias-bg-layer-2); }
+.grk-pickRows { display: flex; flex-direction: column; gap: 8px; }
+.grk-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.grk-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.15) inset; cursor: pointer; }
+.grk-swatch[aria-checked='true'] { border-color: var(--dsw-alias-label-primary); }
+.grk-faceBtn { padding: 3px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.grk-faceBtn[aria-checked='true'] { border-color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+.grk-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+.grk-persona { white-space: pre-wrap; margin: 0; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.grk-crewStrip { display: flex; gap: 6px; margin-bottom: 4px; }
+.grk-crewFace { display: inline-block; }
+select.grk-input { padding-right: 6px; }
+`;
+
     function Panel({ t }) {
       const [state, setState] = useState(null);
       const [phase, setPhase] = useState('loading');
@@ -333,7 +971,9 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setError('');
         try {
-          setState(await callApi('POST', body));
+          const next = await callApi('POST', body);
+          setState(next);
+          setCrew(next.crew);
           return true;
         } catch (failure) {
           setError(`${t('saveFailed')} ${failure.message}`);
@@ -373,6 +1013,7 @@ window.__ModuleLoader__.load({
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,
+          h(CrewSection, { key: 'crew', t }),
           h('section', { key: 'modes', className: 'grk-section', 'aria-labelledby': `${id}-modes` },
             h('h2', { id: `${id}-modes`, className: 'grk-h2' }, t('modesHeading')),
             h('p', { className: 'grk-help' }, t('modesHelp')),
@@ -477,6 +1118,60 @@ window.__ModuleLoader__.load({
           locale: NS,
           label: () => t('panel'),
         }, PanelIcon));
+
+        getService = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) || null : null; } catch { return null; } };
+        if (typeof ctx.plugin === 'function') {
+          ctx.plugin({
+            name: 'grok-mode-navigation',
+            inject: ['uiWorkspace'],
+            apply(sub) {
+              navigation = sub.uiWorkspace;
+              sub.effect(() => () => { navigation = null; }, 'grok-mode: workspace navigation');
+            },
+          });
+        }
+        ctx.effect(() => {
+          void refreshCrew();
+          const timer = setInterval(() => { if (document.visibilityState !== 'hidden') void refreshCrew(); }, 8000);
+          return () => clearInterval(timer);
+        }, 'grok-mode: crew refresh');
+
+        /** Keep one registration per agent in `slot`, re-registering when `signature` changes. */
+        function perAgent(slot, register, signature) {
+          ctx.slots.inject(slot, () => {
+            const live = new Map();
+            const sync = (crew) => {
+              const agents = crew ? crew.agents : [];
+              const wanted = new Map(agents.map((agent, index) => [agent.id, { agent, index, sig: signature(agent, index) }]));
+              for (const [id, entry] of live) {
+                if (!wanted.has(id) || wanted.get(id).sig !== entry.sig) { entry.dispose(); live.delete(id); }
+              }
+              for (const [id, want] of wanted) {
+                if (!live.has(id)) live.set(id, { sig: want.sig, dispose: register(want.agent, want.index) });
+              }
+            };
+            sync(crewStore.data);
+            crewStore.listeners.add(sync);
+            return () => {
+              crewStore.listeners.delete(sync);
+              for (const entry of live.values()) entry.dispose();
+              live.clear();
+            };
+          });
+        }
+        perAgent('main', (agent) => ctx.slots.register({ name: 'main', key: agentPanelId(agent.id), locale: NS }, makeAgentPanel(agent.id)), () => '');
+        perAgent('sidebar.panellist', (agent, index) => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: agentPanelId(agent.id),
+          order: 5 + (index + 1) / 100,
+          locale: NS,
+          label: agent.name,
+        }, makeAgentIcon(agent.id)), (agent, index) => `${agent.name}|${index}`);
+        perAgent('sidebar.panellist.trailing', (agent) => ctx.slots.register({
+          name: 'sidebar.panellist.trailing',
+          id: agentPanelId(agent.id),
+          locale: NS,
+        }, makeAgentTrailing(agent.id)), () => '');
       },
     };
   },
