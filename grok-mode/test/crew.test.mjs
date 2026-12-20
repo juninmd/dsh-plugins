@@ -184,3 +184,68 @@ test('prompt-session sends only into chats that belong to an agent', async () =>
   assert.equal(sessions.calls.prompt.at(-1).sessionId, 's-p');
   assert.equal((await call({ action: 'prompt-session', sessionId: 's-x', text: 'Oi!' })).status, 404);
 });
+
+test('bot tools list, create, update, and delete agents', async () => {
+  const { tools, commands, call } = await setup();
+  const run = async (name, args, exec = { agent: { id: 's-t' } }) => JSON.parse(await tools.get(name).execute(args, exec));
+  const list = await run('agent_list', {});
+  assert.equal(list.count, 3);
+  const created = await run('agent_create', { name: 'Nova', tagline: 'Astrônoma', mode: 'fun', avatar: { color: '#0ea5e9', face: 'cool', shape: 'round' } });
+  assert.equal(created.ok, true);
+  assert.equal(created.agent.avatar.face, 'cool');
+  assert.equal((await run('agent_create', { name: 'nova' })).error.code, 'conflict');
+  await commands.get('agent').handler({ agent: { id: 's-t' }, rawInput: 'Nova' });
+  const updated = await run('agent_update', { persona: 'Fala de estrelas.', style: 'concise' });
+  assert.equal(updated.agent.name, 'Nova');
+  assert.equal(updated.agent.style, 'concise');
+  assert.equal((await run('agent_update', { agent: 'Ninguém', name: 'x' })).error.code, 'not_found');
+  const routine = await run('agent_routine_create', { agent: 'Radar', title: 'Papers', time: '09:00', prompt: 'arXiv' });
+  assert.equal(routine.agent, 'Radar');
+  assert.equal((await run('agent_delete', { agent: 'Nova', confirm: false })).ok, false);
+  assert.equal((await run('agent_delete', { agent: 'Nova', confirm: true })).deleted, 'Nova');
+  const { body } = await call();
+  assert.ok(!body.crew.agents.some((a) => a.name === 'Nova'));
+  assert.equal(body.crew.bindings['s-t'], undefined);
+});
+
+test('profiles export without runtime state and import with rename, replace, or skip', async () => {
+  const { call, tools } = await setup();
+  const exported = (await call({ action: 'export-agents' })).body.profiles;
+  assert.equal(exported.format, 'grok-mode.agent-profiles');
+  assert.equal(exported.agents.length, 3);
+  const mika = exported.agents[0];
+  assert.deepEqual(Object.keys(mika).sort(), ['avatar', 'name', 'persona', 'mode', 'routines', 'style', 'tagline', 'voice'].sort());
+  assert.equal(mika.routines[0].time, '08:00');
+  assert.ok(!('id' in mika.routines[0]));
+
+  const renamed = await call({ action: 'import-agents', data: JSON.stringify(exported) });
+  assert.deepEqual(renamed.body.imported.renamed, ['Mika (2)', 'Radar (2)', 'Byte (2)']);
+  assert.equal(renamed.body.crew.agents.length, 6);
+
+  const edited = { ...exported, agents: [{ ...mika, tagline: 'Nova versão' }] };
+  const replaced = await call({ action: 'import-agents', data: edited, onConflict: 'replace' });
+  assert.deepEqual(replaced.body.imported.replaced, ['Mika']);
+  const mikaNow = replaced.body.crew.agents.find((a) => a.name === 'Mika');
+  assert.equal(mikaNow.tagline, 'Nova versão');
+  assert.equal(replaced.body.crew.agents.length, 6);
+
+  const skipped = await call({ action: 'import-agents', data: [mika], onConflict: 'skip' });
+  assert.deepEqual(skipped.body.imported.skipped, ['Mika']);
+
+  const single = JSON.parse(await tools.get('agent_import').execute({ profiles: JSON.stringify({ name: 'Solo', routines: [{ title: 'r', prompt: 'p', time: '10:00', enabled: true }] }) }, {}));
+  assert.deepEqual(single.created, ['Solo']);
+  const solo = (await call()).body.crew.agents.find((a) => a.name === 'Solo');
+  assert.equal(solo.routines[0].enabled, false);
+
+  assert.equal((await call({ action: 'import-agents', data: '{nope' })).status, 400);
+  assert.equal((await call({ action: 'import-agents', data: { format: 'other', agents: [] } })).status, 400);
+  const dup = await call({ action: 'duplicate-agent', id: mikaNow.id });
+  assert.equal(dup.body.agent.name, 'Mika (3)');
+});
+
+test('the sidebar layout is saved and validated', async () => {
+  const { call } = await setup();
+  assert.equal((await call()).body.crew.ui.sidebar, 'compact');
+  assert.equal((await call({ action: 'set-sidebar-layout', layout: 'grid' })).body.crew.ui.sidebar, 'grid');
+  assert.equal((await call({ action: 'set-sidebar-layout', layout: 'tiny' })).status, 400);
+});

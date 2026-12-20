@@ -44,6 +44,40 @@ The replies in these screenshots come from the homologation's scripted model. It
 
 ![Profile in English](../docs/evidence/grok-mode/agents-profile-en.png)
 
+## Bot settings, import and export
+
+**Grok mode** opens on four tabs: **Agents**, **Personality**, **Memory**, and **Appearance**.
+
+The **Agents** tab is the bot settings screen. Each agent is a row with its avatar, role, mode, style, routine count, and these actions:
+- **Profile**;
+- **Edit**, which opens the editor inline;
+- **Export**, which downloads one profile;
+- **Duplicate**;
+- **Delete**, which asks for confirmation.
+
+The toolbar has **New agent**, **Import**, and **Export all**. The **Same name** choice decides what an import does when an agent with that name already exists: keep both (the import becomes "Mika (2)"), replace, or skip.
+
+Profiles are JSON in the format `grok-mode.agent-profiles` (version 1). A profile carries the name, role, personality, mode, style, voice, avatar, and routines. It never carries ids, chat bindings, or last messages. Import accepts a full file, an array of profiles, or one profile. Imported routines always start paused, so a shared profile never runs prompts on its own.
+
+![Bot settings](../docs/evidence/grok-mode/bots-manager-pt.png)
+
+| Editing an agent inline | Bots managed from the chat with tools |
+|---|---|
+| ![Edit](../docs/evidence/grok-mode/bots-edit-pt.png) | ![Tools](../docs/evidence/grok-mode/bots-tools-pt.png) |
+
+## Sidebar layout
+
+**Appearance** restyles the harness's own left sidebar so more fits on screen:
+
+| Standard | Compact (default) | Grid |
+|---|---|---|
+| The harness's original spacing | 28px rows and tighter gaps | Compact, with panels and agents in two columns; previews hide |
+
+![Compact sidebar](../docs/evidence/grok-mode/sidebar-compact-pt.png)
+![Grid sidebar](../docs/evidence/grok-mode/sidebar-grid-pt.png)
+
+The layouts are a stylesheet scoped to the sidebar plugin's root (`[data-plugin="@deepseek-ai/dsh-client-ui-sidebar"]`). It matches the readable suffixes the harness keeps in its CSS-module class names (`_panelRow`, `_sessionRow`, `_panelList`). A harness update that renames those classes falls back to the standard look rather than breaking anything. Pick **Standard**, or turn the plugin off, to get the original back.
+
 ## Inspired by Grok
 
 | Grok | Grok mode in DeepSeek Harness |
@@ -91,7 +125,13 @@ Changes apply to every session from the next model step. A running session recei
 | `memory_search` | Search memories, ignoring accents and case; no query lists the newest. |
 | `memory_update` | Correct a memory by id. |
 | `memory_forget` | Delete by id, or by query when exactly one memory matches; otherwise returns candidates. |
-| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt, optional weekdays) to the agent bound to the current session. |
+| `agent_list` | List the agents with role, mode, style, avatar, and routines. |
+| `agent_create` | Create an agent (name, role, personality, mode, style, voice, avatar). |
+| `agent_update` | Change any of those fields on a named agent, or on the agent of this chat. |
+| `agent_delete` | Delete an agent. Requires `confirm: true`, which the model sets only when the user asked. |
+| `agent_export` | Return profiles as portable JSON, for all agents or the ones named. |
+| `agent_import` | Import profiles from JSON (rename, replace, or skip on name conflicts); routines arrive paused. |
+| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt, optional weekdays) to the agent of this chat or to a named one. |
 
 ## Slash commands
 

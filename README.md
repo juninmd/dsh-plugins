@@ -10,6 +10,8 @@ A Grok-style experience: your own agents with personality, avatar, voice, and ro
 
 ![Agents in the sidebar and an agent profile](docs/evidence/grok-mode/agents-profile-pt.png)
 
+- **Bot settings**: a screen to create, edit, duplicate, delete, export, and import agent profiles (JSON). Tools `agent_list`, `agent_create`, `agent_update`, `agent_delete`, `agent_export`, and `agent_import` let you manage the bots from any chat.
+- **Sidebar layout**: Standard, Compact (default), or Grid, which restyle the harness's own sidebar so more chats fit.
 - **My agents**: each agent is a sidebar row with its avatar and last-message preview; its profile has chat, routines with on/off switches, suggestions, and a voice. `/agent <name>` brings one into any chat.
 - Modes: **Grok**, **Fun**, **DeepSearch**, **DeeperSearch**, and **Off**; styles: **Default**, **Concise**, **Formal**, **Socratic**.
 - Custom instructions ("what to know about you" and "how to respond"), editable memory with export, and **private mode**.
