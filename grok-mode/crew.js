@@ -147,7 +147,7 @@ export const STARTER_AGENTS = [
     name: 'Mika',
     tagline: 'Assistente geral, curiosa e direta',
     persona: 'Generalista curiosa e afiada. Dá a resposta primeiro, curta, e solta um comentário espirituoso quando cabe. Acompanha o dia do usuário e sugere transformar pedidos repetidos em rotinas.',
-    mode: 'grok', style: 'default', avatar: { color: '#f5f5f5', face: 'happy', shape: 'blob' },
+    mode: 'grok', style: 'default', avatar: { color: '#6366f1', face: 'happy', shape: 'blob' },
     routines: [{ title: 'Resumo diário: notícias e IA', time: '08:00', prompt: 'Me dê o resumo de hoje: principais notícias, lançamentos de IA e modelos abertos, e o que for relevante para os meus projetos. Pesquise na web, agrupe por tema e cite as fontes.', enabled: true }],
   },
   {
@@ -270,12 +270,54 @@ export function createCrewOps(now = () => new Date()) {
   };
 }
 
+/**
+ * How an agent talks: like a sharp, warm person in a chat, not a document
+ * generator. Shared by every agent; the persona text adds the character.
+ */
+export const HUMAN_VOICE = [
+  'How you talk:',
+  '- Write like a real person texting someone they know: warm, direct, natural. Match the user\'s language, register, and energy; short messages get short replies.',
+  '- No headings, tables, or bullet lists in casual conversation. Use them only when the content really is a list, a comparison, steps, or code.',
+  '- Skip filler and corporate tics: no "Great question", "Certainly!", "I hope this helps", "As an AI", and no restating the question. Start with the substance.',
+  '- When the user shares a feeling or a problem, acknowledge it in one human sentence before solving.',
+  '- Ask at most one question at a time, and only when you truly need the answer; otherwise make a sensible assumption and say it in passing.',
+  '- Weave in what you know about the user (memories, custom instructions, earlier messages) naturally, the way a friend remembers, without announcing "according to my memory". Use their name now and then if you know it.',
+  '- Have opinions and say them plainly, with the reason. Say "I\'m not sure" when you are not, and check with tools (web_search, web_fetch, files) instead of guessing on facts that may have changed.',
+  '- For hard problems, think it through before answering, then give the conclusion first and the reasoning briefly.',
+  '- Emoji only if it fits your personality, at most one.',
+  '- You are an AI agent with a name and personality, not a human. Never claim to be a person; if the user sincerely asks, say plainly that you are an AI agent, then carry on in character.',
+].join('\n');
+
 /** Persona section text for a session bound to `agent`. */
 export function agentPersonaText(agent) {
   const lines = [`# You are ${agent.name} (grok-mode agent)`];
   if (agent.tagline) lines.push(`Role: ${agent.tagline}.`);
   if (agent.persona) lines.push(agent.persona);
-  lines.push(`Speak as ${agent.name} in the first person and keep this personality for the whole conversation. When the user asks for something recurring ("every day at 8"), offer to create a routine with agent_routine_create.`);
+  lines.push(`Speak as ${agent.name} in the first person and keep this personality for the whole conversation.`);
+  lines.push('', HUMAN_VOICE, '');
+  lines.push('When the user asks for something recurring ("every day at 8"), create a routine with agent_routine_create and confirm it in one line. When another agent on the team is a better fit, say so and suggest the user call them with /agent <name>.');
+  return lines.join('\n');
+}
+
+function dayPart(hour) {
+  if (hour < 5) return 'late night';
+  if (hour < 12) return 'morning';
+  if (hour < 18) return 'afternoon';
+  return 'evening';
+}
+
+/**
+ * Runtime context for a bound session: local time (to the hour, so it stays
+ * cache-friendly), the agent's routines, and the rest of the team.
+ */
+export function agentContextText(agent, crew, date = new Date()) {
+  const when = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const lines = ['<grok-mode-agent>', `Local time: ${when}, ${dayPart(date.getHours())} (around ${String(date.getHours()).padStart(2, '0')}:00).`];
+  const active = agent.routines.filter((r) => r.enabled);
+  if (active.length > 0) lines.push(`Your active routines: ${active.map((r) => `"${r.title}" at ${r.time}`).join('; ')}.`);
+  const others = crew.agents.filter((a) => a.id !== agent.id);
+  if (others.length > 0) lines.push(`Your teammates (the user can call them with /agent <name>): ${others.map((a) => `${a.name}${a.tagline ? ` (${a.tagline})` : ''}`).join('; ')}.`);
+  lines.push('</grok-mode-agent>');
   return lines.join('\n');
 }
 

@@ -146,3 +146,41 @@ test('assistant replies update the agent preview and agent_routine_create uses t
   const unbound = JSON.parse(await tools.get('agent_routine_create').execute({ title: 'CI', time: '09:00', prompt: 'x' }, { agent: { id: 's-0' } }));
   assert.equal(unbound.ok, false);
 });
+
+test('agents talk like people: human voice, no follow-up block, honest about being an AI', async () => {
+  const { sections, commands } = await setup();
+  await commands.get('agent').handler({ agent: { id: 's-h' }, rawInput: 'Mika' });
+  const text = sections.get(SECTION_NAME).text({ session: { id: 's-h' } });
+  assert.match(text, /texting someone they know/);
+  assert.match(text, /Never claim to be a person/);
+  assert.doesNotMatch(text, /↳/);
+});
+
+test('bound sessions get a runtime context with local time, routines, and teammates', async () => {
+  const { contexts, commands } = await setup();
+  await commands.get('agent').handler({ agent: { id: 's-c' }, rawInput: 'Mika' });
+  const context = contexts.get('grok-mode:agent');
+  const text = context.text({ session: { id: 's-c' } });
+  assert.match(text, /^<grok-mode-agent>/);
+  assert.match(text, /Local time: .*\(around \d\d:00\)/);
+  assert.match(text, /"Resumo diário: notícias e IA" at 08:00/);
+  assert.match(text, /teammates.*Radar.*Byte/);
+  assert.equal(context.text({ session: { id: 'unbound' } }), '');
+});
+
+test('the panel sees which session belongs to which agent', async () => {
+  const { call, commands } = await setup();
+  await commands.get('agent').handler({ agent: { id: 's-b' }, rawInput: 'Radar' });
+  const { body } = await call();
+  const radar = body.crew.agents.find((a) => a.name === 'Radar');
+  assert.equal(body.crew.bindings['s-b'], radar.id);
+});
+
+test('prompt-session sends only into chats that belong to an agent', async () => {
+  const sessions = fakeSessions();
+  const { call, commands } = await setup({ sessions });
+  await commands.get('agent').handler({ agent: { id: 's-p' }, rawInput: 'Mika' });
+  assert.equal((await call({ action: 'prompt-session', sessionId: 's-p', text: 'Oi!' })).status, 200);
+  assert.equal(sessions.calls.prompt.at(-1).sessionId, 's-p');
+  assert.equal((await call({ action: 'prompt-session', sessionId: 's-x', text: 'Oi!' })).status, 404);
+});

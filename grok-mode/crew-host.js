@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AVATAR_COLORS, AVATAR_FACES, AVATAR_SHAPES, CrewError, MAX_AGENTS, MAX_PERSONA_CHARS, MAX_ROUTINES,
-  agentPersonaText, assistantText, createCrewOps, parseTime,
+  agentContextText, agentPersonaText, assistantText, createCrewOps, parseTime,
 } from './crew.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
@@ -34,6 +34,7 @@ export function publicCrew(crew, { schedulerReady }) {
   for (const agentId of Object.values(crew.bindings)) sessionsByAgent[agentId] = (sessionsByAgent[agentId] ?? 0) + 1;
   return {
     agents: crew.agents.map((agent) => ({ ...agent, sessions: sessionsByAgent[agent.id] ?? 0 })),
+    bindings: { ...crew.bindings },
     options: { colors: AVATAR_COLORS, faces: AVATAR_FACES, shapes: AVATAR_SHAPES, modes: MODE_IDS, styles: STYLE_IDS },
     limits: { agents: MAX_AGENTS, routines: MAX_ROUTINES, personaChars: MAX_PERSONA_CHARS },
     schedulerReady,
@@ -191,12 +192,24 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   /* ---------- prompt ---------- */
 
   /** Persona text for a session bound to an agent, or null when the session is unbound. */
-  function personaFor(sessionId, { followUps, privateMode }) {
+  function personaFor(sessionId, { privateMode }) {
     const agent = sessionId ? ops.agentForSession(store.crew, sessionId) : null;
     if (!agent) return null;
-    const rules = personalityText(agent.mode, { followUps, style: agent.style, privateMode });
+    // Agents chat like people: no "↳ follow-ups" block; HUMAN_VOICE allows one natural question instead.
+    const rules = personalityText(agent.mode, { followUps: false, style: agent.style, privateMode });
     return [agentPersonaText(agent), rules].filter(Boolean).join('\n\n');
   }
+
+  ctx.effect(() => ctx.systemPrompt.context({
+    name: 'grok-mode:agent',
+    order: 310,
+    interpolate: false,
+    text: (assemble) => {
+      const sessionId = assemble?.session?.id;
+      const agent = sessionId ? ops.agentForSession(store.crew, sessionId) : null;
+      return agent ? agentContextText(agent, store.crew, now()) : '';
+    },
+  }), 'grok-mode: agent context');
 
   /* ---------- tools ---------- */
 
@@ -286,6 +299,15 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
         const text = typeof body.text === 'string' ? body.text.trim() : '';
         if (text === '' || text.length > 4000) throw new CrewError('bad_request', 'Message must be 1 to 4000 characters.');
         return await askAgent(String(body.agentId), text);
+      }
+      case 'prompt-session': {
+        // Suggestions clicked in a chat's side panel go to that chat, only when it belongs to an agent.
+        const sessionId = String(body.sessionId ?? '');
+        const text = typeof body.text === 'string' ? body.text.trim() : '';
+        if (!ops.agentForSession(store.crew, sessionId)) throw new CrewError('not_found', 'This chat does not belong to an agent.');
+        if (text === '' || text.length > 4000) throw new CrewError('bad_request', 'Message must be 1 to 4000 characters.');
+        await requireSessions().prompt({ requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(30_000));
+        return { sessionId };
       }
       case 'open-agent':
         return await openAgent(String(body.agentId), { fresh: body.fresh === true });

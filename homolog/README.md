@@ -42,4 +42,6 @@ Second run (same day, Grok mode v2): styles, private mode, custom instructions, 
 
 Third run (same day, agents): the starter agents appear as sidebar rows with avatars and previews; an agent created in the panel appears at once. **Chat** creates a session titled with the agent's name in the first workspace and opens it; the mock's reply starts with "Oi, aqui é Mika", which it only does when the system prompt carries `# You are Mika (grok-mode agent)`. **Run now** queues the routine prompt in that session, `/agent Byte` binds an ordinary session, and the title-generation request, which is not a chat turn, carries no persona. The sidebar preview follows each reply.
 
+Fourth run (same day, redesign and human voice): the agent's chat shows its avatar with "online" in the title and an **Agent** card in the side panel. Every agent request in `/tmp/mock-llm.jsonl` carried the persona, the conversation rules ("texting someone they know"), and the `<grok-mode-agent>` context with time, routines, and teammates, and none carried the "↳" follow-ups block. The mock now says which of these it received.
+
 Screenshots: [`docs/evidence`](../docs/evidence).
