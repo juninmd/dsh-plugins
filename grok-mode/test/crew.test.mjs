@@ -239,6 +239,8 @@ test('profiles export without runtime state and import with rename, replace, or 
 
   assert.equal((await call({ action: 'import-agents', data: '{nope' })).status, 400);
   assert.equal((await call({ action: 'import-agents', data: { format: 'other', agents: [] } })).status, 400);
+  assert.equal((await call({ action: 'import-agents', data: { format: 'grok-mode.agent-profiles', version: '2', agents: [{ name: 'X' }] } })).status, 400);
+  assert.equal((await call({ action: 'import-agents', data: { format: 'grok-mode.agent-profiles', version: 2, agents: [{ name: 'X' }] } })).status, 400);
   const dup = await call({ action: 'duplicate-agent', id: mikaNow.id });
   assert.equal(dup.body.agent.name, 'Mika (3)');
 });

@@ -1189,7 +1189,11 @@ select.grk-input { padding-right: 6px; }
         if (!file) return;
         if (file.size > 250 * 1024) { setError(t('importTooBig')); return; }
         const text = await file.text();
-        await run('import', { action: 'import-agents', data: text, onConflict }, (result) => {
+        // Send parsed JSON so the body is not inflated by re-escaping a JSON string;
+        // unparseable text goes as-is so the host reports the error.
+        let data = text;
+        try { data = JSON.parse(text); } catch { /* host answers "not valid JSON" */ }
+        await run('import', { action: 'import-agents', data, onConflict }, (result) => {
           const r = result.imported;
           const parts = [];
           if (r.created.length) parts.push(t('importCreated', { names: r.created.join(', ') }));
@@ -1568,6 +1572,7 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
             crewStore.listeners.delete(onCrew);
             const tag = typeof document !== 'undefined' ? document.getElementById('grk-sidebar-layout') : null;
             if (tag) tag.remove();
+            if (typeof document !== 'undefined') delete document.documentElement.dataset.grkSidebar;
           };
         }, 'grok-mode: sidebar layout');
         selectPanel = (id) => {

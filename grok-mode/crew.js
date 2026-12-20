@@ -203,7 +203,8 @@ export function readProfiles(input) {
   }
   if (data && typeof data === 'object' && !Array.isArray(data) && data.format !== undefined) {
     if (data.format !== PROFILE_FORMAT) throw new CrewError('bad_request', `Unknown profile format "${data.format}".`);
-    if (typeof data.version === 'number' && data.version > PROFILE_VERSION) throw new CrewError('bad_request', 'This profile file comes from a newer version of grok-mode.');
+    if (data.version !== undefined && !(Number.isInteger(data.version) && data.version > 0)) throw new CrewError('bad_request', 'The profile file has an invalid version.');
+    if (data.version > PROFILE_VERSION) throw new CrewError('bad_request', 'This profile file comes from a newer version of grok-mode.');
     data = data.agents;
   }
   const list = Array.isArray(data) ? data : data && typeof data === 'object' ? [data] : [];
