@@ -84,8 +84,11 @@ function cleanRoutine(value, existing) {
   };
 }
 
+export const SIDEBAR_LAYOUTS = ['standard', 'compact', 'grid'];
+export const DEFAULT_SIDEBAR_LAYOUT = 'compact';
+
 export function emptyCrew() {
-  return { seeded: false, agents: [], bindings: {} };
+  return { seeded: false, agents: [], bindings: {}, ui: { sidebar: DEFAULT_SIDEBAR_LAYOUT } };
 }
 
 /** Validate a stored crew, dropping anything malformed. */
@@ -93,6 +96,7 @@ export function parseCrew(raw) {
   const crew = emptyCrew();
   if (!raw || typeof raw !== 'object') return crew;
   crew.seeded = raw.seeded === true;
+  if (raw.ui && SIDEBAR_LAYOUTS.includes(raw.ui.sidebar)) crew.ui.sidebar = raw.ui.sidebar;
   if (Array.isArray(raw.agents)) {
     for (const agent of raw.agents.slice(0, MAX_AGENTS)) {
       if (!agent || typeof agent.id !== 'string' || !/^a_[a-f0-9]{8}$/.test(agent.id)) continue;
@@ -166,6 +170,60 @@ export const STARTER_AGENTS = [
   },
 ];
 
+export const PROFILE_FORMAT = 'grok-mode.agent-profiles';
+export const PROFILE_VERSION = 1;
+
+/** A portable agent profile: identity, personality, avatar, voice, and routines, without runtime state. */
+export function exportProfile(agent) {
+  return {
+    name: agent.name,
+    tagline: agent.tagline,
+    persona: agent.persona,
+    mode: agent.mode,
+    style: agent.style,
+    voice: agent.voice,
+    avatar: { ...agent.avatar },
+    routines: agent.routines.map(({ title, prompt, time, days, enabled }) => ({ title, prompt, time, days: [...days], enabled })),
+  };
+}
+
+export function exportProfiles(agents, date = new Date()) {
+  return { format: PROFILE_FORMAT, version: PROFILE_VERSION, exportedAt: date.toISOString(), agents: agents.map(exportProfile) };
+}
+
+/** Accept a profiles file, a bare array of profiles, or one profile. */
+export function readProfiles(input) {
+  let data = input;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      throw new CrewError('bad_request', 'The profile file is not valid JSON.');
+    }
+  }
+  if (data && typeof data === 'object' && !Array.isArray(data) && data.format !== undefined) {
+    if (data.format !== PROFILE_FORMAT) throw new CrewError('bad_request', `Unknown profile format "${data.format}".`);
+    if (data.version !== undefined && !(Number.isInteger(data.version) && data.version > 0)) throw new CrewError('bad_request', 'The profile file has an invalid version.');
+    if (data.version > PROFILE_VERSION) throw new CrewError('bad_request', 'This profile file comes from a newer version of grok-mode.');
+    data = data.agents;
+  }
+  const list = Array.isArray(data) ? data : data && typeof data === 'object' ? [data] : [];
+  const profiles = list.filter((item) => item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim() !== '');
+  if (profiles.length === 0) throw new CrewError('bad_request', 'No agent profiles found in the file.');
+  return profiles;
+}
+
+export const CONFLICT_MODES = ['rename', 'replace', 'skip'];
+
+function uniqueName(crew, base) {
+  const taken = new Set(crew.agents.map((a) => a.name.toLowerCase()));
+  for (let n = 2; n < 100; n += 1) {
+    const candidate = `${base.slice(0, 34)} (${n})`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  throw new CrewError('conflict', `Too many agents named ${base}.`);
+}
+
 export function createCrewOps(now = () => new Date()) {
   return {
     seed(crew) {
@@ -200,6 +258,41 @@ export function createCrewOps(now = () => new Date()) {
       const [removed] = crew.agents.splice(index, 1);
       for (const [sessionId, agentId] of Object.entries(crew.bindings)) if (agentId === id) delete crew.bindings[sessionId];
       return removed;
+    },
+    duplicate(crew, id) {
+      const source = crew.agents.find((a) => a.id === id);
+      if (!source) throw new CrewError('not_found', `No agent with id ${id}.`);
+      return this.importProfiles(crew, [{ ...exportProfile(source), name: uniqueName(crew, source.name) }], { onConflict: 'rename' }).agents[0];
+    },
+    /** Add profiles to the crew. Conflicting names are renamed, replace the existing agent, or are skipped. */
+    importProfiles(crew, profiles, { onConflict = 'rename' } = {}) {
+      if (!CONFLICT_MODES.includes(onConflict)) throw new CrewError('bad_request', `onConflict must be one of ${CONFLICT_MODES.join(', ')}.`);
+      const report = { created: [], replaced: [], renamed: [], skipped: [], agents: [] };
+      for (const profile of profiles) {
+        const wanted = clean(profile.name, 40);
+        if (wanted === '') { report.skipped.push('(unnamed)'); continue; }
+        const existing = crew.agents.find((a) => a.name.toLowerCase() === wanted.toLowerCase());
+        const routines = (Array.isArray(profile.routines) ? profile.routines : []).slice(0, MAX_ROUTINES).flatMap((r) => {
+          // imported routines start paused, so a shared profile never runs prompts on its own
+          try { return [cleanRoutine({ ...r, enabled: false })]; } catch { return []; }
+        });
+        const value = { ...profile, name: wanted, routines, lastMessage: null, homeSessionId: null };
+        if (existing && onConflict === 'skip') { report.skipped.push(wanted); continue; }
+        if (existing && onConflict === 'replace') {
+          const index = crew.agents.indexOf(existing);
+          crew.agents[index] = buildAgent({ ...value, homeSessionId: existing.homeSessionId }, { id: existing.id, createdAt: existing.createdAt });
+          report.replaced.push(wanted);
+          report.agents.push(crew.agents[index]);
+          continue;
+        }
+        if (crew.agents.length >= MAX_AGENTS) { report.skipped.push(wanted); continue; }
+        const name = existing ? uniqueName(crew, wanted) : wanted;
+        const agent = buildAgent({ ...value, name });
+        crew.agents.push(agent);
+        (existing ? report.renamed : report.created).push(name);
+        report.agents.push(agent);
+      }
+      return report;
     },
     find(crew, idOrName) {
       const key = String(idOrName ?? '').trim().toLowerCase();

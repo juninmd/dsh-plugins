@@ -44,4 +44,10 @@ Third run (same day, agents): the starter agents appear as sidebar rows with ava
 
 Fourth run (same day, redesign and human voice): the agent's chat shows its avatar with "online" in the title and an **Agent** card in the side panel. Every agent request in `/tmp/mock-llm.jsonl` carried the persona, the conversation rules ("texting someone they know"), and the `<grok-mode-agent>` context with time, routines, and teammates, and none carried the "↳" follow-ups block. The mock now says which of these it received.
 
+Fifth run (same day, bot settings and sidebar):
+- Importing a three-profile file through the file picker created Luna and Pixel and kept both copies of Byte as "Byte (2)", and Pixel's routine arrived paused.
+- **Export all** downloaded `grok-mode-agents.json` with all six profiles.
+- In a chat, `CALL agent_create`, `agent_update`, and `agent_delete` created Nova in the sidebar, made Byte formal, and deleted "Byte (2)".
+- The Compact and Grid layouts restyle the native sidebar live, and Standard restores it.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

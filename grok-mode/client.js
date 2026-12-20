@@ -78,6 +78,42 @@ window.__ModuleLoader__.load({
       idea5: 'DeeperSearch: compare the latest open-weight LLMs on coding benchmarks.',
       idea6: 'Remind me every Friday at 5 PM to review my open pull requests.',
       crewHeading: 'My agents',
+      tab_agents: 'Agents',
+      tab_persona: 'Personality',
+      tab_memory: 'Memory',
+      tab_appearance: 'Appearance',
+      importProfiles: 'Import',
+      exportAll: 'Export all',
+      export: 'Export',
+      exportOne: 'Export {name}',
+      duplicate: 'Duplicate',
+      duplicateOne: 'Duplicate {name}',
+      duplicated: '{name} created as a copy.',
+      delete: 'Delete',
+      deleteOne: 'Delete {name}',
+      confirmDelete: 'Confirm delete',
+      deleted: '{name} deleted.',
+      savedAgent: '{name} saved.',
+      importConflict: 'Same name:',
+      conflict_rename: 'keep both',
+      conflict_replace: 'replace',
+      conflict_skip: 'skip',
+      importCreated: 'Imported: {names}',
+      importRenamed: 'Imported as copies: {names}',
+      importReplaced: 'Replaced: {names}',
+      importSkipped: 'Skipped: {names}',
+      importNothing: 'Nothing to import.',
+      importTooBig: 'The file is larger than 250 KB.',
+      toolsHint: 'You can also ask in any chat: "create an agent called Nova who loves astronomy", "make Byte more formal", "export my agents". Imported routines start paused.',
+      sidebarHeading: 'Sidebar layout',
+      sidebarHelp: 'How the harness\'s left sidebar uses its space. Applies right away.',
+      sidebarNote: 'Compact and Grid restyle the native sidebar from this plugin; turn the plugin off or pick Standard to get the original look back.',
+      layout_standard: 'Standard',
+      layout_standard_desc: 'The harness\'s original spacing.',
+      layout_compact: 'Compact',
+      layout_compact_desc: 'Shorter rows and tighter gaps: more chats fit on screen.',
+      layout_grid: 'Grid',
+      layout_grid_desc: 'Compact, with panels and agents in two columns; previews hide.',
       conversation: 'Conversation',
       online: 'online',
       profileOpen: 'Profile',
@@ -227,6 +263,42 @@ window.__ModuleLoader__.load({
       idea5: 'DeeperSearch: compare os LLMs open-weight mais recentes em benchmarks de código.',
       idea6: 'Me lembre toda sexta às 17h de revisar meus pull requests abertos.',
       crewHeading: 'Meus agentes',
+      tab_agents: 'Agentes',
+      tab_persona: 'Personalidade',
+      tab_memory: 'Memória',
+      tab_appearance: 'Aparência',
+      importProfiles: 'Importar',
+      exportAll: 'Exportar todos',
+      export: 'Exportar',
+      exportOne: 'Exportar {name}',
+      duplicate: 'Duplicar',
+      duplicateOne: 'Duplicar {name}',
+      duplicated: '{name} criado como cópia.',
+      delete: 'Excluir',
+      deleteOne: 'Excluir {name}',
+      confirmDelete: 'Confirmar exclusão',
+      deleted: '{name} excluído.',
+      savedAgent: '{name} salvo.',
+      importConflict: 'Mesmo nome:',
+      conflict_rename: 'manter os dois',
+      conflict_replace: 'substituir',
+      conflict_skip: 'pular',
+      importCreated: 'Importados: {names}',
+      importRenamed: 'Importados como cópia: {names}',
+      importReplaced: 'Substituídos: {names}',
+      importSkipped: 'Ignorados: {names}',
+      importNothing: 'Nada para importar.',
+      importTooBig: 'O arquivo passa de 250 KB.',
+      toolsHint: 'Também dá para pedir em qualquer chat: "crie uma agente chamada Nova que adora astronomia", "deixe o Byte mais formal", "exporte meus agentes". Rotinas importadas chegam pausadas.',
+      sidebarHeading: 'Layout da barra lateral',
+      sidebarHelp: 'Como a barra lateral do harness usa o espaço. Vale na hora.',
+      sidebarNote: 'Compacta e Grade redesenham a barra lateral nativa a partir deste plugin; desligue o plugin ou escolha Padrão para voltar ao visual original.',
+      layout_standard: 'Padrão',
+      layout_standard_desc: 'O espaçamento original do harness.',
+      layout_compact: 'Compacta',
+      layout_compact_desc: 'Linhas mais baixas e menos respiro: cabem mais conversas na tela.',
+      layout_grid: 'Grade',
+      layout_grid_desc: 'Compacta, com painéis e agentes em duas colunas; as prévias somem.',
       conversation: 'Conversa',
       online: 'online',
       profileOpen: 'Perfil',
@@ -311,6 +383,7 @@ window.__ModuleLoader__.load({
     const MODE_ORDER = ['grok', 'fun', 'deepsearch', 'deepersearch', 'off'];
     const MODE_EMOJI = { grok: '🪐', fun: '🎉', deepsearch: '🔎', deepersearch: '🧭', off: '⏻' };
     const STYLE_ORDER = ['default', 'concise', 'formal', 'socratic'];
+    const PANEL_TABS = ['agents', 'persona', 'memory', 'appearance'];
     const IDEAS = ['idea1', 'idea2', 'idea3', 'idea4', 'idea5', 'idea6'];
 
     const STYLES = `
@@ -981,32 +1054,6 @@ window.__ModuleLoader__.load({
 .grk-presence { position: absolute; right: 2%; bottom: 2%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-base); }
 `;
 
-    function CrewSection({ t }) {
-      const crew = useCrew();
-      const [creating, setCreating] = useState(false);
-      if (!crew) return null;
-      return h('section', { className: 'grk-section', 'aria-labelledby': 'grk-crew-h' },
-        h('style', null, AGENT_STYLES),
-        h('h2', { id: 'grk-crew-h', className: 'grk-h2' }, t('crewHeading'),
-          h('span', { className: 'grk-count' }, t('crewCount', { n: crew.agents.length, max: crew.limits.agents }))),
-        h('p', { className: 'grk-help' }, t('crewHelp')),
-        h('div', { className: 'grk-crewGrid' },
-          crew.agents.map((agent) => h('button', {
-            key: agent.id, type: 'button', className: 'grk-crewCard', style: agentTint(agent), onClick: () => selectPanel(agentPanelId(agent.id)),
-          },
-          h(PresenceAvatar, { avatar: agent.avatar, size: 44 }),
-          h('span', { className: 'grk-crewText' },
-            h('span', { className: 'grk-crewName' }, agent.name),
-            h('span', { className: 'grk-crewLine' }, agent.lastMessage ? agent.lastMessage.text : agent.tagline || t(`mode_${agent.mode}`))))),
-          crew.agents.length < crew.limits.agents ? h('button', {
-            type: 'button', className: 'grk-crewCard grk-crewNew', 'aria-expanded': creating ? 'true' : 'false', onClick: () => setCreating(!creating),
-          }, h('span', { className: 'grk-plus', 'aria-hidden': true }, '+'), h('span', { className: 'grk-crewName' }, t('agentNew'))) : null),
-        creating ? h('div', { className: 'grk-softCard', style: { marginTop: 12 } }, h(AgentEditor, {
-          t, crew, agent: null, onCancel: () => setCreating(false),
-          onDone: (agent) => { setCreating(false); if (agent) setTimeout(() => selectPanel(agentPanelId(agent.id)), 50); },
-        })) : null);
-    }
-
     const AGENT_STYLES = `
 .grk-innerWide { max-width: 1160px; }
 .grk-agentLayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; padding-top: 24px; }
@@ -1103,6 +1150,198 @@ window.__ModuleLoader__.load({
 select.grk-input { padding-right: 6px; }
 `;
 
+
+    /* ================= Bot settings: manager, import/export, sidebar layout ================= */
+
+    function downloadJson(filename, data) {
+      const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function slug(text) {
+      return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent';
+    }
+
+    function AgentManager({ t }) {
+      const crew = useCrew();
+      const { busy, error, notice, setError, setNotice, run } = useRunner(t);
+      const [creating, setCreating] = useState(false);
+      const [editingId, setEditingId] = useState('');
+      const [confirmId, setConfirmId] = useState('');
+      const [onConflict, setOnConflict] = useState('rename');
+      const fileId = useId();
+      if (!crew) return h('p', { className: 'grk-help', role: 'status' }, t('loading'));
+
+      async function exportAgents(ids, filename) {
+        await run('export', { action: 'export-agents', ids }, (result) => downloadJson(filename, result.profiles));
+      }
+
+      async function importFile(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 250 * 1024) { setError(t('importTooBig')); return; }
+        const text = await file.text();
+        // Send parsed JSON so the body is not inflated by re-escaping a JSON string;
+        // unparseable text goes as-is so the host reports the error.
+        let data = text;
+        try { data = JSON.parse(text); } catch { /* host answers "not valid JSON" */ }
+        await run('import', { action: 'import-agents', data, onConflict }, (result) => {
+          const r = result.imported;
+          const parts = [];
+          if (r.created.length) parts.push(t('importCreated', { names: r.created.join(', ') }));
+          if (r.renamed.length) parts.push(t('importRenamed', { names: r.renamed.join(', ') }));
+          if (r.replaced.length) parts.push(t('importReplaced', { names: r.replaced.join(', ') }));
+          if (r.skipped.length) parts.push(t('importSkipped', { names: r.skipped.join(', ') }));
+          setNotice(parts.join(' · ') || t('importNothing'));
+        });
+      }
+
+      const full = crew.agents.length >= crew.limits.agents;
+      return h('div', { className: 'grk-mgr' },
+        h('div', { className: 'grk-mgrToolbar' },
+          h('button', { type: 'button', className: 'grk-btn grk-btnPrimary', disabled: full, 'aria-expanded': creating ? 'true' : 'false', onClick: () => { setCreating(!creating); setEditingId(''); } }, `+ ${t('agentNew')}`),
+          h('label', { className: 'grk-btn', htmlFor: fileId, 'aria-disabled': busy !== '' ? 'true' : undefined }, `⬆ ${t('importProfiles')}`),
+          h('input', { id: fileId, type: 'file', accept: 'application/json,.json', className: 'grk-visuallyHidden', onChange: (e) => { void importFile(e); } }),
+          h('button', { type: 'button', className: 'grk-btn', disabled: busy !== '' || crew.agents.length === 0, onClick: () => { void exportAgents(null, 'grok-mode-agents.json'); } }, `⬇ ${t('exportAll')}`),
+          h('label', { className: 'grk-conflict' }, h('span', null, t('importConflict')),
+            h('select', { className: 'grk-input', value: onConflict, onChange: (e) => setOnConflict(e.target.value) },
+              crew.options.conflicts.map((mode) => h('option', { key: mode, value: mode }, t(`conflict_${mode}`))))),
+          h('span', { className: 'grk-muted', style: { marginLeft: 'auto' } }, t('crewCount', { n: crew.agents.length, max: crew.limits.agents }))),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'grk-toast', role: 'status' }, notice) : null,
+        creating ? h('div', { className: 'grk-softCard' }, h(AgentEditor, {
+          t, crew, agent: null, onCancel: () => setCreating(false),
+          onDone: (agent) => { setCreating(false); if (agent) setNotice(t('agentCreated', { name: agent.name })); },
+        })) : null,
+        h('ul', { className: 'grk-mgrList' }, crew.agents.map((agent) => h('li', { key: agent.id, className: 'grk-mgrItem', style: agentTint(agent) },
+          h('div', { className: 'grk-mgrRow' },
+            h(PresenceAvatar, { avatar: agent.avatar, size: 40 }),
+            h('div', { className: 'grk-mgrMain' },
+              h('div', { className: 'grk-mgrName' }, agent.name),
+              h('div', { className: 'grk-muted grk-ellipsis' }, agent.tagline || t(`mode_${agent.mode}_desc`))),
+            h('div', { className: 'grk-mgrChips' },
+              h('span', { className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
+              h('span', { className: 'grk-chip' }, t(`style_${agent.style}`)),
+              h('span', { className: 'grk-chip' }, t(agent.routines.length === 1 ? 'routineCountOne' : 'routineCount', { n: agent.routines.length })),
+              agent.voice ? h('span', { className: 'grk-chip', title: agent.voice }, '🎙️') : null),
+            h('div', { className: 'grk-mgrActions' },
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm', onClick: () => selectPanel(agentPanelId(agent.id)) }, t('profileOpen')),
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm', 'aria-expanded': editingId === agent.id ? 'true' : 'false', onClick: () => { setEditingId(editingId === agent.id ? '' : agent.id); setCreating(false); } }, t('agentEdit')),
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm', title: t('exportOne', { name: agent.name }), 'aria-label': t('exportOne', { name: agent.name }), disabled: busy !== '', onClick: () => { void exportAgents([agent.id], `grok-mode-agent-${slug(agent.name)}.json`); } }, t('export')),
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm', title: t('duplicateOne', { name: agent.name }), 'aria-label': t('duplicateOne', { name: agent.name }), disabled: busy !== '' || full, onClick: () => { void run('dup', { action: 'duplicate-agent', id: agent.id }, (r) => setNotice(t('duplicated', { name: r.agent.name }))); } }, t('duplicate')),
+              confirmId === agent.id
+                ? [h('button', { key: 'y', type: 'button', className: 'grk-btn grk-btnSm grk-btnDangerSolid', disabled: busy !== '', onClick: () => { void run('del', { action: 'delete-agent', id: agent.id }, () => { setConfirmId(''); setNotice(t('deleted', { name: agent.name })); }); } }, t('confirmDelete')),
+                  h('button', { key: 'n', type: 'button', className: 'grk-btn grk-btnSm', onClick: () => setConfirmId('') }, t('cancel'))]
+                : h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnDanger', 'aria-label': t('deleteOne', { name: agent.name }), onClick: () => setConfirmId(agent.id) }, t('delete')))),
+          editingId === agent.id ? h('div', { className: 'grk-mgrEdit' }, h(AgentEditor, { t, crew, agent, onDone: () => { setEditingId(''); setNotice(t('savedAgent', { name: agent.name })); }, onCancel: () => setEditingId('') })) : null))),
+        h('p', { className: 'grk-muted', style: { marginTop: 12 } }, t('toolsHint')));
+    }
+
+    const SIDEBAR_SCOPE = '[data-plugin="@deepseek-ai/dsh-client-ui-sidebar"]';
+    /**
+     * The native sidebar's CSS-module classes keep readable suffixes (`_panelRow`, `_sessionRow`),
+     * so layouts match on those suffixes inside the sidebar plugin's own root.
+     */
+    function sidebarCss(layout) {
+      const S = SIDEBAR_SCOPE;
+      if (layout === 'standard') return '';
+      const compact = `
+${S} [class*="_newSessionRow"] { margin-bottom: 4px; }
+${S} [class*="_newSession"]:is(button) { height: 32px; min-height: 32px; }
+${S} [class*="_panelList"] { gap: 0 !important; margin-bottom: 4px !important; }
+${S} [class*="_panelEntry"], ${S} [class*="_panelRow"] { height: 28px; min-height: 28px; }
+${S} [class*="_panelTitle"] { font-size: 13px; }
+${S} [class*="_sectionHeader"] { height: 30px; min-height: 30px; }
+${S} [class*="_projectRow"], ${S} [class*="_sessionRow"] { height: 28px; min-height: 28px; font-size: 13px; }
+${S} [class*="_sessionOverflowButton"] { height: 26px; min-height: 26px; }
+${S} [class*="_triggerRow"], ${S} [class*="_trigger"]:is(button) { height: 28px; min-height: 28px; }
+`;
+      if (layout === 'compact') return compact;
+      return `${compact}
+${S} nav[class*="_panelList"]:has([class*="_panelEntryWide"]) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; row-gap: 2px !important; }
+${S} nav[class*="_panelList"]:has([class*="_panelEntryWide"]) > * { min-width: 0; }
+${S} nav[class*="_panelList"] [class*="_panelRow"] { padding-right: 4px; }
+${S} nav[class*="_panelList"] .grk-trailText { display: none; }
+${S} nav[class*="_panelList"] .grk-trail { margin-left: 2px; }
+${S} nav[class*="_panelList"] [class*="_moreAnchor"] { grid-column: 1 / -1; }
+`;
+    }
+
+    function applySidebarLayout(layout) {
+      if (typeof document === 'undefined') return;
+      let tag = document.getElementById('grk-sidebar-layout');
+      if (!tag) {
+        tag = document.createElement('style');
+        tag.id = 'grk-sidebar-layout';
+        document.head.appendChild(tag);
+      }
+      tag.textContent = sidebarCss(layout);
+      document.documentElement.dataset.grkSidebar = layout;
+    }
+
+    const LAYOUT_PREVIEW = { standard: [32, 32, 32, 32, 32], compact: [26, 26, 26, 26, 26, 26], grid: 'grid' };
+
+    function SidebarSettings({ t }) {
+      const crew = useCrew();
+      const { busy, error, run } = useRunner(t);
+      if (!crew) return h('p', { className: 'grk-help', role: 'status' }, t('loading'));
+      const current = crew.ui ? crew.ui.sidebar : 'standard';
+      return h('div', null,
+        h('p', { className: 'grk-help' }, t('sidebarHelp')),
+        h('div', { className: 'grk-layouts', role: 'radiogroup', 'aria-label': t('sidebarHeading') }, crew.options.sidebarLayouts.map((layout) => h('button', {
+          key: layout, type: 'button', role: 'radio', className: 'grk-layout', 'aria-checked': current === layout ? 'true' : 'false', disabled: busy !== '',
+          onClick: () => { if (current !== layout) void run('layout', { action: 'set-sidebar-layout', layout }); },
+        },
+        h('span', { className: 'grk-layoutPreview', 'aria-hidden': true, 'data-layout': layout },
+          LAYOUT_PREVIEW[layout] === 'grid'
+            ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => h('span', { key: i, className: 'grk-lpTile' }))
+            : LAYOUT_PREVIEW[layout].map((height, i) => h('span', { key: i, className: 'grk-lpRow', style: { height: height / 4 } }))),
+        h('span', { className: 'grk-modeName' }, t(`layout_${layout}`), current === layout ? h('span', { className: 'grk-badge' }, t('active')) : null),
+        h('span', { className: 'grk-modeDesc' }, t(`layout_${layout}_desc`))))),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        h('p', { className: 'grk-muted', style: { marginTop: 12 } }, t('sidebarNote')));
+    }
+
+    const MANAGER_STYLES = `
+.grk-tabs { display: flex; gap: 4px; margin-top: 18px; padding: 4px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); width: fit-content; max-width: 100%; overflow-x: auto; }
+.grk-tab { height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.grk-tab[aria-selected='true'] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.1); }
+.grk-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-mgr { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.grk-mgrToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grk-conflict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.grk-conflict .grk-input { height: 32px; flex: none; width: auto; }
+.grk-visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-mgrList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.grk-mgrItem { border: 1px solid var(--dsw-alias-border-l1); border-radius: 18px; background: linear-gradient(90deg, color-mix(in srgb, var(--grk-agent) 10%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 45%); }
+.grk-mgrRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; }
+.grk-mgrMain { flex: 1 1 180px; min-width: 0; }
+.grk-mgrName { font-weight: 600; }
+.grk-mgrChips { display: flex; flex-wrap: wrap; gap: 4px; }
+.grk-mgrActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.grk-mgrEdit { padding: 4px 16px 16px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.grk-btnSm { height: 28px; padding: 0 10px; font-size: 12px; }
+.grk-btnDangerSolid { background: var(--dsw-alias-state-error-primary); border-color: transparent; color: #fff; }
+.grk-layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.grk-layout { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 18px; background: var(--dsw-alias-bg-layer-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.grk-layout[aria-checked='true'] { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary) inset; }
+.grk-layout:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-layoutPreview { display: flex; flex-direction: column; gap: 3px; height: 56px; padding: 8px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; }
+.grk-layoutPreview[data-layout='grid'] { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 7px; gap: 3px; }
+.grk-lpRow, .grk-lpTile { display: block; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-label-secondary) 35%, transparent); }
+`;
+
+    let lastTab = 'agents';
+
     function Panel({ t }) {
       const [state, setState] = useState(null);
       const [phase, setPhase] = useState('loading');
@@ -1112,6 +1351,8 @@ select.grk-input { padding-right: 6px; }
       const [filter, setFilter] = useState('');
       const [confirmClear, setConfirmClear] = useState(false);
       const [copied, setCopied] = useState('');
+      const [tab, setTabState] = useState(lastTab);
+      const setTab = (next) => { lastTab = next; setTabState(next); };
       const id = useId();
 
       const load = useCallback(async () => {
@@ -1172,8 +1413,9 @@ select.grk-input { padding-right: 6px; }
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,
-          h(CrewSection, { key: 'crew', t }),
-          h('section', { key: 'modes', className: 'grk-section', 'aria-labelledby': `${id}-modes` },
+          tab !== 'agents' ? null : h(AgentManager, { key: 'mgr', t }),
+          tab !== 'appearance' ? null : h('section', { key: 'appearance', className: 'grk-section' }, h(SidebarSettings, { t })),
+          tab !== 'persona' ? null : h('section', { key: 'modes', className: 'grk-section', 'aria-labelledby': `${id}-modes` },
             h('h2', { id: `${id}-modes`, className: 'grk-h2' }, t('modesHeading')),
             h('p', { className: 'grk-help' }, t('modesHelp')),
             h('div', { className: 'grk-modes', role: 'radiogroup', 'aria-labelledby': `${id}-modes` },
@@ -1186,7 +1428,7 @@ select.grk-input { padding-right: 6px; }
                 h('span', { 'aria-hidden': true }, MODE_EMOJI[mode]), t(`mode_${mode}`),
                 state.mode === mode ? h('span', { className: 'grk-badge' }, t('active')) : null),
               h('span', { className: 'grk-modeDesc' }, t(`mode_${mode}_desc`)))))),
-          h('section', { key: 'style', className: 'grk-section', 'aria-labelledby': `${id}-style` },
+          tab !== 'persona' ? null : h('section', { key: 'style', className: 'grk-section', 'aria-labelledby': `${id}-style` },
             h('h2', { id: `${id}-style`, className: 'grk-h2' }, t('styleHeading')),
             h('p', { className: 'grk-help' }, t('styleHelp')),
             h('div', { className: 'grk-segs', role: 'radiogroup', 'aria-labelledby': `${id}-style` },
@@ -1201,11 +1443,11 @@ select.grk-input { padding-right: 6px; }
             h('label', { className: 'grk-check' },
               h('input', { type: 'checkbox', role: 'switch', checked: state.privateMode, disabled: busy, onChange: (e) => { void act({ action: 'set-private', value: e.target.checked }); } }),
               h('span', null, t('privateLabel'), h('span', { className: 'grk-checkHelp' }, t('privateHelp'))))),
-          h('section', { key: 'instructions', className: 'grk-section', 'aria-labelledby': `${id}-instr` },
+          tab !== 'persona' ? null : h('section', { key: 'instructions', className: 'grk-section', 'aria-labelledby': `${id}-instr` },
             h('h2', { id: `${id}-instr`, className: 'grk-h2' }, t('instructionsHeading')),
             h('p', { className: 'grk-help' }, t('instructionsHelp')),
             h(Instructions, { t, state, busy, act, id })),
-          h('section', { key: 'memory', className: 'grk-section', 'aria-labelledby': `${id}-memory` },
+          tab !== 'memory' ? null : h('section', { key: 'memory', className: 'grk-section', 'aria-labelledby': `${id}-memory` },
             h('h2', { id: `${id}-memory`, className: 'grk-h2' }, t('memoryHeading'),
               h('span', { className: 'grk-count' }, t('memoryCount', { n: state.memories.length }))),
             h('p', { className: 'grk-help' }, t('memoryHelp')),
@@ -1227,7 +1469,7 @@ select.grk-input { padding-right: 6px; }
               : h('div', { className: 'grk-actions' },
                 h('button', { type: 'button', className: 'grk-btn', onClick: () => exportMemories(state.memories) }, t('memoryExport')),
                 h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy, onClick: () => setConfirmClear(true) }, t('memoryClear')))) : null),
-          h('section', { key: 'ideas', className: 'grk-section', 'aria-labelledby': `${id}-ideas` },
+          tab !== 'persona' ? null : h('section', { key: 'ideas', className: 'grk-section', 'aria-labelledby': `${id}-ideas` },
             h('h2', { id: `${id}-ideas`, className: 'grk-h2' }, t('ideasHeading')),
             h('p', { className: 'grk-help' }, t('ideasHelp')),
             h('div', { className: 'grk-ideas' }, IDEAS.map((key) => h('button', {
@@ -1243,14 +1485,18 @@ select.grk-input { padding-right: 6px; }
         state.privateMode ? h('span', { className: 'grk-chip' }, `🕶️ ${t('privateLabel')}`) : null);
 
       return h('div', { className: 'grk-page', 'aria-busy': busy || phase === 'loading' ? 'true' : undefined },
-        h('style', null, STYLES),
+        h('style', null, STYLES + AGENT_STYLES + MANAGER_STYLES),
         h('div', { className: 'grk-inner' },
           h('div', { className: 'grk-head' },
             h('h1', { className: 'grk-title' }, h(SparkGlyph, { size: 20 }), t('title')),
             h('p', { className: 'grk-sub' }, t('subtitle')),
             chips),
+          h('div', { className: 'grk-tabs', role: 'tablist', 'aria-label': t('title') }, PANEL_TABS.map((key) => h('button', {
+            key, type: 'button', role: 'tab', className: 'grk-tab', id: `${id}-tab-${key}`, 'aria-selected': tab === key ? 'true' : 'false',
+            'aria-controls': `${id}-tabpanel`, onClick: () => setTab(key),
+          }, t(`tab_${key}`)))),
           error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
-          body));
+          h('div', { id: `${id}-tabpanel`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` }, body)));
     }
 
     return {
@@ -1318,6 +1564,17 @@ select.grk-input { padding-right: 6px; }
             };
           });
         }
+        ctx.effect(() => {
+          const onCrew = (crew) => applySidebarLayout(crew && crew.ui ? crew.ui.sidebar : 'standard');
+          if (crewStore.data) onCrew(crewStore.data);
+          crewStore.listeners.add(onCrew);
+          return () => {
+            crewStore.listeners.delete(onCrew);
+            const tag = typeof document !== 'undefined' ? document.getElementById('grk-sidebar-layout') : null;
+            if (tag) tag.remove();
+            if (typeof document !== 'undefined') delete document.documentElement.dataset.grkSidebar;
+          };
+        }, 'grok-mode: sidebar layout');
         selectPanel = (id) => {
           let layout = null;
           try { layout = ctx.layout || getService('layout'); } catch { layout = getService('layout'); }

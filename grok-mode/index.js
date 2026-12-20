@@ -28,7 +28,8 @@ const SECTION_ORDER = 10100;
 const CONTEXT_ORDER = 300;
 const CONTEXT_MAX_MEMORIES = 40;
 const CONTEXT_MAX_CHARS = 4000;
-const MAX_BODY_BYTES = 16 * 1024;
+/** Room for importing a full crew of profiles (24 agents with long personas and routines). */
+const MAX_BODY_BYTES = 256 * 1024;
 
 /** Render saved memories as background context for the model. */
 export function memoryContextText(memories) {
