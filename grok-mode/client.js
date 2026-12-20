@@ -78,10 +78,17 @@ window.__ModuleLoader__.load({
       idea5: 'DeeperSearch: compare the latest open-weight LLMs on coding benchmarks.',
       idea6: 'Remind me every Friday at 5 PM to review my open pull requests.',
       crewHeading: 'My agents',
+      conversation: 'Conversation',
+      online: 'online',
+      profileOpen: 'Profile',
+      profileOpenOf: 'Open {name}\'s profile',
+      agentNew: 'New agent',
+      voiceListenLast: 'Listen to the last reply',
+      agentPanelSection: 'Agent',
       navUnavailable: 'Could not open the chat: the workspace view is not loaded.',
       agentMode: 'Mode',
       crewCount: '{n} of {max}',
-      crewHelp: 'Each agent has its own name, personality, avatar, voice, and routines, and shows up in the left sidebar. Click one to see its profile or chat with it.',
+      crewHelp: 'Each agent has its own name, personality, avatar, voice, and routines, and lives in the left sidebar. Click one to open its profile.',
       avatar: 'Avatar',
       avatarColor: 'Avatar color',
       avatarFace: 'Avatar face',
@@ -110,7 +117,7 @@ window.__ModuleLoader__.load({
       chatCountOne: '1 chat',
       chatCount: '{n} chats',
       lastMessage: 'Last message',
-      lastMessageEmpty: '{name} has not said anything yet. Send a message or run a routine.',
+      lastMessageEmpty: 'Say hi to {name}. Type below or pick a suggestion.',
       askPlaceholder: 'Message {name}…',
       askSend: 'Send',
       suggestions: 'Suggestions',
@@ -220,10 +227,17 @@ window.__ModuleLoader__.load({
       idea5: 'DeeperSearch: compare os LLMs open-weight mais recentes em benchmarks de código.',
       idea6: 'Me lembre toda sexta às 17h de revisar meus pull requests abertos.',
       crewHeading: 'Meus agentes',
+      conversation: 'Conversa',
+      online: 'online',
+      profileOpen: 'Perfil',
+      profileOpenOf: 'Abrir o perfil de {name}',
+      agentNew: 'Novo agente',
+      voiceListenLast: 'Ouvir a última resposta',
+      agentPanelSection: 'Agente',
       navUnavailable: 'Não deu para abrir a conversa: a visão de workspaces não está carregada.',
       agentMode: 'Modo',
       crewCount: '{n} de {max}',
-      crewHelp: 'Cada agente tem nome, personalidade, avatar, voz e rotinas próprios, e aparece na barra lateral. Clique em um para ver o perfil ou conversar.',
+      crewHelp: 'Cada agente tem nome, personalidade, avatar, voz e rotinas próprios, e fica na barra lateral. Clique em um para abrir o perfil.',
       avatar: 'Avatar',
       avatarColor: 'Cor do avatar',
       avatarFace: 'Rosto do avatar',
@@ -252,7 +266,7 @@ window.__ModuleLoader__.load({
       chatCountOne: '1 conversa',
       chatCount: '{n} conversas',
       lastMessage: 'Última mensagem',
-      lastMessageEmpty: '{name} ainda não disse nada. Mande uma mensagem ou rode uma rotina.',
+      lastMessageEmpty: 'Diga oi para {name}. Escreva aqui embaixo ou escolha uma sugestão.',
       askPlaceholder: 'Mensagem para {name}…',
       askSend: 'Enviar',
       suggestions: 'Sugestões',
@@ -351,6 +365,17 @@ window.__ModuleLoader__.load({
 .grk-alert { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-state-error-primary); font-size: 13px; }
 .grk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
 .grk-muted { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+/* softer, rounder look shared by every grok-mode page */
+.grk-btn { border-radius: 999px; padding: 0 14px; transition: background .15s, opacity .15s; }
+.grk-input { border-radius: 12px; }
+.grk-textarea { border-radius: 14px; }
+.grk-mode { border-radius: 18px; padding: 14px 16px; transition: border-color .15s, transform .15s; }
+.grk-segs { border-radius: 999px; }
+.grk-seg { border-radius: 999px; }
+.grk-mem { border-radius: 14px; }
+.grk-chip { line-height: 24px; padding: 0 10px; }
+.grk-title { font-weight: 600; letter-spacing: -.01em; }
+.grk-h2 { font-weight: 600; }
 `;
 
     function glyph(size, children) {
@@ -742,19 +767,50 @@ window.__ModuleLoader__.load({
       deepersearch: ['sugResearch', 'sugCompare', 'sugRoutine'],
       off: ['sugWhatCanYouDo', 'sugExplain', 'sugRoutine'],
     };
+    const SUGGESTION_EMOJI = {
+      sugTodayBrief: '📰', sugExplain: '💡', sugRoutine: '⏰', sugRoast: '🔥', sugFunFact: '🎲',
+      sugResearch: '🔎', sugCompare: '⚖️', sugWhatCanYouDo: '✨',
+    };
 
-    function AgentPanelBody({ t, agentId }) {
-      const { crew, agent } = useAgent(agentId);
-      const pid = useId();
-      const voices = useVoices();
+    let selectPanel = () => {};
+
+    function SendGlyph() {
+      return glyph(16, h('path', { d: 'M5 12h13M13 6l6 6-6 6', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+    }
+
+    /** Avatar with an "online" presence dot, the way chat apps show a contact. */
+    function PresenceAvatar({ avatar, size, title }) {
+      return h('span', { className: 'grk-presenceWrap', style: { width: size, height: size } },
+        h(Avatar, { avatar, size, title }),
+        h('span', { className: 'grk-presence', 'aria-hidden': true, style: { width: Math.max(8, size / 6), height: Math.max(8, size / 6) } }));
+    }
+
+    function agentTint(agent) {
+      return { '--grk-agent': agent && agent.avatar ? agent.avatar.color : '#a3a3a3' };
+    }
+
+    function Suggestions({ t, agent, disabled, onPick, limit }) {
+      const keys = (SUGGESTIONS[agent.mode] || SUGGESTIONS.grok).slice(0, limit || 3);
+      return h('div', { className: 'grk-sugs' }, keys.map((key) => h('button', {
+        key, type: 'button', className: 'grk-sug', disabled, onClick: () => onPick(t(key)),
+      }, h('span', { className: 'grk-sugIcon', 'aria-hidden': true }, SUGGESTION_EMOJI[key]), h('span', null, t(key)))));
+    }
+
+    function RoutineList({ t, agent, crew, busy, run, compact, setNotice }) {
+      return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
+        h('div', { className: 'grk-routineText' },
+          h('div', { className: 'grk-routineTitle' }, routine.title),
+          h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${t('paused')}`)),
+        compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId: agent.id, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
+        compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId: agent.id, routineId: routine.id }); } }, '✕'),
+        h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } }))));
+    }
+
+    /** Shared busy/error/notice handling for agent actions. */
+    function useRunner(t) {
       const [busy, setBusy] = useState('');
       const [error, setError] = useState('');
       const [notice, setNotice] = useState('');
-      const [editing, setEditing] = useState(false);
-      const [addingRoutine, setAddingRoutine] = useState(false);
-      const [message, setMessage] = useState('');
-      const [confirmDelete, setConfirmDelete] = useState(false);
-
       async function run(key, body, after) {
         setBusy(key);
         setError('');
@@ -770,6 +826,18 @@ window.__ModuleLoader__.load({
           setBusy('');
         }
       }
+      return { busy, error, notice, setError, setNotice, run };
+    }
+
+    function AgentPanelBody({ t, agentId }) {
+      const { crew, agent } = useAgent(agentId);
+      const pid = useId();
+      const voices = useVoices();
+      const { busy, error, notice, setError, setNotice, run } = useRunner(t);
+      const [editing, setEditing] = useState(false);
+      const [addingRoutine, setAddingRoutine] = useState(false);
+      const [message, setMessage] = useState('');
+      const [confirmDelete, setConfirmDelete] = useState(false);
 
       async function openChat(fresh) {
         if (!workspaceNavigation()) { setError(t('navUnavailable')); return; }
@@ -793,83 +861,71 @@ window.__ModuleLoader__.load({
 
       if (!crew) return h('p', { className: 'grk-help', role: 'status' }, t('loading'));
       if (!agent) return h('p', { className: 'grk-empty' }, t('agentGone'));
+      const offline = !crew.schedulerReady;
 
-      const voiceLabel = agent.voice || t('voiceDefault');
-      const headerChips = [
-        h('span', { key: 'm', className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
-        h('span', { key: 's', className: 'grk-chip' }, t(`style_${agent.style}`)),
-        h('span', { key: 'r', className: 'grk-chip' }, t(agent.routines.length === 1 ? 'routineCountOne' : 'routineCount', { n: agent.routines.length })),
-        agent.sessions > 0 ? h('span', { key: 'c', className: 'grk-chip' }, t(agent.sessions === 1 ? 'chatCountOne' : 'chatCount', { n: agent.sessions })) : null,
-      ];
-
-      return h('div', { className: 'grk-agentLayout' },
+      return h('div', { className: 'grk-agentLayout', style: agentTint(agent) },
         h('div', { className: 'grk-agentMain' },
-          h('div', { className: 'grk-hero' },
-            h('div', { className: 'grk-heroAvatar' }, h(Avatar, { avatar: agent.avatar, size: 88, title: agent.name })),
-            h('div', { style: { minWidth: 0 } },
-              h('h1', { className: 'grk-title' }, agent.name),
-              agent.tagline ? h('p', { className: 'grk-sub' }, agent.tagline) : null,
-              h('div', { className: 'grk-chips' }, headerChips),
-              h('div', { className: 'grk-actions', style: { marginTop: 14 } },
-                h('button', { type: 'button', className: 'grk-btn grk-btnPrimary', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void openChat(false); } }, `💬 ${t('agentChat')}`),
-                h('button', { type: 'button', className: 'grk-btn', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void openChat(true); } }, t('agentNewChat')),
-                h('button', { type: 'button', className: 'grk-btn', 'aria-expanded': editing ? 'true' : 'false', onClick: () => setEditing(!editing) }, `✏️ ${t('agentEdit')}`)))),
+          h('header', { className: 'grk-heroCard' },
+            h('div', { className: 'grk-heroRow' },
+              h('div', { className: 'grk-heroAvatar' }, h(PresenceAvatar, { avatar: agent.avatar, size: 96, title: agent.name })),
+              h('div', { style: { minWidth: 0 } },
+                h('h1', { className: 'grk-heroName' }, agent.name),
+                h('p', { className: 'grk-heroRole' }, agent.tagline || t(`mode_${agent.mode}_desc`)),
+                h('div', { className: 'grk-chips' },
+                  h('span', { className: 'grk-chip grk-chipOnline' }, h('span', { className: 'grk-dot', 'aria-hidden': true }), t('online')),
+                  h('span', { className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
+                  agent.style !== 'default' ? h('span', { className: 'grk-chip' }, t(`style_${agent.style}`)) : null,
+                  agent.sessions > 0 ? h('span', { className: 'grk-chip' }, t(agent.sessions === 1 ? 'chatCountOne' : 'chatCount', { n: agent.sessions })) : null))),
+            h('div', { className: 'grk-heroActions' },
+              h('button', { type: 'button', className: 'grk-btn grk-btnPrimary grk-btnLg', disabled: busy !== '' || offline, onClick: () => { void openChat(false); } }, t('agentChat')),
+              h('button', { type: 'button', className: 'grk-btn grk-btnLg', disabled: busy !== '' || offline, onClick: () => { void openChat(true); } }, t('agentNewChat')),
+              h('button', { type: 'button', className: 'grk-btn grk-btnGhost grk-btnLg', 'aria-expanded': editing ? 'true' : 'false', onClick: () => setEditing(!editing) }, t('agentEdit')))),
           error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
-          notice ? h('div', { className: 'grk-banner', role: 'status' }, notice) : null,
-          editing ? h('section', { className: 'grk-section' },
+          notice ? h('div', { className: 'grk-toast', role: 'status' }, notice) : null,
+          editing ? h('section', { className: 'grk-softCard' },
             h(AgentEditor, { t, crew, agent, onDone: () => setEditing(false), onCancel: () => setEditing(false) }),
             h('div', { className: 'grk-actions' }, confirmDelete
               ? [h('span', { key: 'q' }, t('agentDeleteConfirm', { name: agent.name })),
                 h('button', { key: 'y', type: 'button', className: 'grk-btn grk-btnDanger', onClick: () => { void run('delete', { action: 'delete-agent', id: agent.id }); } }, t('agentDelete')),
                 h('button', { key: 'n', type: 'button', className: 'grk-btn', onClick: () => setConfirmDelete(false) }, t('cancel'))]
-              : h('button', { type: 'button', className: 'grk-btn grk-btnDanger', onClick: () => setConfirmDelete(true) }, t('agentDelete')))) : null,
-          h('section', { className: 'grk-section', 'aria-labelledby': `${pid}-last` },
-            h('h2', { id: `${pid}-last`, className: 'grk-h2' }, t('lastMessage')),
+              : h('button', { type: 'button', className: 'grk-btn grk-btnGhost grk-btnDanger', onClick: () => setConfirmDelete(true) }, t('agentDelete')))) : null,
+          h('section', { className: 'grk-softCard grk-chatCard', 'aria-labelledby': `${pid}-last` },
+            h('h2', { id: `${pid}-last`, className: 'grk-cardTitle' }, t('conversation')),
             agent.lastMessage
               ? h('div', { className: 'grk-bubbleRow' },
-                h(Avatar, { avatar: agent.avatar, size: 28 }),
-                h('div', { className: 'grk-bubble' },
-                  h('div', { className: 'grk-bubbleText' }, agent.lastMessage.text),
-                  h('div', { className: 'grk-memMeta', style: { marginTop: 6 } },
-                    h('span', null, shortTime(agent.lastMessage.at)),
-                    h('button', { type: 'button', className: 'grk-link', onClick: () => { if (!speak(agent.lastMessage.text, agent.voice)) setNotice(t('voiceUnsupported')); } }, `🔊 ${t('voiceListen')}`))))
-              : h('p', { className: 'grk-empty' }, t('lastMessageEmpty', { name: agent.name })),
+                h(Avatar, { avatar: agent.avatar, size: 32 }),
+                h('div', { className: 'grk-bubbleCol' },
+                  h('div', { className: 'grk-bubbleName' }, agent.name, h('span', { className: 'grk-bubbleTime' }, shortTime(agent.lastMessage.at))),
+                  h('div', { className: 'grk-bubble' }, h('div', { className: 'grk-bubbleText' }, agent.lastMessage.text)),
+                  h('button', { type: 'button', className: 'grk-link', onClick: () => { if (!speak(agent.lastMessage.text, agent.voice)) setNotice(t('voiceUnsupported')); } }, `🔊 ${t('voiceListen')}`)))
+              : h('div', { className: 'grk-hello' },
+                h(Avatar, { avatar: { ...agent.avatar, face: 'happy' }, size: 40 }),
+                h('p', null, t('lastMessageEmpty', { name: agent.name }))),
             h('form', { className: 'grk-composer', onSubmit: (e) => { e.preventDefault(); void ask(message); } },
-              h('input', { className: 'grk-input', value: message, maxLength: 4000, placeholder: t('askPlaceholder', { name: agent.name }), 'aria-label': t('askPlaceholder', { name: agent.name }), onChange: (e) => setMessage(e.target.value) }),
-              h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy !== '' || message.trim() === '' || !crew.schedulerReady }, t('askSend')))),
-          h('section', { className: 'grk-section', 'aria-labelledby': `${pid}-sug` },
-            h('h2', { id: `${pid}-sug`, className: 'grk-h2' }, t('suggestions')),
-            h('div', { className: 'grk-ideas' }, (SUGGESTIONS[agent.mode] || SUGGESTIONS.grok).map((key) => h('button', {
-              key, type: 'button', className: 'grk-idea', disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void ask(t(key)); },
-            }, t(key)))))),
+              h('input', { className: 'grk-composerInput', value: message, maxLength: 4000, placeholder: t('askPlaceholder', { name: agent.name }), 'aria-label': t('askPlaceholder', { name: agent.name }), onChange: (e) => setMessage(e.target.value) }),
+              h('button', { type: 'submit', className: 'grk-send', 'aria-label': t('askSend'), title: t('askSend'), disabled: busy !== '' || message.trim() === '' || offline }, h(SendGlyph))),
+            h(Suggestions, { t, agent, disabled: busy !== '' || offline, onPick: (text) => { void ask(text); } }))),
         h('aside', { className: 'grk-agentSide', 'aria-label': t('profile') },
-          h('section', { className: 'grk-sideCard', 'aria-labelledby': `${pid}-rt` },
-            h('div', { className: 'grk-h2', style: { justifyContent: 'space-between' } },
-              h('span', { id: `${pid}-rt` }, `⏰ ${t('routines')}`),
+          h('section', { className: 'grk-softCard', 'aria-labelledby': `${pid}-rt` },
+            h('div', { className: 'grk-cardHead' },
+              h('h2', { id: `${pid}-rt`, className: 'grk-cardTitle' }, t('routines')),
               h('button', { type: 'button', className: 'grk-link', onClick: () => setAddingRoutine(!addingRoutine) }, addingRoutine ? t('cancel') : `+ ${t('routineNew')}`)),
-            !crew.schedulerReady ? h('p', { className: 'grk-muted' }, t('schedulerOff')) : null,
+            offline ? h('p', { className: 'grk-muted' }, t('schedulerOff')) : null,
             addingRoutine ? h(RoutineForm, { t, agent, onDone: () => setAddingRoutine(false) }) : null,
             agent.routines.length === 0 && !addingRoutine ? h('p', { className: 'grk-muted' }, t('routinesEmpty', { name: agent.name })) : null,
-            h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
-              h('div', { className: 'grk-routineText' },
-                h('div', { className: 'grk-routineTitle' }, routine.title),
-                h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${t('paused')}`)),
-              h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
-              h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId, routineId: routine.id }); } }, '✕'),
-              h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId, routineId: routine.id, patch: { enabled: value } }); } }))))),
-          h('section', { className: 'grk-sideCard', 'aria-labelledby': `${pid}-vc` },
-            h('div', { id: `${pid}-vc`, className: 'grk-h2' }, `🎙️ ${t('voiceHeading')}`),
-            h('p', { className: 'grk-muted', style: { margin: '0 0 8px' } }, t('voiceCurrent', { voice: voiceLabel })),
+            h(RoutineList, { t, agent, crew, busy, run, setNotice })),
+          h('section', { className: 'grk-softCard', 'aria-labelledby': `${pid}-vc` },
+            h('h2', { id: `${pid}-vc`, className: 'grk-cardTitle' }, t('voiceHeading')),
             h('div', { className: 'grk-row' },
               h('select', { className: 'grk-input', 'aria-label': t('voiceHeading'), value: agent.voice, onChange: (e) => { void run('voice', { action: 'update-agent', id: agent.id, patch: { voice: e.target.value } }); } },
                 h('option', { value: '' }, t('voiceDefault')),
                 agent.voice && !voices.some((v) => v.name === agent.voice) ? h('option', { value: agent.voice }, agent.voice) : null,
                 voices.map((v) => h('option', { key: v.name, value: v.name }, `${v.name} (${v.lang})`))),
               h('button', { type: 'button', className: 'grk-btn', onClick: () => { if (!speak(t('voiceSample', { name: agent.name }), agent.voice)) setNotice(t('voiceUnsupported')); } }, t('voiceTest')))),
-          h('section', { className: 'grk-sideCard' },
-            h('div', { className: 'grk-h2' }, `🧠 ${t('agentPersona')}`),
-            h('p', { className: 'grk-muted grk-persona' }, agent.persona || t('agentPersonaEmpty')),
-            h('p', { className: 'grk-muted', style: { marginTop: 8 } }, t('agentCommandHint', { name: agent.name })))));
+          h('section', { className: 'grk-softCard' },
+            h('h2', { className: 'grk-cardTitle' }, t('agentPersona')),
+            h('p', { className: 'grk-persona' }, agent.persona || t('agentPersonaEmpty')),
+            h('p', { className: 'grk-muted grk-tip' }, t('agentCommandHint', { name: agent.name })))));
     }
 
     function makeAgentPanel(agentId) {
@@ -880,67 +936,170 @@ window.__ModuleLoader__.load({
       };
     }
 
+    /** The agent card in a chat's Session panel, next to the transcript. */
+    function AgentSessionSection({ t, sessionId }) {
+      const crew = useCrew();
+      const { busy, error, notice, setNotice, run } = useRunner(t);
+      const agentId = crew && crew.bindings ? crew.bindings[sessionId] : undefined;
+      const agent = agentId ? crew.agents.find((a) => a.id === agentId) : null;
+      if (!agent) return null;
+      return h('div', { className: 'grk-sessionCard', style: agentTint(agent) },
+        h('style', null, AGENT_STYLES),
+        h('div', { className: 'grk-sessionHead' },
+          h(PresenceAvatar, { avatar: agent.avatar, size: 44, title: agent.name }),
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { className: 'grk-sessionName' }, agent.name),
+            h('div', { className: 'grk-muted grk-ellipsis' }, agent.tagline || t(`mode_${agent.mode}`))),
+          h('button', { type: 'button', className: 'grk-link', onClick: () => selectPanel(agentPanelId(agent.id)) }, t('profileOpen'))),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'grk-muted', role: 'status' }, notice) : null,
+        h(Suggestions, { t, agent, limit: 2, disabled: busy !== '' || !crew.schedulerReady, onPick: (text) => { void run('sug', { action: 'prompt-session', sessionId, text }); } }),
+        agent.routines.length > 0 ? h('div', { className: 'grk-sessionBlock' },
+          h('div', { className: 'grk-sessionLabel' }, t('routines')),
+          h(RoutineList, { t, agent, crew, busy, run, compact: true, setNotice })) : null,
+        agent.lastMessage ? h('button', { type: 'button', className: 'grk-link', style: { marginTop: 8 }, onClick: () => { if (!speak(agent.lastMessage.text, agent.voice)) setNotice(t('voiceUnsupported')); } }, `🔊 ${t('voiceListenLast')}`) : null);
+    }
+
+    /** A small "online" avatar beside the chat title, so the chat reads like a conversation with someone. */
+    function AgentHeaderChip({ t, sessionId }) {
+      const crew = useCrew();
+      const agentId = crew && crew.bindings ? crew.bindings[sessionId] : undefined;
+      const agent = agentId ? crew.agents.find((a) => a.id === agentId) : null;
+      if (!agent) return null;
+      return h('button', { type: 'button', className: 'grk-headChip', title: t('profileOpenOf', { name: agent.name }), onClick: () => selectPanel(agentPanelId(agent.id)) },
+        h('style', null, HEAD_STYLES),
+        h(PresenceAvatar, { avatar: agent.avatar, size: 20 }),
+        h('span', null, agent.name),
+        h('span', { className: 'grk-headOnline' }, t('online')));
+    }
+
+    const HEAD_STYLES = `
+.grk-headChip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.grk-headChip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-headOnline { color: #16a34a; font-size: 11px; }
+.grk-presenceWrap { position: relative; display: inline-block; flex: none; }
+.grk-presence { position: absolute; right: 2%; bottom: 2%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-base); }
+`;
+
     function CrewSection({ t }) {
       const crew = useCrew();
-      const [created, setCreated] = useState('');
+      const [creating, setCreating] = useState(false);
       if (!crew) return null;
       return h('section', { className: 'grk-section', 'aria-labelledby': 'grk-crew-h' },
         h('style', null, AGENT_STYLES),
         h('h2', { id: 'grk-crew-h', className: 'grk-h2' }, t('crewHeading'),
           h('span', { className: 'grk-count' }, t('crewCount', { n: crew.agents.length, max: crew.limits.agents }))),
         h('p', { className: 'grk-help' }, t('crewHelp')),
-        h('div', { className: 'grk-crewStrip', 'aria-hidden': true }, crew.agents.map((a) => h('span', { key: a.id, className: 'grk-crewFace', title: a.name }, h(Avatar, { avatar: a.avatar, size: 30 })))),
-        created ? h('div', { className: 'grk-banner', role: 'status' }, t('agentCreated', { name: created })) : null,
-        h('div', { className: 'grk-card' }, h(AgentEditor, { t, crew, agent: null, onDone: (agent) => setCreated(agent ? agent.name : '') })));
+        h('div', { className: 'grk-crewGrid' },
+          crew.agents.map((agent) => h('button', {
+            key: agent.id, type: 'button', className: 'grk-crewCard', style: agentTint(agent), onClick: () => selectPanel(agentPanelId(agent.id)),
+          },
+          h(PresenceAvatar, { avatar: agent.avatar, size: 44 }),
+          h('span', { className: 'grk-crewText' },
+            h('span', { className: 'grk-crewName' }, agent.name),
+            h('span', { className: 'grk-crewLine' }, agent.lastMessage ? agent.lastMessage.text : agent.tagline || t(`mode_${agent.mode}`))))),
+          crew.agents.length < crew.limits.agents ? h('button', {
+            type: 'button', className: 'grk-crewCard grk-crewNew', 'aria-expanded': creating ? 'true' : 'false', onClick: () => setCreating(!creating),
+          }, h('span', { className: 'grk-plus', 'aria-hidden': true }, '+'), h('span', { className: 'grk-crewName' }, t('agentNew'))) : null),
+        creating ? h('div', { className: 'grk-softCard', style: { marginTop: 12 } }, h(AgentEditor, {
+          t, crew, agent: null, onCancel: () => setCreating(false),
+          onDone: (agent) => { setCreating(false); if (agent) setTimeout(() => selectPanel(agentPanelId(agent.id)), 50); },
+        })) : null);
     }
 
     const AGENT_STYLES = `
-.grk-innerWide { max-width: 1120px; }
-.grk-agentLayout .grk-banner { border: 1px solid var(--dsw-alias-border-l1); }
-.grk-agentLayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; padding-top: 28px; }
-[data-platform='darwin'] .grk-agentLayout { padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px)); }
-@media (max-width: 900px) { .grk-agentLayout { grid-template-columns: minmax(0, 1fr); } }
-.grk-hero { display: flex; gap: 18px; align-items: center; }
-.grk-heroAvatar { flex: none; filter: drop-shadow(0 6px 14px rgba(0,0,0,.18)); animation: grk-bob 4s ease-in-out infinite; }
-@keyframes grk-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.grk-innerWide { max-width: 1160px; }
+.grk-agentLayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; padding-top: 24px; }
+[data-platform='darwin'] .grk-agentLayout { padding-top: calc(24px + var(--dsh-frame-top-clearance, 0px)); }
+@media (max-width: 920px) { .grk-agentLayout { grid-template-columns: minmax(0, 1fr); } }
+.grk-agentMain, .grk-agentSide { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.grk-softCard { padding: 18px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 20px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.04); }
+.grk-cardHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.grk-cardTitle { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--dsw-alias-label-secondary); text-transform: uppercase; }
+.grk-cardHead .grk-cardTitle { margin: 0; }
+.grk-heroCard { position: relative; overflow: hidden; padding: 28px 24px 20px; border-radius: 24px; border: 1px solid var(--dsw-alias-border-l1);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--grk-agent) 34%, transparent) 0%, transparent 60%), radial-gradient(100% 120% at 100% 100%, color-mix(in srgb, var(--grk-agent) 16%, transparent) 0%, transparent 55%), var(--dsw-alias-bg-layer-1); }
+.grk-heroRow { display: flex; gap: 20px; align-items: center; }
+.grk-heroAvatar { flex: none; padding: 6px; border-radius: 50%; background: color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent); box-shadow: 0 10px 30px color-mix(in srgb, var(--grk-agent) 35%, transparent); animation: grk-bob 4.5s ease-in-out infinite; }
+@keyframes grk-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
 @media (prefers-reduced-motion: reduce) { .grk-heroAvatar { animation: none; } }
-.grk-agentSide { display: flex; flex-direction: column; gap: 14px; }
-.grk-sideCard { padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); }
-.grk-sideCard .grk-h2 { margin-bottom: 8px; }
-.grk-card { margin-top: 10px; padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); }
-.grk-bubbleRow { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
-.grk-bubble { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 4px 16px 16px 16px; background: var(--dsw-alias-bg-layer-2); }
-.grk-bubbleText { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.grk-composer { display: flex; gap: 8px; margin-top: 12px; }
+.grk-heroName { margin: 0; font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -.01em; }
+.grk-heroRole { margin: 2px 0 0; font-size: 15px; color: var(--dsw-alias-label-secondary); }
+.grk-heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.grk-chipOnline { display: inline-flex; align-items: center; gap: 6px; color: #15803d; background: color-mix(in srgb, #22c55e 14%, transparent); }
+.grk-presenceWrap { position: relative; display: inline-block; flex: none; }
+.grk-presence { position: absolute; right: 4%; bottom: 4%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+.grk-btnLg { height: 38px; padding: 0 18px; font-size: 14px; }
+.grk-btnGhost { background: transparent; border-color: transparent; }
+.grk-toast { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, #22c55e 12%, var(--dsw-alias-bg-layer-1)); font-size: 13px; }
+.grk-chatCard { display: flex; flex-direction: column; gap: 14px; }
+.grk-bubbleRow { display: flex; gap: 10px; align-items: flex-start; }
+.grk-bubbleCol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.grk-bubbleName { font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+.grk-bubbleTime { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
+.grk-bubble { max-width: 100%; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: color-mix(in srgb, var(--grk-agent) 12%, var(--dsw-alias-bg-layer-2)); }
+.grk-bubbleText { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.55; }
+.grk-hello { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: var(--dsw-alias-bg-layer-2); }
+.grk-hello p { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; }
+.grk-composer { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: var(--dsw-alias-bg-base); transition: border-color .15s, box-shadow .15s; }
+.grk-composer:focus-within { border-color: color-mix(in srgb, var(--grk-agent) 60%, var(--dsw-alias-border-l2)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--grk-agent) 16%, transparent); }
+.grk-composerInput { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; }
+.grk-send { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); cursor: pointer; }
+.grk-send:disabled { opacity: .35; cursor: default; }
+.grk-send:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-sugs { display: flex; flex-wrap: wrap; gap: 8px; }
+.grk-sug { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-base); color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background .15s, transform .15s; }
+.grk-sug:disabled { opacity: .55; cursor: default; }
+.grk-sugIcon { flex: none; }
+@media (hover: hover) { .grk-sug:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); transform: translateY(-1px); } }
+.grk-sug:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .grk-link { padding: 0; border: 0; background: none; color: var(--dsw-alias-brand-primary); font: inherit; font-size: 12px; cursor: pointer; }
-.grk-link:focus-visible, .grk-iconBtn:focus-visible, .grk-toggle:focus-visible, .grk-swatch:focus-visible, .grk-faceBtn:focus-visible, .grk-day:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
-.grk-routines { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
-.grk-routine { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l1); }
+.grk-link:focus-visible, .grk-iconBtn:focus-visible, .grk-toggle:focus-visible, .grk-swatch:focus-visible, .grk-faceBtn:focus-visible, .grk-day:focus-visible, .grk-crewCard:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.grk-routines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.grk-routine { display: flex; align-items: center; gap: 6px; padding: 10px 0; border-top: 1px solid var(--dsw-alias-border-l1); }
 .grk-routine:first-child { border-top: 0; }
 .grk-routine[data-enabled='false'] .grk-routineTitle { color: var(--dsw-alias-label-secondary); }
 .grk-routineText { flex: 1; min-width: 0; }
 .grk-routineTitle { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
+.grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
 @media (hover: hover) { .grk-iconBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); } }
-.grk-toggle { position: relative; width: 34px; height: 20px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; transition: background .15s; }
+.grk-toggle { position: relative; width: 36px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; transition: background .2s; }
 .grk-toggle[aria-checked='true'] { background: #22c55e; }
-.grk-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.grk-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
 .grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); }
 .grk-days { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.grk-day { min-width: 34px; height: 28px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; text-transform: capitalize; }
+.grk-day { min-width: 34px; height: 28px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; text-transform: capitalize; }
 .grk-day[aria-pressed='true'] { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); border-color: transparent; }
-.grk-picker { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-.grk-pickPreview { padding: 8px; border-radius: 16px; background: var(--dsw-alias-bg-layer-2); }
+.grk-card { margin-top: 10px; padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-base); }
+.grk-picker { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.grk-pickPreview { padding: 10px; border-radius: 24px; background: var(--dsw-alias-bg-layer-2); }
 .grk-pickRows { display: flex; flex-direction: column; gap: 8px; }
 .grk-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-.grk-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.15) inset; cursor: pointer; }
+.grk-swatch { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.12) inset; cursor: pointer; }
 .grk-swatch[aria-checked='true'] { border-color: var(--dsw-alias-label-primary); }
-.grk-faceBtn { padding: 3px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.grk-faceBtn { padding: 3px; border: 1px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; }
 .grk-faceBtn[aria-checked='true'] { border-color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
 .grk-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
-.grk-persona { white-space: pre-wrap; margin: 0; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
-.grk-crewStrip { display: flex; gap: 6px; margin-bottom: 4px; }
-.grk-crewFace { display: inline-block; }
+.grk-persona { white-space: pre-wrap; margin: 0; font-size: 13px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.grk-tip { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.grk-crewGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.grk-crewCard { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 18px; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--grk-agent, #a3a3a3) 14%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1) 70%); transition: transform .15s, box-shadow .15s; }
+@media (hover: hover) { .grk-crewCard:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(15,23,42,.08); } }
+.grk-crewText { display: flex; flex-direction: column; min-width: 0; }
+.grk-crewName { font-weight: 600; }
+.grk-crewLine { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grk-crewNew { justify-content: center; border-style: dashed; background: transparent; color: var(--dsw-alias-label-secondary); }
+.grk-plus { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--dsw-alias-bg-layer-2); font-size: 18px; }
+.grk-sessionCard { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--grk-agent) 16%, transparent), transparent 70%); }
+.grk-sessionHead { display: flex; align-items: center; gap: 10px; }
+.grk-sessionName { font-weight: 600; font-size: 14px; }
+.grk-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grk-sessionCard .grk-sug { width: 100%; font-size: 12px; padding: 7px 10px; background: var(--dsw-alias-bg-base); }
+.grk-sessionBlock { margin-top: 2px; }
+.grk-sessionCard .grk-muted { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.grk-sessionCard .grk-link { align-self: flex-start; }
+.grk-sessionLabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--dsw-alias-label-secondary); }
 select.grk-input { padding-right: 6px; }
 `;
 
@@ -1159,6 +1318,24 @@ select.grk-input { padding-right: 6px; }
             };
           });
         }
+        selectPanel = (id) => {
+          let layout = null;
+          try { layout = ctx.layout || getService('layout'); } catch { layout = getService('layout'); }
+          try { if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(id); } catch { /* panel not registered yet */ }
+        };
+        ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register({
+          name: 'conversation.session.panel.section',
+          id: 'grok-mode-agent',
+          order: -20,
+          locale: NS,
+          label: () => t('agentPanelSection'),
+        }, AgentSessionSection));
+        ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
+          name: 'conversation.session.header.actions',
+          id: 'grok-mode-agent',
+          order: -20,
+          locale: NS,
+        }, AgentHeaderChip));
         perAgent('main', (agent) => ctx.slots.register({ name: 'main', key: agentPanelId(agent.id), locale: NS }, makeAgentPanel(agent.id)), () => '');
         perAgent('sidebar.panellist', (agent, index) => ctx.slots.register({
           name: 'sidebar.panellist',

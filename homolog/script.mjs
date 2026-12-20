@@ -39,8 +39,12 @@ export function script(payload) {
   if (persona) {
     const asked = pending.filter((part) => part.type === 'text' && !part.text.startsWith('<system')).map((part) => part.text).join(' ').trim();
     const routine = asked.match(/^\[Routine: (.+?)\]/);
-    const opener = routine ? `Rodando a rotina "${routine[1]}".` : `Recebi: "${asked.slice(0, 90)}${asked.length > 90 ? '…' : ''}"`;
-    return [{ type: 'text', text: `Oi, aqui é ${persona[1]}${persona[2] ? ` (${persona[2]})` : ''}. ${opener} [resposta do modelo simulado da homologação]` }];
+    const human = /texting someone they know/.test(system);
+    const all = JSON.stringify(payload.messages);
+    const context = /<grok-mode-agent>/.test(all);
+    const checks = `persona ${persona[1]}${human ? ' + conversa natural' : ''}${context ? ' + horário e equipe' : ''}`;
+    const opener = routine ? `Bora, rodando "${routine[1]}" agora.` : `Oi! Aqui é ${persona[1]} 👋`;
+    return [{ type: 'text', text: `${opener}\n\n[modelo simulado da homologação · recebeu: ${checks}]` }];
   }
   const tools = (payload.tools || []).map((tool) => tool.name);
   return [{ type: 'text', text: `Mock online. Tools visible: ${tools.join(', ')}` }];

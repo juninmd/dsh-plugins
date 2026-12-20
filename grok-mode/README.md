@@ -11,24 +11,36 @@ Each agent is a row in the harness's **main left sidebar**, under Grok mode: its
 Click an agent to open its profile:
 
 - **Chat** opens the agent's own session (created on first use, titled with its name, in your first workspace). **New chat** starts another one. Typing in **Message …** or clicking a **suggestion** sends it to that session and opens it.
-- **Last message** shows the agent's latest reply, with **Listen** to hear it in the agent's voice.
+- The profile opens with a hero card tinted in the agent's color, an "online" presence dot, and the agent's mode and chats.
+- **Conversation** shows the agent's latest reply as a chat bubble, with **Listen** to hear it in the agent's voice, a rounded composer, and suggestion cards.
 - **Routines** run a prompt in the agent's chat at a local time on chosen weekdays (for example "Daily summary: news and AI, every day at 08:00"). Each one has an on/off switch, **Run now**, and delete. The agent can also create one when you ask for something recurring (`agent_routine_create`).
 - **Voice** picks one of the browser's speech-synthesis voices for the agent.
 - **Edit** changes the name, role, personality text, mode, response style, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
 
+Inside an agent's chat, the title bar shows the agent's avatar with an "online" chip, and the chat's side panel gets an **Agent** card: avatar, role, two suggestions that go straight into that chat, routine switches, a link to the profile, and **Listen to the last reply**.
+
 In a bound session the agent's persona replaces the global personality: the system prompt says "You are Mika", adds the role and personality text, and applies the agent's own mode and style. Other sessions keep the global Grok mode. Type `/agent <name>` in any chat to bring an agent there, or `/agent off` to remove it.
 
-Three starter agents are created on first use (Mika, generalist with an 08:00 daily summary; Radar, research with sources; Byte, pragmatic engineer). Create more in **Grok mode → My agents** (up to 24); they show up in the sidebar at once.
+### Talking to an agent feels like talking to a person
 
-| Agents in the sidebar | Creating an agent |
+Every agent shares a set of conversation rules in its prompt. It writes like someone texting a person they know, matching your language and energy. It answers with the substance, not with "Great question", and skips headings and bullets in casual chat. It acknowledges feelings before solving, asks at most one question at a time, and brings up what it knows about you naturally. It has opinions, checks facts with tools instead of guessing, and is honest about being an AI agent if you sincerely ask. Agents do not add the "↳ follow-ups" block.
+
+To be smarter about you and the moment, each agent chat also receives a short runtime context with:
+- the local date and part of the day;
+- the agent's active routines;
+- its teammates, so it can suggest `/agent Radar` when research fits better.
+
+Three starter agents are created on first use (Mika, generalist with an 08:00 daily summary; Radar, research with sources; Byte, pragmatic engineer). Create more in **Grok mode → My agents** (up to 24), a grid of agent cards with a **New agent** card. A new agent shows up in the sidebar at once and its profile opens.
+
+| Chat with Mika: avatar in the title, Agent card in the side panel | Grok mode → My agents |
 |---|---|
-| ![Sidebar](../docs/evidence/grok-mode/agents-sidebar-pt.png) | ![Create](../docs/evidence/grok-mode/agents-create-pt.png) |
+| ![Chat](../docs/evidence/grok-mode/agents-chat-pt.png) | ![Crew](../docs/evidence/grok-mode/agents-crew-pt.png) |
 
-| Chat with Mika (her persona reaches the model) | `/agent Byte` in an ordinary session |
-|---|---|
-| ![Chat](../docs/evidence/grok-mode/agents-chat-pt.png) | ![Command](../docs/evidence/grok-mode/agents-command-pt.png) |
+| Agents in the sidebar | A new agent's profile | `/agent Byte` in an ordinary session |
+|---|---|---|
+| ![Sidebar](../docs/evidence/grok-mode/agents-sidebar-pt.png) | ![Luna](../docs/evidence/grok-mode/agents-luna-pt.png) | ![Command](../docs/evidence/grok-mode/agents-command-pt.png) |
 
-The replies in these screenshots come from the homologation's scripted model, which answers in character to prove that the persona reached the prompt.
+The replies in these screenshots come from the homologation's scripted model. It answers in character and lists what reached the prompt (persona, conversation rules, time and team), so the real tone comes from the model you configure.
 
 ![Profile in English](../docs/evidence/grok-mode/agents-profile-en.png)
 
