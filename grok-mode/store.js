@@ -1,0 +1,213 @@
+/**
+ * Durable state for the grok-mode plugin: the selected personality mode,
+ * the follow-up preference, and the user's saved memories.
+ *
+ * State lives in one JSON file written atomically (temp file + rename) with
+ * owner-only permissions. Reads are synchronous from an in-memory copy so the
+ * prompt section can render without I/O; writes are serialized.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { DEFAULT_MODE, isMode } from './personas.js';
+
+export const MAX_MEMORIES = 200;
+export const MAX_MEMORY_CHARS = 500;
+export const MAX_TAGS = 5;
+
+export class StoreError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** `$DSH_HOME/data/grok-mode/state.json`, else `~/.dsh/data/grok-mode/state.json`. */
+export function defaultStateFile(env = process.env) {
+  const home = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
+    ? env.DSH_HOME.trim().replace(/^~(?=$|[\\/])/, homedir())
+    : join(homedir(), '.dsh');
+  return join(home, 'data', 'grok-mode', 'state.json');
+}
+
+/** Lowercase, strip accents, and split into word tokens. */
+export function tokens(text) {
+  return String(text)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length > 1);
+}
+
+function cleanText(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function cleanTags(value) {
+  if (!Array.isArray(value)) return [];
+  const tags = [];
+  for (const raw of value) {
+    const tag = cleanText(raw).toLowerCase().slice(0, 32);
+    if (tag !== '' && !tags.includes(tag)) tags.push(tag);
+    if (tags.length >= MAX_TAGS) break;
+  }
+  return tags;
+}
+
+function validMemory(entry) {
+  return entry && typeof entry === 'object'
+    && typeof entry.id === 'string' && /^m_[a-f0-9]{8}$/.test(entry.id)
+    && typeof entry.text === 'string' && entry.text !== ''
+    && typeof entry.createdAt === 'string';
+}
+
+function emptyState() {
+  return { v: 1, mode: DEFAULT_MODE, followUps: true, memories: [] };
+}
+
+function parseState(text) {
+  const raw = JSON.parse(text);
+  const state = emptyState();
+  if (!raw || typeof raw !== 'object') return state;
+  if (isMode(raw.mode)) state.mode = raw.mode;
+  if (typeof raw.followUps === 'boolean') state.followUps = raw.followUps;
+  if (Array.isArray(raw.memories)) {
+    state.memories = raw.memories.filter(validMemory).slice(0, MAX_MEMORIES).map((entry) => ({
+      id: entry.id,
+      text: entry.text.slice(0, MAX_MEMORY_CHARS),
+      tags: cleanTags(entry.tags),
+      createdAt: entry.createdAt,
+      updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : entry.createdAt,
+    }));
+  }
+  return state;
+}
+
+export function createStore({ file = defaultStateFile(), now = () => new Date() } = {}) {
+  let state = emptyState();
+  let loadError = null;
+  try {
+    state = parseState(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (error && error.code !== 'ENOENT') loadError = error;
+  }
+  const listeners = new Set();
+  let queue = Promise.resolve();
+
+  function persist() {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+    writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    renameSync(temp, file);
+  }
+
+  /** Apply `mutate` to a copy, persist it, then publish; failures leave state unchanged. */
+  function commit(mutate) {
+    const run = queue.then(() => {
+      const next = structuredClone(state);
+      const result = mutate(next);
+      const previous = state;
+      state = next;
+      try {
+        persist();
+      } catch (error) {
+        state = previous;
+        throw new StoreError('io_error', `Could not save grok-mode state: ${error.message}`);
+      }
+      for (const listener of listeners) listener(state);
+      return result;
+    });
+    queue = run.catch(() => {});
+    return run;
+  }
+
+  function snapshot() {
+    return structuredClone(state);
+  }
+
+  function search(query, limit = 10) {
+    const max = Math.max(1, Math.min(50, Number.isInteger(limit) ? limit : 10));
+    const wanted = tokens(query ?? '');
+    const ordered = [...state.memories].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    if (wanted.length === 0) return ordered.slice(0, max).map((m) => ({ ...m, score: 0 }));
+    const scored = [];
+    for (const memory of ordered) {
+      const have = new Set([...tokens(memory.text), ...memory.tags.flatMap(tokens)]);
+      let hits = 0;
+      for (const token of wanted) {
+        if (have.has(token)) hits += 1;
+        else if ([...have].some((word) => word.startsWith(token) || token.startsWith(word))) hits += 0.5;
+      }
+      if (hits > 0) scored.push({ ...memory, score: Math.round((hits / wanted.length) * 100) / 100 });
+    }
+    scored.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt));
+    return scored.slice(0, max);
+  }
+
+  return {
+    file,
+    loadError,
+    get mode() { return state.mode; },
+    get followUps() { return state.followUps; },
+    get memories() { return state.memories; },
+    snapshot,
+    search,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    setMode(mode) {
+      if (!isMode(mode)) throw new StoreError('invalid_mode', `Unknown mode "${mode}".`);
+      return commit((next) => { next.mode = mode; return mode; });
+    },
+    setFollowUps(value) {
+      if (typeof value !== 'boolean') throw new StoreError('bad_request', 'followUps must be a boolean.');
+      return commit((next) => { next.followUps = value; return value; });
+    },
+    remember(text, tags) {
+      const clean = cleanText(text);
+      if (clean === '') return Promise.reject(new StoreError('bad_request', 'Memory text is empty.'));
+      if (clean.length > MAX_MEMORY_CHARS) {
+        return Promise.reject(new StoreError('bad_request', `Memory text is longer than ${MAX_MEMORY_CHARS} characters.`));
+      }
+      const cleanedTags = cleanTags(tags);
+      return commit((next) => {
+        const at = now().toISOString();
+        const key = clean.toLowerCase();
+        const existing = next.memories.find((m) => m.text.toLowerCase() === key);
+        if (existing) {
+          existing.updatedAt = at;
+          existing.tags = [...new Set([...existing.tags, ...cleanedTags])].slice(0, MAX_TAGS);
+          return { memory: { ...existing }, created: false };
+        }
+        const memory = { id: `m_${randomBytes(4).toString('hex')}`, text: clean, tags: cleanedTags, createdAt: at, updatedAt: at };
+        next.memories.unshift(memory);
+        let evicted = null;
+        if (next.memories.length > MAX_MEMORIES) {
+          next.memories.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+          evicted = next.memories.pop();
+        }
+        return { memory: { ...memory }, created: true, evicted };
+      });
+    },
+    forget(id) {
+      if (typeof id !== 'string' || id === '') return Promise.reject(new StoreError('bad_request', 'Memory id is required.'));
+      return commit((next) => {
+        const index = next.memories.findIndex((m) => m.id === id);
+        if (index === -1) throw new StoreError('not_found', `No memory with id ${id}.`);
+        const [removed] = next.memories.splice(index, 1);
+        return removed;
+      });
+    },
+    clear() {
+      return commit((next) => {
+        const count = next.memories.length;
+        next.memories = [];
+        return count;
+      });
+    },
+  };
+}

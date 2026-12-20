@@ -109,6 +109,9 @@ export function apply(ctx) {
   }
 
   function rejected(req, res) {
+    // DeepSeek Harness 0.2.2+ admits routes through `auth: 'required'` and no longer has
+    // `connection.requestRejection`; keep the explicit check only where it still exists.
+    if (typeof connection?.requestRejection !== 'function') return false;
     const rejection = connection.requestRejection({ headers: req.headers });
     if (rejection === undefined) return false;
     res.statusCode = rejection;
@@ -210,6 +213,7 @@ export function apply(ctx) {
 
   ctx.effect(() => webServer.register({
     kind: 'exact',
+    auth: 'required',
     path: SERVERS_PATH,
     handler: async (req, res) => {
       if (rejected(req, res)) return;
@@ -264,6 +268,7 @@ export function apply(ctx) {
 
   ctx.effect(() => webServer.register({
     kind: 'exact',
+    auth: 'required',
     path: TOOLS_PATH,
     handler: async (req, res) => {
       if (rejected(req, res)) return;
@@ -288,6 +293,7 @@ export function apply(ctx) {
 
   ctx.effect(() => webServer.register({
     kind: 'exact',
+    auth: 'required',
     path: CALL_PATH,
     handler: async (req, res) => {
       if (rejected(req, res)) return;
@@ -319,6 +325,7 @@ export function apply(ctx) {
 
   ctx.effect(() => webServer.register({
     kind: 'exact',
+    auth: 'required',
     path: RESOURCES_PATH,
     handler: async (req, res) => {
       if (rejected(req, res)) return;
@@ -355,6 +362,7 @@ export function apply(ctx) {
 
   ctx.effect(() => webServer.register({
     kind: 'exact',
+    auth: 'required',
     path: TASKS_PATH,
     handler: async (req, res) => {
       if (rejected(req, res)) return;
