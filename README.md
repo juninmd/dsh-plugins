@@ -44,14 +44,21 @@ Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional 
 - **Tasks (`io.modelcontextprotocol/tasks`, SEP-2663)**: `tasks/get`, `tasks/update`, and `tasks/cancel`.
 - **MCP Apps (`io.modelcontextprotocol/ui`, SEP-1865)**: validates `ui://` and `text/html;profile=mcp-app`, rendered inside a sandboxed `<iframe>`.
 - Tokens stay in the Host `credentials` store and never reach the browser.
+- Servers can be tested, edited, and removed from the panel, with errors explained in English or Portuguese.
 - Agent tools: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
 
-## Grok-bot Experience Roadmap
+## Roadmap
 
-- **Persistent Memory**: done in [Grok mode](grok-mode/README.md).
-- **Real-time search**: Grok mode's DeepSearch drives the harness's built-in `web_search` and `web_fetch`; X search still needs an API or MCP server.
-- **Scheduler / Reminders**: the harness now ships `schedule_*` tools; a follow-up can surface them as A2UI notification cards.
-- **Extended GitHub/GitLab Actions**: issues, checks, diffs, comments, and PR review actions beyond the read-only dashboard.
+Proposals, most valuable first. The first three replace our own code with features the harness now ships (checked on 0.3.0-rc.4).
+
+1. **One-click install**: publish an index for the harness's plugin market, so the plugins install and update without a terminal.
+2. **Routines on `dsh-schedule`**: a routine whose time passed while the harness was closed would run on the next start (today it is skipped), and our own timer could go.
+3. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to review and merge actions.
+4. **MCP on top of the official manager**: the harness registers each MCP tool natively; this plugin would keep what it lacks, Tasks and MCP Apps.
+5. **Better agent voice**: use the harness's text-to-speech for **Listen**, instead of the browser's voices.
+6. **Split Grok mode's `client.js`** into one module per screen, joined by the same sync script. No visible change; makes the other items cheaper.
+
+X search still needs an API or an MCP server.
 
 ## Installation
 
@@ -70,6 +77,10 @@ grok-mode/               Grok-style personality, memory, and DeepSearch plugin p
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
+shared/                  Host and client code used by every plugin (copied into each one)
+scripts/                 sync-shared.mjs, which writes those copies
+test/                    Contracts every plugin must keep, and the shared test fakes
+docs/adr/                Architecture decisions
 homolog/                 Scripted model for homologating the plugins inside a real harness
 bench/                   Micro-benchmarks for the Host-side hot paths
 ```
@@ -78,7 +89,9 @@ All plugins have zero runtime npm dependencies: the client receives React from t
 
 ## Development
 
-Requires Node.js 20 or newer; no install step is needed.
+Requires Node.js 20.3 or newer; no install step is needed.
+
+Code used by more than one plugin lives in `shared/`. After changing it, run `npm run sync` to copy it into each package; `npm test` fails while a copy is out of date. The reasons are in [ADR 0001](docs/adr/0001-shared-kit.md).
 
 Run every suite with `npm test` from the repository root (this is what the `Validate` workflow runs on each pull request through `juninmd/base-actions`), or one plugin at a time:
 

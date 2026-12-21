@@ -12,6 +12,15 @@ Model Context Protocol (**2026-07-28** stateless core) client plugin for DeepSee
 - **Secure credentials**: bearer tokens stay in the Host `credentials` store (`mcp-client/<serverId>`) and are never returned to the browser.
 - **Agent tools**: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
 
+## Use
+
+1. Open **MCP** in the sidebar and fill in **Add MCP Server**. The token is optional.
+2. **Test** connects and counts the server's tools. A failure says what went wrong: name not found, connection refused, certificate, timeout, or token refused.
+3. **Edit** changes a saved server. Leave the token empty to keep it; a new address (scheme, host, or port) needs a new token.
+4. **Tools** runs a tool directly or as a Task, **Tasks** follows and answers running ones, and **MCP Apps** opens `ui://` resources.
+
+Tracked tasks are kept in memory and disappear when the harness restarts.
+
 ## Testing
 
 ```bash

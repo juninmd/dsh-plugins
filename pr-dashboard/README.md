@@ -39,4 +39,4 @@ Tokens are validated against the provider when a server is added or its token/UR
 - **401 / token refused** — check the token and its scopes. GitHub fine-grained tokens must be able to read pull requests; GitLab tokens need `read_api`.
 - **404** — the server URL is probably wrong. Enter the web URL (not an API URL); a path prefix is supported for GitLab installations under a relative URL root.
 - **403** — the token lacks permission for a repository, or the provider rate limit was reached.
-- **Certificate / network errors** — the server is unreachable from the Host or uses a certificate it cannot verify.
+- **Certificate / network errors** — the message says whether the name was not found, the connection was refused or closed, or the certificate could not be verified by the Host.
