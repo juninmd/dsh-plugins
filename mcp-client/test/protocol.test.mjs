@@ -6,6 +6,7 @@ import {
   MCP_APP_MIME,
   McpClientError,
   SPEC_2025,
+  MAX_ETAG_ENTRIES,
   SPEC_2026,
   createMcpClient,
   extractToolUiUri,
@@ -172,4 +173,24 @@ test('MCP Apps helpers validate ui:// URI and text/html;profile=mcp-app MIME typ
   assert.equal(valid.html, '<h1>Hi</h1>');
   assert.throws(() => validateUiResource('https://evil.com', { mimeType: MCP_APP_MIME, text: '<h1>Hi</h1>' }), McpClientError);
   assert.throws(() => validateUiResource('ui://x/y.html', { mimeType: 'text/html', text: '<h1>Hi</h1>' }), McpClientError);
+});
+
+test('ETag cache stays bounded and evicts the oldest entry first', async () => {
+  const conditional = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (init.headers['if-none-match']) conditional.push(body.params.uri);
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { contents: [] } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', etag: `"${body.params.uri}"` },
+    });
+  };
+  const client = createMcpClient({ fetchImpl });
+  const server = { id: 'srv', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026 };
+  for (let i = 0; i <= MAX_ETAG_ENTRIES; i += 1) await client.readResource(server, `res://item/${i}`);
+  assert.deepEqual(conditional, []);
+  await client.readResource(server, 'res://item/0');
+  await client.readResource(server, `res://item/${MAX_ETAG_ENTRIES}`);
+  // item/0 was evicted when entry 257 arrived; the newest entry still revalidates.
+  assert.deepEqual(conditional, [`res://item/${MAX_ETAG_ENTRIES}`]);
 });

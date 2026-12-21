@@ -25,6 +25,8 @@ export const EXT_UI = 'io.modelcontextprotocol/ui';
 export const MCP_APP_MIME = 'text/html;profile=mcp-app';
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
+/** ETag entries kept across all servers; `resources/read` keys grow with every distinct URI. */
+export const MAX_ETAG_ENTRIES = 256;
 export const CACHEABLE_METHODS = new Set([
   'tools/list',
   'resources/list',
@@ -331,7 +333,10 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
 
     const etag = response.headers?.get?.('etag') || null;
     if (cacheKey && etag) {
+      etagCache.delete(cacheKey);
       etagCache.set(cacheKey, { etag, result: rpc.result });
+      // Map keeps insertion order, so the first key is the least recently stored.
+      if (etagCache.size > MAX_ETAG_ENTRIES) etagCache.delete(etagCache.keys().next().value);
     }
 
     return { result: rpc.result, cached: false, etag };
