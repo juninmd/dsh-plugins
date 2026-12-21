@@ -558,7 +558,7 @@ window.__ModuleLoader__.load({
     let navigation = null;
 
     /** One crew snapshot shared by the sidebar rows, trailing previews, and panels. */
-    const crewStore = { data: null, listeners: new Set(), inflight: null };
+    const crewStore = { data: null, listeners: new Set(), inflight: null, etag: null };
     function setCrew(crew) {
       if (!crew) return;
       crewStore.data = crew;
@@ -566,7 +566,19 @@ window.__ModuleLoader__.load({
     }
     function refreshCrew() {
       if (crewStore.inflight) return crewStore.inflight;
-      crewStore.inflight = callApi('GET').then((state) => setCrew(state.crew)).catch(() => {}).finally(() => { crewStore.inflight = null; });
+      // Conditional GET: a 304 means nothing changed, so listeners are not woken and nothing re-renders.
+      const headers = { accept: 'application/json' };
+      if (crewStore.etag && crewStore.data) headers['if-none-match'] = crewStore.etag;
+      crewStore.inflight = fetch(STATE_API, { headers })
+        .then(async (response) => {
+          if (response.status === 304) return;
+          const state = await response.json();
+          if (!response.ok || !state || state.ok !== true) return;
+          crewStore.etag = response.headers.get('etag');
+          setCrew(state.crew);
+        })
+        .catch(() => {})
+        .finally(() => { crewStore.inflight = null; });
       return crewStore.inflight;
     }
     function useCrew() {

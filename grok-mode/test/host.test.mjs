@@ -179,3 +179,23 @@ test('style, private mode, custom instructions, and memory edits', async () => {
   res = await post({ action: 'update-memory', id: saved.memory.id, text: 'Lives in Olinda' });
   assert.equal(res.json().memories[0].text, 'Lives in Olinda');
 });
+
+test('state route answers 304 while the state is unchanged', async () => {
+  const { routes } = setup();
+  const handler = routes.get(STATE_PATH).handler;
+  await new Promise((resolve) => setImmediate(resolve)); // let the starter crew seed land
+  let res = makeRes();
+  await handler(makeReq('GET'), res);
+  const etag = res.headers.etag;
+  assert.match(etag, /^"[\w-]+"$/);
+  res = makeRes();
+  await handler(makeReq('GET', undefined, { 'if-none-match': etag }), res);
+  assert.equal(res.statusCode, 304);
+  assert.equal(res.body, '');
+  await handler(makeReq('POST', { action: 'remember', text: 'Prefers tea' }), makeRes());
+  res = makeRes();
+  await handler(makeReq('GET', undefined, { 'if-none-match': etag }), res);
+  assert.equal(res.statusCode, 200);
+  assert.notEqual(res.headers.etag, etag);
+  assert.equal(res.json().memories[0].text, 'Prefers tea');
+});

@@ -7,6 +7,7 @@
  * routes behind the sidebar panel. State persists in one local JSON file.
  */
 
+import { createHash } from 'node:crypto';
 import {
   MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, isMode, isStyle, modeLabel,
   personalityText, styleLabel,
@@ -54,18 +55,18 @@ export function memoryContextText(memories) {
   ].filter((line) => line !== null).join('\n');
 }
 
+/** Serialized immediately by every caller, so it reads live state instead of cloning it. */
 function publicState(store, crew) {
-  const state = store.snapshot();
   return {
     crew: crew ? crew.view() : undefined,
-    mode: state.mode,
+    mode: store.mode,
     modes: MODE_IDS,
-    style: state.style,
+    style: store.style,
     styles: STYLE_IDS,
-    followUps: state.followUps,
-    privateMode: state.privateMode,
-    instructions: state.instructions,
-    memories: state.memories,
+    followUps: store.followUps,
+    privateMode: store.privateMode,
+    instructions: store.instructions,
+    memories: store.memories,
     limits: { memoryChars: MAX_MEMORY_CHARS, instructionChars: MAX_INSTRUCTION_CHARS },
   };
 }
@@ -486,7 +487,19 @@ export function apply(ctx, config = {}) {
     handler: async (req, res) => {
       if (rejected(req, res)) return;
       if (req.method === 'GET') {
-        sendJson(res, 200, { ok: true, ...publicState(store, crew) });
+        // The panel polls this route; an unchanged state answers 304 so the browser skips the body and the re-render.
+        const body = JSON.stringify({ ok: true, ...publicState(store, crew) });
+        const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+        res.setHeader('etag', etag);
+        res.setHeader('cache-control', 'no-cache');
+        if (req.headers?.['if-none-match'] === etag) {
+          res.statusCode = 304;
+          res.end();
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(body);
         return;
       }
       if (req.method !== 'POST') {
