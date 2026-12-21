@@ -1,0 +1,15 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: juninmd/base-actions/.github/workflows/reusable-validate.yml@main
+    with:
+      node-version: '22'

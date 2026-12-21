@@ -81,6 +81,7 @@ All plugins have zero runtime npm dependencies: the client receives React from t
 Requires Node.js 20 or newer; no install step is needed.
 
 ```bash
+npm test                       # every plugin, the same command CI runs
 npm --prefix pr-dashboard test
 npm --prefix a2ui-renderer test
 npm --prefix mcp-client test
