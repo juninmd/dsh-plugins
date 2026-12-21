@@ -98,10 +98,12 @@ export function getPointer(model, pointer) {
   for (const segment of segments) {
     if (Array.isArray(cursor)) {
       if (!/^\d+$/.test(segment)) return undefined;
-      cursor = cursor[Number(segment)];
+      const nextCursor = cursor[Number(segment)];
+      cursor = nextCursor;
     } else if (isPlainObject(cursor)) {
       if (!Object.prototype.hasOwnProperty.call(cursor, segment)) return undefined;
-      cursor = cursor[segment];
+      const nextCursor = cursor[segment];
+      cursor = nextCursor;
     } else {
       return undefined;
     }
@@ -127,14 +129,16 @@ export function setPointer(model, pointer, value) {
       if (cursor[idx] === undefined || typeof cursor[idx] !== 'object' || cursor[idx] === null) {
         cursor[idx] = /^\d+$/.test(nextKey) ? [] : {};
       }
-      cursor = cursor[idx];
+      const nextCursor = cursor[idx];
+      cursor = nextCursor;
     } else {
       if (!Object.prototype.hasOwnProperty.call(cursor, key)
         || cursor[key] === null
         || typeof cursor[key] !== 'object') {
         cursor[key] = /^\d+$/.test(nextKey) ? [] : {};
       }
-      cursor = cursor[key];
+      const nextCursor = cursor[key];
+      cursor = nextCursor;
     }
   }
   const last = segments[segments.length - 1];
@@ -162,9 +166,11 @@ export function deletePointer(model, pointer) {
     const key = segments[i];
     if (Array.isArray(cursor)) {
       if (!/^\d+$/.test(key)) return root;
-      cursor = cursor[Number(key)];
+      const nextCursor = cursor[Number(key)];
+      cursor = nextCursor;
     } else if (isPlainObject(cursor) && Object.prototype.hasOwnProperty.call(cursor, key)) {
-      cursor = cursor[key];
+      const nextCursor = cursor[key];
+      cursor = nextCursor;
     } else {
       return root;
     }
