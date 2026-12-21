@@ -57,6 +57,7 @@ test('a2ui-renderer host routes and agent tools round-trip surfaces and actions'
   }));
   assert.equal(renderRes.ok, true);
   assert.equal(renderRes.applied, 2);
+  assert.deepEqual(renderRes.surfaces, [{ surfaceId: 's1', version: 'v1.0', title: 'Test', componentCount: 1 }]);
 
   const getRes = makeRes();
   await routes.get('/api/a2ui/surfaces').handler(makeReq('GET', '/api/a2ui/surfaces'), getRes);

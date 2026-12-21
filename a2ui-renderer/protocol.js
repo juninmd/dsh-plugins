@@ -109,12 +109,18 @@ export function getPointer(model, pointer) {
   return cursor;
 }
 
+/** Shallow copy of a container, so updates copy only the path they touch. */
+function copyNode(node) {
+  return Array.isArray(node) ? node.slice() : { ...node };
+}
+
 export function setPointer(model, pointer, value) {
   const segments = parsePointer(pointer);
   if (segments.length === 0) {
     return isPlainObject(value) ? structuredClone(value) : { value: structuredClone(value) };
   }
-  const root = isPlainObject(model) ? structuredClone(model) : {};
+  // Copy-on-write along the path: untouched subtrees are shared with `model`, which is never mutated.
+  const root = isPlainObject(model) ? { ...model } : {};
   let cursor = root;
   for (let i = 0; i < segments.length - 1; i += 1) {
     const key = segments[i];
@@ -124,16 +130,16 @@ export function setPointer(model, pointer, value) {
       if (!Number.isInteger(idx) || idx < 0) {
         throw new A2UIProtocolError('invalid_pointer', `Invalid array index: ${key}`);
       }
-      if (cursor[idx] === undefined || typeof cursor[idx] !== 'object' || cursor[idx] === null) {
-        cursor[idx] = /^\d+$/.test(nextKey) ? [] : {};
-      }
+      cursor[idx] = cursor[idx] === undefined || typeof cursor[idx] !== 'object' || cursor[idx] === null
+        ? (/^\d+$/.test(nextKey) ? [] : {})
+        : copyNode(cursor[idx]);
       cursor = cursor[idx];
     } else {
-      if (!Object.prototype.hasOwnProperty.call(cursor, key)
+      cursor[key] = !Object.prototype.hasOwnProperty.call(cursor, key)
         || cursor[key] === null
-        || typeof cursor[key] !== 'object') {
-        cursor[key] = /^\d+$/.test(nextKey) ? [] : {};
-      }
+        || typeof cursor[key] !== 'object'
+        ? (/^\d+$/.test(nextKey) ? [] : {})
+        : copyNode(cursor[key]);
       cursor = cursor[key];
     }
   }
@@ -156,26 +162,30 @@ export function deletePointer(model, pointer) {
   const segments = parsePointer(pointer);
   if (segments.length === 0) return {};
   if (!isPlainObject(model)) return {};
-  const root = structuredClone(model);
-  let cursor = root;
+  // Walk read-only first, so a missing path returns `model` unchanged without copying.
+  const path = [model];
+  let cursor = model;
   for (let i = 0; i < segments.length - 1; i += 1) {
     const key = segments[i];
     if (Array.isArray(cursor)) {
-      if (!/^\d+$/.test(key)) return root;
+      if (!/^\d+$/.test(key)) return model;
       cursor = cursor[Number(key)];
     } else if (isPlainObject(cursor) && Object.prototype.hasOwnProperty.call(cursor, key)) {
       cursor = cursor[key];
     } else {
-      return root;
+      return model;
     }
+    path.push(cursor);
   }
   const last = segments[segments.length - 1];
-  if (Array.isArray(cursor) && /^\d+$/.test(last)) {
-    cursor.splice(Number(last), 1);
-  } else if (isPlainObject(cursor)) {
-    delete cursor[last];
-  }
-  return root;
+  const removable = Array.isArray(cursor) ? /^\d+$/.test(last) : isPlainObject(cursor);
+  if (!removable) return model;
+  const copies = path.map(copyNode);
+  for (let i = 0; i < segments.length - 1; i += 1) copies[i][segments[i]] = copies[i + 1];
+  const target = copies[copies.length - 1];
+  if (Array.isArray(target)) target.splice(Number(last), 1);
+  else delete target[last];
+  return copies[0];
 }
 
 /**
@@ -435,11 +445,14 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       if (!Array.isArray(payload.components)) {
         throw new A2UIProtocolError('invalid_components', 'updateComponents.components must be an array.');
       }
+      let componentCount = Object.keys(surface.components).length;
       for (const raw of payload.components) {
         const comp = normalizeComponent(raw);
-        const alreadyExists = Object.prototype.hasOwnProperty.call(surface.components, comp.id);
-        if (!alreadyExists && Object.keys(surface.components).length >= MAX_COMPONENTS_PER_SURFACE) {
-          throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+        if (!Object.prototype.hasOwnProperty.call(surface.components, comp.id)) {
+          if (componentCount >= MAX_COMPONENTS_PER_SURFACE) {
+            throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+          }
+          componentCount += 1;
         }
         surface.components[comp.id] = comp;
       }
@@ -576,6 +589,16 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     return [...surfaces.values()].map(serializeSurface);
   }
 
+  /** Surface headers without components or data model, for callers that only need counts. */
+  function listSurfaceSummaries() {
+    return [...surfaces.values()].map((s) => ({
+      surfaceId: s.surfaceId,
+      version: s.version,
+      title: s.title,
+      componentCount: Object.keys(s.components).length,
+    }));
+  }
+
   function getActions({ drain = false } = {}) {
     const copy = actions.map((item) => structuredClone(item));
     if (drain) actions.length = 0;
@@ -593,6 +616,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     applyBatch,
     recordAction,
     listSurfaces,
+    listSurfaceSummaries,
     getActions,
     clear,
   };

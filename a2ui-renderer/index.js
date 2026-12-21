@@ -224,12 +224,7 @@ export function apply(ctx) {
       return JSON.stringify({
         ok: true,
         applied: results.length,
-        surfaces: store.listSurfaces().map((s) => ({
-          surfaceId: s.surfaceId,
-          version: s.version,
-          title: s.title,
-          componentCount: s.components.length,
-        })),
+        surfaces: store.listSurfaceSummaries(),
         responses: results.filter((r) => r.type === 'callRendererFunction').map((r) => r.response),
       });
     },
