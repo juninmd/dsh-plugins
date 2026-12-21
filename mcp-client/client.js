@@ -139,7 +139,7 @@ window.__ModuleLoader__.load({
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     `;
     }
 
@@ -337,12 +337,13 @@ window.__ModuleLoader__.load({
 
     const STYLES = `${kitStyles('mcp')}
 .mcp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.mcp-grow { flex: 1 1 200px; }
+.mcp-line > .mcp-field, .mcp-grow { flex: 1 1 200px; }
+.mcp-banner { position: sticky; top: 8px; z-index: 1; }
 .mcp-iframe { width: 100%; height: 420px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: #fff; }
 `;
 
-    function PanelIcon() {
-      return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+    function PanelIcon({ size }) {
+      return h('svg', { width: size || 16, height: size || 16, 'aria-hidden': 'true', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
         h('circle', { cx: 6, cy: 12, r: 2.5 }),
         h('circle', { cx: 18, cy: 7, r: 2.5 }),
         h('circle', { cx: 18, cy: 17, r: 2.5 }),
@@ -371,7 +372,7 @@ window.__ModuleLoader__.load({
         setUi(true);
       }
 
-      const field = (label, control, hint) => h('label', { className: 'mcp-field mcp-grow' },
+      const field = (label, control, hint) => h('label', { className: 'mcp-field' },
         h('span', { className: 'mcp-label' }, label), control, hint ? h('span', { className: 'mcp-hint' }, hint) : null);
       const check = (label, checked, onChange) => h('label', { className: 'mcp-check' },
         h('input', { type: 'checkbox', checked, onChange: (event) => onChange(event.target.checked) }), label);
@@ -580,8 +581,8 @@ window.__ModuleLoader__.load({
 
       const views = {
         servers: () => [
-          h(ServerForm, { key: 'add', t, busy: working, onSave: saveServer }),
           ...(servers.length === 0 ? [h('div', { key: 'empty', className: 'mcp-empty' }, t('noServers'))] : servers.map(renderServer)),
+          h(ServerForm, { key: 'add', t, busy: working, onSave: saveServer }),
         ],
         tools: () => [
           h('div', { key: 'picker', className: 'mcp-card' },

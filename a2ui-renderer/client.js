@@ -128,7 +128,7 @@ window.__ModuleLoader__.load({
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     `;
     }
 
@@ -575,8 +575,8 @@ window.__ModuleLoader__.load({
       return out;
     }
 
-    function PanelIcon() {
-      return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+    function PanelIcon({ size }) {
+      return h('svg', { width: size || 16, height: size || 16, 'aria-hidden': 'true', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
         h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 3 }),
         h('rect', { x: 6, y: 7, width: 7, height: 4, rx: 1 }),
         h('line', { x1: 6, y1: 14, x2: 18, y2: 14 }),
