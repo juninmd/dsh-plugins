@@ -37,6 +37,7 @@ export function apply(ctx) {
     knownErrors: [McpClientError],
     statuses: {
       not_found: 404,
+      conflict: 409,
       unauthorized: 422,
       forbidden: 422,
       ...Object.fromEntries(UPSTREAM_FAILURES.map((code) => [code, 502])),
@@ -132,12 +133,23 @@ export function apply(ctx) {
     return { ok: true, ...await read(server, uri, options) };
   }
 
+  /** Drop what is kept in memory for a server that no longer exists under this id. */
+  function forgetServer(id) {
+    mcp.invalidateCache(id);
+    for (const [key, task] of tasks) {
+      if (task.serverId === id) tasks.delete(key);
+    }
+  }
+
   async function saveServer(body) {
     const url = normalizeServerUrl(body.url);
     const protocolVersion = normalizeVersion(body.protocolVersion);
     const extensions = normalizeExtensions(body.extensions);
     const nextId = serverIdFor(url);
     const requestedId = typeof body.id === 'string' && RECORD_ID_PATTERN.test(body.id) ? body.id : null;
+    if (requestedId && requestedId !== nextId && await readServer(nextId)) {
+      throw new McpClientError('conflict', 'A server with this address already exists.');
+    }
     const prev = await readServer(requestedId ?? nextId);
     const tokenInput = typeof body.token === 'string' ? body.token.trim() : '';
     // A saved token is only reused on the origin it was issued for; another origin must get its own.
@@ -158,7 +170,7 @@ export function apply(ctx) {
     await credentials.modifyRecord(`${SCOPE}/${nextId}`, async () => ({ kind: 'grant', payload }));
     if (requestedId && requestedId !== nextId) {
       await credentials.deleteRecord(`${SCOPE}/${requestedId}`);
-      mcp.invalidateCache(requestedId);
+      forgetServer(requestedId);
     }
     mcp.invalidateCache(nextId);
     return publicServer(payload);
@@ -168,10 +180,7 @@ export function apply(ctx) {
     const id = typeof body.id === 'string' && RECORD_ID_PATTERN.test(body.id) ? body.id : '';
     if (!id) throw new McpClientError('invalid_server_id', 'Provide a valid server id.');
     await credentials.deleteRecord(`${SCOPE}/${id}`);
-    mcp.invalidateCache(id);
-    for (const [k, t] of tasks.entries()) {
-      if (t.serverId === id) tasks.delete(k);
-    }
+    forgetServer(id);
     return { ok: true };
   }
 

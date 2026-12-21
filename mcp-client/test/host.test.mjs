@@ -68,3 +68,15 @@ test('a form post from another site cannot change servers or call tools', async 
   }
   assert.equal(host.records.size, 0);
 });
+
+test('moving a server onto the address of another one is refused and both survive', async () => {
+  const host = createHost();
+  apply(host.ctx);
+  const save = (body) => host.call('POST', '/api/mcp/servers', { action: 'save', ...body });
+  const a = (await save({ name: 'A', url: 'https://a.example/mcp', token: 'token-a' })).json().server;
+  await save({ name: 'B', url: 'https://b.example/mcp', token: 'token-b' });
+  const res = await save({ id: a.id, name: 'A', url: 'https://b.example/mcp', token: '' });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.json().error.code, 'conflict');
+  assert.deepEqual([...host.records.values()].map(({ payload }) => [payload.name, payload.token]), [['A', 'token-a'], ['B', 'token-b']]);
+});

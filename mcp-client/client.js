@@ -262,6 +262,7 @@ window.__ModuleLoader__.load({
       statusCompleted: 'Completed',
       statusFailed: 'Failed',
       statusCancelled: 'Cancelled',
+      errorConflict: 'Another server already uses this address.',
       errorInvalidUrl: 'Enter a valid http(s) server URL.',
       errorHttpError: 'The server rejected the request. {message}',
       errorRpcError: 'The MCP server answered with an error: {message}',
@@ -325,6 +326,7 @@ window.__ModuleLoader__.load({
       statusCompleted: 'Concluída',
       statusFailed: 'Falhou',
       statusCancelled: 'Cancelada',
+      errorConflict: 'Outro servidor já usa este endereço.',
       errorInvalidUrl: 'Informe uma URL de servidor http(s) válida.',
       errorHttpError: 'O servidor rejeitou a requisição. {message}',
       errorRpcError: 'O servidor MCP respondeu com um erro: {message}',
@@ -452,7 +454,7 @@ window.__ModuleLoader__.load({
       const saveServer = (server) => run('save', async () => {
         await requestJson(SERVERS_API, { body: { action: 'save', ...server } });
         setEditingId('');
-        await fetchServers();
+        await Promise.all([fetchServers(), fetchTasks()]);
         setNotice(t('serverSaved'));
       });
 
