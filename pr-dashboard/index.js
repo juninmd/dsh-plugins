@@ -180,7 +180,9 @@ export function apply(ctx) {
       throw new ProviderError('conflict', 'A server with this address already exists.');
     }
     const base = source ?? target;
-    const token = tokenInput !== '' ? tokenInput : (base && typeof base.token === 'string' ? base.token : '');
+    // A saved token is only reused on the server it was issued for; another origin must get its own.
+    const reusable = base !== null && new URL(base.baseUrl).origin === new URL(baseUrl).origin;
+    const token = tokenInput !== '' ? tokenInput : (reusable && typeof base.token === 'string' ? base.token : '');
     if (token === '') throw new ProviderError('token_required', 'Enter a personal access token.');
     const serverChanged = base === null || base.provider !== provider || base.baseUrl !== baseUrl;
     const tokenChanged = tokenInput !== '' && tokenInput !== (base && typeof base.token === 'string' ? base.token : '');

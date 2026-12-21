@@ -295,3 +295,34 @@ test('a host mutation during an in-flight overview prevents caching the stale sn
     globalThis.fetch = originalFetch;
   }
 });
+
+test('moving a saved host to another origin needs a new token, so the old one never reaches the new server', async () => {
+  const { ctx, records, routes } = createContext();
+  apply(ctx);
+  const route = routes.get('/api/pr-dashboard/hosts');
+  const seen = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    seen.push({ url: String(input), auth: init.headers.authorization });
+    return jsonResponse({ login: 'octo' });
+  };
+  const save = (body) => callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts',
+    { action: 'save', provider: 'github', ...body }, { 'content-type': 'application/json' }));
+  try {
+    assert.equal((await save({ baseUrl: 'https://ghe.acme.com', token: 'secret-token' })).statusCode, 200);
+    seen.length = 0;
+    let response = await save({ id: 'github-ghe-acme-com', baseUrl: 'https://evil.example.com' });
+    assert.equal(response.statusCode, 400);
+    assert.equal(JSON.parse(response.body).error.code, 'token_required');
+    assert.deepEqual(seen, [], 'the saved token was not sent anywhere');
+    assert.equal(records.has('pr-dashboard/github-ghe-acme-com'), true);
+
+    response = await save({ id: 'github-ghe-acme-com', baseUrl: 'https://ghe.acme.com/', label: 'Work' });
+    assert.equal(response.statusCode, 200, 'same origin keeps the saved token');
+    response = await save({ id: 'github-ghe-acme-com', baseUrl: 'https://ghe2.acme.com', token: 'new-token' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(seen.at(-1).auth, 'Bearer new-token');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

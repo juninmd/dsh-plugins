@@ -50,4 +50,6 @@ Fifth run (same day, bot settings and sidebar):
 - In a chat, `CALL agent_create`, `agent_update`, and `agent_delete` created Nova in the sidebar, made Byte formal, and deleted "Byte (2)".
 - The Compact and Grid layouts restyle the native sidebar live, and Standard restores it.
 
+Sixth run (2026-12-21, QA pass): see [docs/qa-2026-12-21.md](../docs/qa-2026-12-21.md).
+
 Screenshots: [`docs/evidence`](../docs/evidence).

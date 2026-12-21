@@ -127,7 +127,7 @@ export function setPointer(model, pointer, value) {
     const nextKey = segments[i + 1];
     if (Array.isArray(cursor)) {
       const idx = Number(key);
-      if (!Number.isInteger(idx) || idx < 0) {
+      if (!Number.isInteger(idx) || idx < 0 || idx > cursor.length) {
         throw new A2UIProtocolError('invalid_pointer', `Invalid array index: ${key}`);
       }
       cursor[idx] = cursor[idx] === undefined || typeof cursor[idx] !== 'object' || cursor[idx] === null
@@ -147,7 +147,8 @@ export function setPointer(model, pointer, value) {
   if (Array.isArray(cursor)) {
     if (last === '-') {
       cursor.push(structuredClone(value));
-    } else if (/^\d+$/.test(last)) {
+    } else if (/^\d+$/.test(last) && Number(last) <= cursor.length) {
+      // Only replace or append: a far index would create a huge sparse array.
       cursor[Number(last)] = structuredClone(value);
     } else {
       throw new A2UIProtocolError('invalid_pointer', `Invalid array index: ${last}`);
@@ -362,6 +363,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
   const surfaces = new Map();
   const actions = [];
   const functionResponses = [];
+  let actionSeq = 0;
 
   function serializeSurface(surface) {
     return {
@@ -423,7 +425,17 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
 
     if (type === 'updateComponents') {
       const surfaceId = requireSurfaceId(payload, type);
+      if (!Array.isArray(payload.components)) {
+        throw new A2UIProtocolError('invalid_components', 'updateComponents.components must be an array.');
+      }
+      // Validate the whole batch first so a bad component leaves the surface untouched.
+      const incoming = payload.components.map(normalizeComponent);
       let surface = surfaces.get(surfaceId);
+      const known = new Set(Object.keys(surface ? surface.components : {}));
+      for (const comp of incoming) known.add(comp.id);
+      if (known.size > MAX_COMPONENTS_PER_SURFACE) {
+        throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+      }
       if (!surface) {
         if (surfaces.size >= MAX_SURFACES) {
           throw new A2UIProtocolError('surface_limit', `Maximum of ${MAX_SURFACES} active surfaces reached.`);
@@ -442,20 +454,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         };
         surfaces.set(surfaceId, surface);
       }
-      if (!Array.isArray(payload.components)) {
-        throw new A2UIProtocolError('invalid_components', 'updateComponents.components must be an array.');
-      }
-      let componentCount = Object.keys(surface.components).length;
-      for (const raw of payload.components) {
-        const comp = normalizeComponent(raw);
-        if (!Object.prototype.hasOwnProperty.call(surface.components, comp.id)) {
-          if (componentCount >= MAX_COMPONENTS_PER_SURFACE) {
-            throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
-          }
-          componentCount += 1;
-        }
-        surface.components[comp.id] = comp;
-      }
+      for (const comp of incoming) surface.components[comp.id] = comp;
       if (typeof payload.rootId === 'string' && payload.rootId.trim() !== '') {
         surface.rootId = payload.rootId.trim();
       } else if (!surface.components[surface.rootId]) {
@@ -573,11 +572,13 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       surface.updatedAt = now();
     }
     const action = {
-      id: `act-${Date.now()}-${actions.length + 1}`,
+      id: `act-${Date.now()}-${++actionSeq}`,
       surfaceId,
       name,
       sourceComponentId: typeof rawAction.sourceComponentId === 'string' ? rawAction.sourceComponentId : null,
       context: isPlainObject(rawAction.context) ? structuredClone(rawAction.context) : {},
+      // What the form held when the user acted, so typed values reach the agent without explicit bindings.
+      dataModel: surface ? structuredClone(surface.dataModel) : null,
       timestamp: now(),
     };
     actions.push(action);

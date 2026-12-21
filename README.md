@@ -80,6 +80,8 @@ All plugins have zero runtime npm dependencies: the client receives React from t
 
 Requires Node.js 20 or newer; no install step is needed.
 
+Run every suite with `npm test` from the repository root (this is what the `Validate` workflow runs on each pull request through `juninmd/base-actions`), or one plugin at a time:
+
 ```bash
 npm test                       # every plugin, the same command CI runs
 npm --prefix pr-dashboard test

@@ -199,3 +199,44 @@ test('ETag cache stays bounded and evicts the least recently used entry', async 
   await client.readResource(server, 'res://item/0');
   assert.deepEqual(conditional, ['res://item/0', 'res://item/0']);
 });
+
+test('the request timeout also covers a response body that never finishes', async () => {
+  const fetchImpl = async (_url, init) => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(': keepalive\n\n'));
+      init.signal.addEventListener('abort', () => controller.error(init.signal.reason));
+    },
+  }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  const client = createMcpClient({ fetchImpl, timeoutMs: 50 });
+  const server = { id: 's1', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026, extensions: {} };
+  await assert.rejects(client.listTools(server), (error) => error instanceof McpClientError && error.code === 'timeout');
+});
+
+test('legacy 2025-11-25 starts a new session when the server answers 404 for an expired one', async () => {
+  const live = new Set();
+  let next = 0;
+  const seen = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    const session = init.headers['mcp-session-id'];
+    seen.push(`${body.method}:${session ?? '-'}`);
+    if (body.method === 'initialize') {
+      const id = `s${++next}`;
+      live.add(id);
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: {} }), {
+        status: 200, headers: { 'content-type': 'application/json', 'mcp-session-id': id },
+      });
+    }
+    if (!live.has(session)) return new Response('{}', { status: 404 });
+    if (body.id === undefined) return new Response(null, { status: 202 });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { tools: [{ name: 'echo' }] } }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  const client = createMcpClient({ fetchImpl });
+  const server = { id: 'legacy', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2025, extensions: {} };
+  assert.equal((await client.listTools(server)).tools.length, 1);
+  live.clear(); // the server restarted and forgot every session
+  assert.equal((await client.listTools(server)).tools.length, 1);
+  assert.deepEqual(seen.filter((entry) => entry.startsWith('tools/list')), ['tools/list:s1', 'tools/list:s1', 'tools/list:s2']);
+});

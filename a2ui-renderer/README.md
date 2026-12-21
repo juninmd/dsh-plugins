@@ -10,7 +10,7 @@ Declarative Agent-to-User Interface (**A2UI v0.9 / v0.9.1 / v1.0**) renderer plu
 - Parses JSON objects, arrays, JSONL streams, and `<a2ui-json>...</a2ui-json>` blocks.
 - Built-in JSON Composer with one-click **Approval Card** and **Form Surface** samples.
 - Authenticated Host routes: `GET`/`DELETE /api/a2ui/surfaces`, `POST /api/a2ui/messages`, `GET`/`POST /api/a2ui/actions`.
-- Agent tools: `a2ui_render` and `a2ui_actions`.
+- Agent tools: `a2ui_render` and `a2ui_actions`. Each action returned by `a2ui_actions` includes the surface's `dataModel` as it was when the user clicked, so typed form values reach the agent even when the button declares no `context` bindings.
 
 ## Testing
 

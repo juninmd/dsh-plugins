@@ -13,6 +13,8 @@ window.__ModuleLoader__.load({
     const CALL_API = '/api/mcp/call';
     const RESOURCES_API = '/api/mcp/resources';
     const TASKS_API = '/api/mcp/tasks';
+    // A finished task can be neither polled nor cancelled again.
+    const TERMINAL_TASK = new Set(['completed', 'failed', 'cancelled']);
 
     const en = {
       panel: 'MCP',
@@ -110,6 +112,7 @@ window.__ModuleLoader__.load({
       '.mcp-btn{border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;}',
       '.mcp-btnPrimary{background:#2f8a76;border-color:#2f8a76;color:#fff;font-weight:600;}',
       '.mcp-btnDanger{border-color:#c24141;color:#c24141;}',
+      '.mcp-btn:disabled{opacity:.5;cursor:default;}',
       '.mcp-card{border:1px solid rgba(127,127,127,.28);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;}',
       '.mcp-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}',
       '.mcp-col{display:flex;flex-direction:column;gap:8px;}',
@@ -140,8 +143,9 @@ window.__ModuleLoader__.load({
         h('line', { x1: 8.5, y1: 13, x2: 15.5, y2: 16 }));
     }
 
-    function Panel({ locale }) {
-      const t = locale && typeof locale.bind === 'function' ? locale.bind(NS) : (k) => en[k] || k;
+    function Panel({ t: translate }) {
+      // The main slot registered with `locale: NS` injects `t`; English is only a fallback.
+      const t = typeof translate === 'function' ? translate : (k) => en[k] || k;
       const [tab, setTab] = useState('servers');
       const [servers, setServers] = useState([]);
       const [selectedServerId, setSelectedServerId] = useState('');
@@ -213,7 +217,10 @@ window.__ModuleLoader__.load({
           if (!res.ok || !data.ok) throw new Error(data.error?.message || t('actionFailed'));
           setFormName('');
           setFormUrl('');
+          setFormVersion('2026-07-28');
           setFormToken('');
+          setFormTasks(true);
+          setFormUi(true);
           setNotice(t('serverSaved'));
           await loadServers();
         } catch (err) {
@@ -425,8 +432,8 @@ window.__ModuleLoader__.load({
                   h('strong', null, task.taskId),
                   h('span', { className: 'mcp-badge ' + (task.status === 'completed' ? 'mcp-badgeOk' : 'mcp-badgeWarn') }, task.status)),
                 h('div', { className: 'mcp-row' },
-                  h('button', { type: 'button', className: 'mcp-btn', onClick: () => { void taskAction(task, 'get'); } }, t('pollTask')),
-                  h('button', { type: 'button', className: 'mcp-btn mcp-btnDanger', onClick: () => { void taskAction(task, 'cancel'); } }, t('cancelTask')))),
+                  h('button', { type: 'button', className: 'mcp-btn', disabled: TERMINAL_TASK.has(task.status), onClick: () => { void taskAction(task, 'get'); } }, t('pollTask')),
+                  h('button', { type: 'button', className: 'mcp-btn mcp-btnDanger', disabled: TERMINAL_TASK.has(task.status), onClick: () => { void taskAction(task, 'cancel'); } }, t('cancelTask')))),
               task.statusMessage ? h('div', { className: 'mcp-sub' }, task.statusMessage) : null,
               task.status === 'input_required'
                 ? h('div', { className: 'mcp-row' },

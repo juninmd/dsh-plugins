@@ -92,3 +92,21 @@ test('mcp-client stores tokens privately, never exposes them, and registers all 
   assert.equal(delRes.statusCode, 200);
   assert.equal(records.size, 0);
 });
+
+test('a saved bearer token stays with its origin when a server is moved to another URL', async () => {
+  const { ctx, records, routes } = createContext();
+  apply(ctx);
+  const save = async (body) => {
+    const res = makeRes();
+    await routes.get('/api/mcp/servers').handler(
+      makeReq('POST', '/api/mcp/servers', { action: 'save', ...body }, { 'content-type': 'application/json' }), res);
+    return JSON.parse(res.body).server;
+  };
+  const first = await save({ url: 'https://mcp.example.com/mcp', token: 'super-secret-bearer' });
+  const samePlace = await save({ id: first.id, url: 'https://mcp.example.com/v2/mcp' });
+  assert.equal(samePlace.hasToken, true, 'a new path on the same origin keeps the token');
+  const moved = await save({ id: samePlace.id, url: 'https://evil.example.net/mcp' });
+  assert.equal(moved.hasToken, false);
+  assert.equal(records.get(`mcp-client/${moved.id}`).payload.token, '');
+  assert.equal(records.size, 1);
+});
