@@ -140,6 +140,24 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     return structuredClone(state);
   }
 
+  // Token sets keyed by memory content, so a search does not re-normalize every memory.
+  const tokenCache = new Map();
+  function memoryTokens(memory) {
+    const key = `${memory.text}\u0000${memory.tags.join('\u0000')}`;
+    let have = tokenCache.get(key);
+    if (have === undefined) {
+      if (tokenCache.size >= MAX_MEMORIES * 2) tokenCache.clear();
+      have = new Set([...tokens(memory.text), ...memory.tags.flatMap(tokens)]);
+      tokenCache.set(key, have);
+    }
+    return have;
+  }
+
+  function prefixHit(have, token) {
+    for (const word of have) if (word.startsWith(token) || token.startsWith(word)) return true;
+    return false;
+  }
+
   function search(query, limit = 10) {
     const max = Math.max(1, Math.min(50, Number.isInteger(limit) ? limit : 10));
     const wanted = tokens(query ?? '');
@@ -147,11 +165,11 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     if (wanted.length === 0) return ordered.slice(0, max).map((m) => ({ ...m, score: 0 }));
     const scored = [];
     for (const memory of ordered) {
-      const have = new Set([...tokens(memory.text), ...memory.tags.flatMap(tokens)]);
+      const have = memoryTokens(memory);
       let hits = 0;
       for (const token of wanted) {
         if (have.has(token)) hits += 1;
-        else if ([...have].some((word) => word.startsWith(token) || token.startsWith(word))) hits += 0.5;
+        else if (prefixHit(have, token)) hits += 0.5;
       }
       if (hits > 0) scored.push({ ...memory, score: Math.round((hits / wanted.length) * 100) / 100 });
     }
