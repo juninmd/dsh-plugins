@@ -307,6 +307,9 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     }
 
     if (response.status === 304 && cached) {
+      // Revalidated entries move to the back, so eviction drops the least recently used.
+      etagCache.delete(cacheKey);
+      etagCache.set(cacheKey, cached);
       return { result: cached.result, cached: true, etag: cached.etag };
     }
 
@@ -335,7 +338,7 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     if (cacheKey && etag) {
       etagCache.delete(cacheKey);
       etagCache.set(cacheKey, { etag, result: rpc.result });
-      // Map keeps insertion order, so the first key is the least recently stored.
+      // Map keeps insertion order, so the first key is the least recently used.
       if (etagCache.size > MAX_ETAG_ENTRIES) etagCache.delete(etagCache.keys().next().value);
     }
 

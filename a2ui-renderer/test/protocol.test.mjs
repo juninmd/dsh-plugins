@@ -125,6 +125,10 @@ test('pointer updates copy only the touched path and never mutate the input', ()
   assert.equal(next.form.name, 'b');
   assert.equal(next.rows, model.rows);
   assert.notEqual(next.form, model.form);
+  const nested = setPointer(model, '/rows/0/id', 9);
+  assert.equal(nested.rows[0].id, 9);
+  assert.equal(model.rows[0].id, 1);
+  assert.equal(nested.rows[1], model.rows[1]);
   const appended = setPointer(model, '/rows/-', { id: 3 });
   assert.equal(appended.rows.length, 3);
   assert.equal(model.rows.length, 2);

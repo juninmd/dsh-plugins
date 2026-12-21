@@ -175,11 +175,14 @@ test('MCP Apps helpers validate ui:// URI and text/html;profile=mcp-app MIME typ
   assert.throws(() => validateUiResource('ui://x/y.html', { mimeType: 'text/html', text: '<h1>Hi</h1>' }), McpClientError);
 });
 
-test('ETag cache stays bounded and evicts the oldest entry first', async () => {
+test('ETag cache stays bounded and evicts the least recently used entry', async () => {
   const conditional = [];
   const fetchImpl = async (_url, init) => {
     const body = JSON.parse(init.body);
-    if (init.headers['if-none-match']) conditional.push(body.params.uri);
+    if (init.headers['if-none-match']) {
+      conditional.push(body.params.uri);
+      return new Response(null, { status: 304 });
+    }
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { contents: [] } }), {
       status: 200,
       headers: { 'content-type': 'application/json', etag: `"${body.params.uri}"` },
@@ -187,10 +190,12 @@ test('ETag cache stays bounded and evicts the oldest entry first', async () => {
   };
   const client = createMcpClient({ fetchImpl });
   const server = { id: 'srv', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026 };
-  for (let i = 0; i <= MAX_ETAG_ENTRIES; i += 1) await client.readResource(server, `res://item/${i}`);
+  for (let i = 0; i < MAX_ETAG_ENTRIES; i += 1) await client.readResource(server, `res://item/${i}`);
   assert.deepEqual(conditional, []);
+  // a 304 revalidation marks item/0 as recently used, so the next insert evicts item/1 instead
   await client.readResource(server, 'res://item/0');
   await client.readResource(server, `res://item/${MAX_ETAG_ENTRIES}`);
-  // item/0 was evicted when entry 257 arrived; the newest entry still revalidates.
-  assert.deepEqual(conditional, [`res://item/${MAX_ETAG_ENTRIES}`]);
+  await client.readResource(server, 'res://item/1');
+  await client.readResource(server, 'res://item/0');
+  assert.deepEqual(conditional, ['res://item/0', 'res://item/0']);
 });
