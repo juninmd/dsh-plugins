@@ -14,6 +14,7 @@
  */
 
 import crypto from 'node:crypto';
+import { fetchWithDeadline } from './host-kit.js';
 
 export const SCOPE = 'mcp-client';
 export const SPEC_2026 = '2026-07-28';
@@ -43,12 +44,13 @@ export const TASK_STATUSES = new Set([
 ]);
 
 export class McpClientError extends Error {
-  constructor(code, message, { rpcCode = null, status = null } = {}) {
+  constructor(code, message, { rpcCode = null, status = null, reason } = {}) {
     super(message);
     this.name = 'McpClientError';
     this.code = code;
     this.rpcCode = rpcCode;
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -271,39 +273,15 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
       };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs);
-    const onAbort = () => controller.abort(signal.reason);
-    if (signal) {
-      if (signal.aborted) {
-        clearTimeout(timer);
-        throw new McpClientError('aborted', 'Request cancelled.');
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
-    }
-
     const headers = buildHeaders(server, method, extraHeaders);
-    let response;
-    let text = '';
-    try {
-      response = await fetchImpl(server.url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
-        signal: controller.signal,
-      });
-      // The deadline covers the body too: a stream that never ends must not hang the call.
-      if (response.ok) text = await response.text();
-    } catch (error) {
-      if (controller.signal.aborted) {
-        if (signal && signal.aborted) throw new McpClientError('aborted', 'Request cancelled.');
-        throw new McpClientError('timeout', `MCP request timed out after ${timeoutMs}ms.`);
-      }
-      throw new McpClientError('network', error instanceof Error ? error.message : 'Network error.');
-    } finally {
-      clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', onAbort);
-    }
+    const { response, text } = await fetchWithDeadline(server.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
+    }, { ErrorClass: McpClientError, timeoutMs, signal, fetchImpl }, async (response) => ({
+      response,
+      text: response.ok ? await response.text() : '',
+    }));
 
     const returnedSession = response.headers?.get?.('mcp-session-id');
     if (version === SPEC_2025 && returnedSession) {
@@ -361,12 +339,11 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     }, { signal, skipCache: true });
     // Best-effort initialized notification for legacy servers.
     try {
-      await fetchImpl(server.url, {
+      await fetchWithDeadline(server.url, {
         method: 'POST',
         headers: buildHeaders(server, null),
         body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }),
-        signal,
-      });
+      }, { ErrorClass: McpClientError, timeoutMs, signal, fetchImpl }, () => undefined);
     } catch {
       // Non-fatal on stateless/tolerant legacy endpoints.
     }

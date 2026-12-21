@@ -7,7 +7,10 @@
  */
 
 import {
-  MAX_ITEMS_PER_LIST, ProviderError, SCOPE, errorView, fetchHostPullRequests,
+  RECORD_ID_PATTERN, createHostKit, describeError, grantPayload, readGrants, sameOrigin,
+} from './host-kit.js';
+import {
+  MAX_ITEMS_PER_LIST, ProviderError, SCOPE, fetchHostPullRequests,
   hostIdFor, normalizeProvider, normalizeServerUrl, serverHostLabel,
   validStoredBaseUrl, validateCredential,
 } from './providers.js';
@@ -15,65 +18,34 @@ import {
 export const name = 'pr-dashboard';
 export const inject = ['webServer', 'connection', 'credentials', 'tools'];
 
-const OVERVIEW_PATH = '/api/pr-dashboard/overview';
-const HOSTS_PATH = '/api/pr-dashboard/hosts';
-const HOST_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 const CACHE_TTL_MS = 60_000;
-const MAX_BODY_BYTES = 64 * 1024;
 
 export function apply(ctx) {
   const credentials = ctx.credentials;
-  const connection = ctx.connection;
-  const webServer = ctx.webServer;
 
   let cache = null;
   let revision = 0;
 
-  function grantPayload(record) {
-    if (!record || record.kind !== 'grant' || !record.payload || typeof record.payload !== 'object') return null;
-    const payload = record.payload;
-    if (payload.v !== 1) return null;
+  function parseHost(payload) {
+    if (payload === null) return null;
     if (payload.provider !== 'github' && payload.provider !== 'gitlab') return null;
     if (!validStoredBaseUrl(payload.baseUrl)) return null;
     if (typeof payload.token !== 'string' || payload.token === '') return null;
-    return payload;
+    return {
+      provider: payload.provider,
+      baseUrl: payload.baseUrl,
+      label: typeof payload.label === 'string' && payload.label.trim() !== ''
+        ? payload.label.trim()
+        : serverHostLabel(payload.baseUrl),
+      account: typeof payload.account === 'string' && payload.account !== '' ? payload.account : null,
+      token: payload.token,
+    };
   }
 
   async function readHosts() {
-    const entries = await credentials.listRecords();
-    const hosts = [];
-    for (const entry of entries) {
-      const key = String(entry.key);
-      if (!key.startsWith(`${SCOPE}/`)) continue;
-      const id = key.slice(SCOPE.length + 1);
-      if (!HOST_ID_PATTERN.test(id)) continue;
-      let payload;
-      try {
-        payload = grantPayload(await credentials.readRecord(key));
-      } catch {
-        payload = null;
-      }
-      if (payload === null) continue;
-      let label;
-      try {
-        label = typeof payload.label === 'string' && payload.label.trim() !== ''
-          ? payload.label.trim()
-          : serverHostLabel(payload.baseUrl);
-      } catch {
-        continue;
-      }
-      hosts.push({
-        id,
-        provider: payload.provider,
-        baseUrl: payload.baseUrl,
-        label,
-        account: typeof payload.account === 'string' && payload.account !== '' ? payload.account : null,
-        token: payload.token,
-      });
-    }
-    hosts.sort((left, right) => left.provider.localeCompare(right.provider)
+    const hosts = await readGrants(credentials, SCOPE, parseHost);
+    return hosts.sort((left, right) => left.provider.localeCompare(right.provider)
       || left.label.localeCompare(right.label));
-    return hosts;
   }
 
   function publicHost(host) {
@@ -117,7 +89,7 @@ export function apply(ctx) {
     for (const entry of results) {
       const base = publicHost(entry.host);
       if (entry.error !== undefined) {
-        const error = errorView(entry.error);
+        const error = describeError(entry.error, [ProviderError]);
         errors.push({
           hostId: base.id,
           provider: base.provider,
@@ -152,7 +124,7 @@ export function apply(ctx) {
   }
 
   function hostIdOrThrow(value) {
-    if (typeof value !== 'string' || !HOST_ID_PATTERN.test(value)) {
+    if (typeof value !== 'string' || !RECORD_ID_PATTERN.test(value)) {
       throw new ProviderError('bad_request', 'Invalid host id.');
     }
     return value;
@@ -173,20 +145,20 @@ export function apply(ctx) {
     const targetKey = `${SCOPE}/${nextId}`;
     const sourceKey = requestedId === null ? null : `${SCOPE}/${requestedId}`;
     const sourceRecord = sourceKey === null ? undefined : await credentials.readRecord(sourceKey);
-    const source = grantPayload(sourceRecord);
+    const source = parseHost(grantPayload(sourceRecord));
     const targetRecord = sourceKey === targetKey ? sourceRecord : await credentials.readRecord(targetKey);
-    const target = sourceKey === targetKey ? source : grantPayload(targetRecord);
+    const target = sourceKey === targetKey ? source : parseHost(grantPayload(targetRecord));
     if (sourceKey !== null && sourceKey !== targetKey && targetRecord !== undefined && target !== null) {
       throw new ProviderError('conflict', 'A server with this address already exists.');
     }
     const base = source ?? target;
     // A saved token is only reused on the server it was issued for; another origin must get its own.
-    const reusable = base !== null && new URL(base.baseUrl).origin === new URL(baseUrl).origin;
-    const token = tokenInput !== '' ? tokenInput : (reusable && typeof base.token === 'string' ? base.token : '');
+    const reusable = base !== null && sameOrigin(base.baseUrl, baseUrl);
+    const token = tokenInput !== '' ? tokenInput : (reusable ? base.token : '');
     if (token === '') throw new ProviderError('token_required', 'Enter a personal access token.');
     const serverChanged = base === null || base.provider !== provider || base.baseUrl !== baseUrl;
-    const tokenChanged = tokenInput !== '' && tokenInput !== (base && typeof base.token === 'string' ? base.token : '');
-    let account = base && typeof base.account === 'string' && base.account !== '' ? base.account : null;
+    const tokenChanged = tokenInput !== '' && tokenInput !== base?.token;
+    let account = base?.account ?? null;
     if (serverChanged || tokenChanged) {
       account = (await validateCredential({ provider, baseUrl, token })).account;
     }
@@ -209,177 +181,48 @@ export function apply(ctx) {
     return { ok: true };
   }
 
-  function sendJson(res, status, payload) {
-    res.statusCode = status;
-    res.setHeader('content-type', 'application/json; charset=utf-8');
-    res.setHeader('cache-control', 'no-store');
-    res.end(JSON.stringify(payload));
-  }
-
-  function rejected(req, res) {
-    // DeepSeek Harness 0.2.2+ admits routes through `auth: 'required'` and no longer has
-    // `connection.requestRejection`; keep the explicit check only where it still exists.
-    if (typeof connection?.requestRejection !== 'function') return false;
-    const rejection = connection.requestRejection({ headers: req.headers });
-    if (rejection === undefined) return false;
-    res.statusCode = rejection;
-    res.end();
-    return true;
-  }
-
-  async function readJsonBody(req) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of req) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      size += buffer.byteLength;
-      if (size > MAX_BODY_BYTES) {
-        req.resume();
-        return { ok: false, status: 413, code: 'payload_too_large' };
-      }
-      chunks.push(buffer);
-    }
-    const text = Buffer.concat(chunks).toString('utf8');
-    if (text.trim() === '') return { ok: false, status: 400, code: 'bad_request' };
-    try {
-      return { ok: true, value: JSON.parse(text) };
-    } catch {
-      return { ok: false, status: 400, code: 'bad_request' };
-    }
-  }
-
-  function errorStatus(code) {
-    switch (code) {
-      case 'bad_request':
-      case 'invalid_url':
-      case 'invalid_provider':
-      case 'token_required':
-        return 400;
-      case 'conflict':
-        return 409;
-      case 'unauthorized':
-      case 'forbidden':
-      case 'not_found':
-        return 422;
-      case 'rate_limit':
-        return 429;
-      case 'network':
-      case 'timeout':
-      case 'invalid_response':
-      case 'server_error':
-      case 'http_error':
-        return 502;
-      default:
-        return 500;
-    }
-  }
-
-  ctx.effect(() => webServer.register({
-    kind: 'exact',
-    auth: 'required',
-    path: OVERVIEW_PATH,
-    handler: async (req, res) => {
-      if (rejected(req, res)) return;
-      if (req.method !== 'GET') {
-        res.statusCode = 405;
-        res.setHeader('allow', 'GET');
-        res.end();
-        return;
-      }
-      try {
-        const url = new URL(String(req.url ?? '/'), 'http://localhost');
-        const force = url.searchParams.get('refresh') === '1';
-        sendJson(res, 200, await buildOverview(force));
-      } catch (error) {
-        sendJson(res, 500, { ok: false, error: errorView(error) });
-      }
+  const kit = createHostKit(ctx, {
+    plugin: name,
+    knownErrors: [ProviderError],
+    statuses: {
+      conflict: 409,
+      unauthorized: 422,
+      forbidden: 422,
+      not_found: 422,
+      rate_limit: 429,
+      network: 502,
+      timeout: 502,
+      invalid_response: 502,
+      server_error: 502,
+      http_error: 502,
     },
-  }), `pr-dashboard: GET ${OVERVIEW_PATH}`);
+  });
 
-  ctx.effect(() => webServer.register({
-    kind: 'exact',
-    auth: 'required',
-    path: HOSTS_PATH,
-    handler: async (req, res) => {
-      if (rejected(req, res)) return;
-      if (req.method !== 'POST') {
-        res.statusCode = 405;
-        res.setHeader('allow', 'POST');
-        res.end();
-        return;
-      }
-      const essence = String(req.headers['content-type'] ?? '').split(';', 1)[0].trim().toLowerCase();
-      if (essence !== 'application/json') {
-        sendJson(res, 415, {
-          ok: false,
-          error: { code: 'bad_request', message: 'content-type must be application/json' },
-        });
-        return;
-      }
-      let read;
-      try {
-        read = await readJsonBody(req);
-      } catch {
-        sendJson(res, 400, { ok: false, error: { code: 'bad_request', message: 'The request body could not be read.' } });
-        return;
-      }
-      if (!read.ok) {
-        sendJson(res, read.status, {
-          ok: false,
-          error: {
-            code: read.code,
-            message: read.code === 'payload_too_large' ? 'The request body is too large.' : 'The request body must be JSON.',
-          },
-        });
-        return;
-      }
-      const body = read.value;
-      if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        sendJson(res, 400, { ok: false, error: { code: 'bad_request', message: 'The request body must be a JSON object.' } });
-        return;
-      }
-      try {
-        if (body.action === 'delete') {
-          sendJson(res, 200, await deleteHost(body));
-          return;
-        }
-        if (body.action === 'save') {
-          sendJson(res, 200, { ok: true, host: await saveHost(body) });
-          return;
-        }
-        sendJson(res, 400, { ok: false, error: { code: 'bad_request', message: 'action must be save or delete.' } });
-      } catch (error) {
-        const view = errorView(error);
-        sendJson(res, errorStatus(view.code), { ok: false, error: view });
-      }
+  kit.route('/api/pr-dashboard/overview', {
+    GET: ({ url }) => buildOverview(url.searchParams.get('refresh') === '1'),
+  });
+
+  kit.route('/api/pr-dashboard/hosts', {
+    POST: async ({ body }) => {
+      if (body.action === 'delete') return deleteHost(body);
+      if (body.action === 'save') return { ok: true, host: await saveHost(body) };
+      throw new ProviderError('bad_request', 'action must be save or delete.');
     },
-  }), `pr-dashboard: POST ${HOSTS_PATH}`);
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'pr_dashboard',
     description: 'List open pull requests the user created and open pull requests whose review the user was asked for, '
       + 'across the hosts configured in the Pull requests panel. Returns a JSON string with hosts, authored, '
       + 'reviewRequested, errors, truncated, limit, fetchedAt, and cached. Provider tokens stay on the Host and are '
       + 'never included in the result. Pass refresh=true to bypass the short Host cache and query the provider APIs again.',
-    parameters: {
-      type: 'object',
-      properties: {
-        refresh: {
-          type: 'boolean',
-          description: 'Bypass the short Host cache and fetch fresh results (uses provider API rate limits).',
-        },
+    properties: {
+      refresh: {
+        type: 'boolean',
+        description: 'Bypass the short Host cache and fetch fresh results (uses provider API rate limits).',
       },
-      additionalProperties: false,
     },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value }],
-    },
-    isConcurrencySafe: () => true,
-    async execute(args, exec) {
-      const force = Boolean(args && typeof args === 'object' && args.refresh === true);
-      const data = await buildOverview(force, exec.signal);
-      return JSON.stringify(data);
-    },
-  }), 'pr-dashboard: agent tool');
+    concurrent: true,
+    execute: (args, exec) => buildOverview(args.refresh === true, exec.signal),
+  });
 }

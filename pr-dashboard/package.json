@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20.3" },
   "description": "Pull request dashboard for DeepSeek Harness: open PRs you created and PRs awaiting your review, across GitHub and GitLab hosts including self-managed servers.",
   "exports": {
     ".": "./index.js",
@@ -12,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "host-kit.js",
     "providers.js",
     "client.js",
     "cordis.patch.yml",

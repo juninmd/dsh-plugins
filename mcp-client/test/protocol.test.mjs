@@ -240,3 +240,22 @@ test('legacy 2025-11-25 starts a new session when the server answers 404 for an 
   assert.equal((await client.listTools(server)).tools.length, 1);
   assert.deepEqual(seen.filter((entry) => entry.startsWith('tools/list')), ['tools/list:s1', 'tools/list:s1', 'tools/list:s2']);
 });
+
+test('a legacy server that never answers the initialized notification does not hang the call', async () => {
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.id === undefined) {
+      return new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason)));
+    }
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { tools: [{ name: 'echo' }] } }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  const client = createMcpClient({ fetchImpl, timeoutMs: 50 });
+  const server = { id: 'legacy', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2025, extensions: {} };
+  const outcome = await Promise.race([
+    client.listTools(server),
+    new Promise((resolve) => setTimeout(resolve, 2000, 'hung')),
+  ]);
+  assert.equal(outcome.tools?.length, 1);
+});

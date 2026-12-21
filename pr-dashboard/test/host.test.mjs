@@ -1,76 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply } from '../index.js';
+import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
 
-function createContext() {
-  const records = new Map();
-  const routes = new Map();
-  let tool;
-  const ctx = {
-    credentials: {
-      async listRecords() {
-        return [...records.entries()].map(([key, record]) => ({ key, kind: record.kind }));
-      },
-      async readRecord(key) {
-        return records.get(key);
-      },
-      async modifyRecord(key, mutate) {
-        const next = await mutate(records.get(key));
-        if (next !== undefined) records.set(key, next);
-        return records.get(key);
-      },
-      async deleteRecord(key) {
-        records.delete(key);
-      },
-    },
-    connection: {
-      requestRejection() {
-        return undefined;
-      },
-    },
-    webServer: {
-      register(route) {
-        routes.set(route.path, route);
-        return () => { routes.delete(route.path); };
-      },
-    },
-    tools: {
-      register(definition) {
-        tool = definition;
-        return () => {};
-      },
-    },
-    effect(callback) {
-      callback();
-    },
-  };
-  return { ctx, records, routes, getTool: () => tool };
-}
-
-function makeRequest(method, url, body, headers = {}) {
-  const request = { method, url, headers };
-  request[Symbol.asyncIterator] = async function* iterate() {
-    if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-  };
-  return request;
-}
-
-function makeResponse() {
-  return {
-    statusCode: 200,
-    headers: {},
-    body: '',
-    setHeader(name, value) {
-      this.headers[name.toLowerCase()] = value;
-    },
-    end(body) {
-      this.body = body === undefined ? '' : String(body);
-    },
-  };
-}
+const makeRequest = (method, url, body, headers) => makeReq(method, body, headers, url);
 
 async function callRoute(route, request) {
-  const response = makeResponse();
+  const response = makeRes();
   await route.handler(request, response);
   return response;
 }
@@ -125,11 +61,11 @@ function overviewFixture() {
 }
 
 test('Host registers the panel routes and the shared agent tool', async () => {
-  const { ctx, routes, getTool } = createContext();
+  const { ctx, routes, tools } = createHost();
   apply(ctx);
   assert.equal(routes.has('/api/pr-dashboard/overview'), true);
   assert.equal(routes.has('/api/pr-dashboard/hosts'), true);
-  const tool = getTool();
+  const tool = tools.get('pr_dashboard');
   assert.equal(tool.name, 'pr_dashboard');
   assert.equal(typeof tool.execute, 'function');
   assert.deepEqual(tool.parameters.properties.refresh.type, 'boolean');
@@ -150,7 +86,7 @@ test('Host registers the panel routes and the shared agent tool', async () => {
 });
 
 test('routes reject untrusted or unauthenticated requests', async () => {
-  const { ctx, routes } = createContext();
+  const { ctx, routes } = createHost();
   ctx.connection.requestRejection = () => 401;
   apply(ctx);
   const response = await callRoute(routes.get('/api/pr-dashboard/overview'),
@@ -160,9 +96,9 @@ test('routes reject untrusted or unauthenticated requests', async () => {
 });
 
 test('a saved host, overview, cache, tool, and deletion stay consistent without leaking tokens', async () => {
-  const { ctx, records, routes, getTool } = createContext();
+  const { ctx, records, routes, tools } = createHost();
   apply(ctx);
-  const tool = getTool();
+  const tool = tools.get('pr_dashboard');
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -173,8 +109,7 @@ test('a saved host, overview, cache, tool, and deletion stay consistent without 
     throw new Error('unexpected URL ' + url.href);
   };
   try {
-    let response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
-      'POST', '/api/pr-dashboard/hosts',
+    let response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest('POST', '/api/pr-dashboard/hosts',
       { action: 'save', provider: 'github', baseUrl: 'https://ghe.acme.com', token: 'secret-token' },
       { 'content-type': 'application/json' },
     ));
@@ -187,8 +122,7 @@ test('a saved host, overview, cache, tool, and deletion stay consistent without 
     assert.equal(records.has('pr-dashboard/github-ghe-acme-com'), true);
     assert.equal(records.get('pr-dashboard/github-ghe-acme-com').payload.token, 'secret-token');
 
-    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest(
-      'GET', '/api/pr-dashboard/overview?refresh=1'));
+    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest('GET', '/api/pr-dashboard/overview?refresh=1'));
     assert.equal(response.statusCode, 200);
     const overview = JSON.parse(response.body);
     assert.equal(overview.hosts.length, 1);
@@ -208,14 +142,12 @@ test('a saved host, overview, cache, tool, and deletion stay consistent without 
     const graphqlCallsAfterTool = calls.filter(url => url === 'https://ghe.acme.com/api/graphql').length;
     assert.equal(graphqlCallsAfterTool, graphqlCalls, 'the tool reuses the cached overview');
 
-    response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
-      'POST', '/api/pr-dashboard/hosts', { action: 'delete', id: 'github-ghe-acme-com' },
+    response = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'delete', id: 'github-ghe-acme-com' },
       { 'content-type': 'application/json' },
     ));
     assert.equal(response.statusCode, 200);
     assert.equal(records.size, 0);
-    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest(
-      'GET', '/api/pr-dashboard/overview'));
+    response = await callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest('GET', '/api/pr-dashboard/overview'));
     assert.deepEqual(JSON.parse(response.body).hosts, []);
   } finally {
     globalThis.fetch = originalFetch;
@@ -223,7 +155,7 @@ test('a saved host, overview, cache, tool, and deletion stay consistent without 
 });
 
 test('host writes require JSON, a known action, and a token when no saved one exists', async () => {
-  const { ctx, routes } = createContext();
+  const { ctx, routes } = createHost();
   apply(ctx);
   const route = routes.get('/api/pr-dashboard/hosts');
   let response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'save' }, { 'content-type': 'text/plain' }));
@@ -239,7 +171,7 @@ test('host writes require JSON, a known action, and a token when no saved one ex
 });
 
 test('a host mutation during an in-flight overview prevents caching the stale snapshot', async () => {
-  const { ctx, records, routes } = createContext();
+  const { ctx, records, routes } = createHost();
   records.set('pr-dashboard/github-ghe-acme-com', {
     kind: 'grant',
     payload: {
@@ -273,8 +205,7 @@ test('a host mutation during an in-flight overview prevents caching the stale sn
     const pending = callRoute(routes.get('/api/pr-dashboard/overview'),
       makeRequest('GET', '/api/pr-dashboard/overview'));
     await started;
-    const removed = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest(
-      'POST', '/api/pr-dashboard/hosts',
+    const removed = await callRoute(routes.get('/api/pr-dashboard/hosts'), makeRequest('POST', '/api/pr-dashboard/hosts',
       { action: 'delete', id: 'github-ghe-acme-com' },
       { 'content-type': 'application/json' },
     ));
@@ -297,7 +228,7 @@ test('a host mutation during an in-flight overview prevents caching the stale sn
 });
 
 test('moving a saved host to another origin needs a new token, so the old one never reaches the new server', async () => {
-  const { ctx, records, routes } = createContext();
+  const { ctx, records, routes } = createHost();
   apply(ctx);
   const route = routes.get('/api/pr-dashboard/hosts');
   const seen = [];

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SECTION_NAME, STATE_PATH, apply } from '../index.js';
 import { createCrewOps, defaultAvatar, emptyCrew, parseCrew, assistantText } from '../crew.js';
-import { createContext, makeReq, makeRes } from './helpers.mjs';
+import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -21,7 +21,7 @@ function fakeSessions() {
 }
 
 async function setup({ sessions } = {}) {
-  const env = createContext({ sessions });
+  const env = createHost({ sessions });
   const file = join(mkdtempSync(join(tmpdir(), 'grok-crew-')), 'state.json');
   apply(env.ctx, { stateFile: file });
   await flush();

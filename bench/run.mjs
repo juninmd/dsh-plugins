@@ -17,7 +17,7 @@ import { performance } from 'node:perf_hooks';
 import { createStore } from '../grok-mode/store.js';
 import { createCrewOps, STARTER_AGENTS } from '../grok-mode/crew.js';
 import { STATE_PATH, apply as applyGrok, memoryContextText } from '../grok-mode/index.js';
-import { createContext, makeReq, makeRes } from '../grok-mode/test/helpers.mjs';
+import { createHost, makeReq, makeRes } from '../test/support/host.mjs';
 import { createA2UIStore, setPointer } from '../a2ui-renderer/protocol.js';
 import { parseRpcBody } from '../mcp-client/protocol.js';
 
@@ -93,7 +93,7 @@ function sseBody(events) {
 async function suites(dir) {
   const store = await grokStore(dir);
   const ops = createCrewOps();
-  const grokEnv = createContext();
+  const grokEnv = createHost();
   applyGrok(grokEnv.ctx, { stateFile: store.file });
   const stateRoute = grokEnv.routes.get(STATE_PATH).handler;
   const probe = makeRes();

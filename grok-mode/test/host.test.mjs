@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createContext, makeReq, makeRes } from './helpers.mjs';
+import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
 import { CONTEXT_NAME, INSTRUCTIONS_SECTION_NAME, SECTION_NAME, STATE_PATH, apply, memoryContextText } from '../index.js';
 
 function setup() {
-  const env = createContext();
+  const env = createHost({ rejection: ({ headers }) => (headers.authorization === 'bad' ? 401 : undefined) });
   apply(env.ctx, { stateFile: join(mkdtempSync(join(tmpdir(), 'grok-host-')), 'state.json') });
   return env;
 }

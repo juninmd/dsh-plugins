@@ -6,6 +6,8 @@
  * agent tool can report the same outcome for both providers.
  */
 
+import { fetchWithDeadline } from './host-kit.js';
+
 export const SCOPE = 'pr-dashboard';
 export const MAX_ITEMS_PER_LIST = 300;
 
@@ -16,24 +18,12 @@ const USER_AGENT = 'dsh-pr-dashboard';
 
 /** A failure with a stable code the Client can localize. */
 export class ProviderError extends Error {
-  constructor(code, message) {
+  constructor(code, message, { reason } = {}) {
     super(message);
     this.name = 'ProviderError';
     this.code = code;
+    this.reason = reason;
   }
-}
-
-/** Convert any thrown value into a safe, token-free error view. */
-export function errorView(error) {
-  if (error instanceof ProviderError) return { code: error.code, message: error.message };
-  if (error && typeof error === 'object' && error.name === 'AbortError') {
-    return { code: 'aborted', message: 'The request was cancelled.' };
-  }
-  if (error && typeof error === 'object' && error.code === 'provider_cancelled') {
-    return { code: 'aborted', message: 'The request was cancelled.' };
-  }
-  const message = error instanceof Error && error.message ? error.message : 'The request failed.';
-  return { code: 'unknown', message };
 }
 
 function slug(value) {
@@ -132,57 +122,6 @@ function gitlabHeaders(token) {
   };
 }
 
-function networkDetail(error) {
-  const cause = error && typeof error === 'object' ? error.cause : undefined;
-  const code = cause && typeof cause === 'object' && typeof cause.code === 'string' ? cause.code : undefined;
-  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'The server name could not be resolved.';
-  if (code === 'ECONNREFUSED') return 'The server refused the connection.';
-  if (code === 'ECONNRESET') return 'The connection was reset.';
-  if (code === 'CERT_HAS_EXPIRED' || code === 'DEPTH_ZERO_SELF_SIGNED_CERT'
-    || code === 'SELF_SIGNED_CERT_IN_CHAIN' || code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') {
-    return 'The server certificate could not be verified.';
-  }
-  if (code) return `Network error (${code}).`;
-  const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : '';
-  return message === '' ? 'The server could not be reached.' : `Network error: ${message}`;
-}
-
-function fetchWithDeadline(url, init, fetchImpl, signal, consume) {
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
-  const onAbort = () => { controller.abort(); };
-  if (signal !== undefined) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  }
-  // The deadline and cancellation cover the full exchange, including reading
-  // the response body, so a stalled body cannot hang a request indefinitely.
-  return Promise.resolve()
-    .then(async () => {
-      const response = await fetchImpl(url, { ...init, signal: controller.signal });
-      return consume(response);
-    })
-    .catch((error) => {
-      if (error instanceof ProviderError) throw error;
-      if (timedOut) throw new ProviderError('timeout', 'The provider did not respond in time.');
-      if (signal !== undefined && signal.aborted) {
-        throw new ProviderError('aborted', 'The request was cancelled.');
-      }
-      if (error && typeof error === 'object' && error.name === 'AbortError') {
-        throw new ProviderError('aborted', 'The request was cancelled.');
-      }
-      throw new ProviderError('network', networkDetail(error));
-    })
-    .finally(() => {
-      clearTimeout(timer);
-      if (signal !== undefined) signal.removeEventListener('abort', onAbort);
-    });
-}
-
 function statusError(response) {
   const status = response.status;
   if (status === 401) {
@@ -223,8 +162,12 @@ async function readJson(response, label) {
   }
 }
 
+function exchange(url, init, fetchImpl, signal, consume) {
+  return fetchWithDeadline(url, init, { ErrorClass: ProviderError, timeoutMs: REQUEST_TIMEOUT_MS, signal, fetchImpl }, consume);
+}
+
 async function requestJson(url, init, fetchImpl, signal, label) {
-  return fetchWithDeadline(url, init, fetchImpl, signal, async (response) => {
+  return exchange(url, init, fetchImpl, signal, async (response) => {
     if (!response.ok) throw statusError(response);
     return readJson(response, label);
   });
@@ -414,7 +357,7 @@ const GITHUB_MORE_QUERY = `
 
 async function githubGraphql(host, token, query, variables, fetchImpl, signal) {
   const { graphqlUrl } = profileFor('github', host.baseUrl);
-  const body = await fetchWithDeadline(graphqlUrl, {
+  const body = await exchange(graphqlUrl, {
     method: 'POST',
     headers: { ...githubHeaders(token), 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables }),
@@ -504,7 +447,7 @@ async function fetchGitHubHost(host, fetchImpl, signal) {
 async function gitlabList(apiBase, token, params, fetchImpl, signal) {
   const url = new URL(`${apiBase}/merge_requests`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
-  return fetchWithDeadline(url.toString(), { headers: gitlabHeaders(token) }, fetchImpl, signal, async (response) => {
+  return exchange(url.toString(), { headers: gitlabHeaders(token) }, fetchImpl, signal, async (response) => {
     if (!response.ok) throw statusError(response);
     const json = await readJson(response, 'GitLab');
     if (!Array.isArray(json)) {

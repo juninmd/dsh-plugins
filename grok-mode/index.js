@@ -12,6 +12,7 @@ import {
   MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, isMode, isStyle, modeLabel,
   personalityText, styleLabel,
 } from './personas.js';
+import { createHostKit, describeError } from './host-kit.js';
 import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile } from './store.js';
 import { CrewError } from './crew.js';
 import { installCrew } from './crew-host.js';
@@ -29,9 +30,6 @@ const SECTION_ORDER = 10100;
 const CONTEXT_ORDER = 300;
 const CONTEXT_MAX_MEMORIES = 40;
 const CONTEXT_MAX_CHARS = 4000;
-/** Room for importing a full crew of profiles (24 agents with long personas and routines). */
-const MAX_BODY_BYTES = 256 * 1024;
-
 /** Render saved memories as background context for the model. */
 export function memoryContextText(memories) {
   if (!Array.isArray(memories) || memories.length === 0) return '';
@@ -71,39 +69,9 @@ function publicState(store, crew) {
   };
 }
 
-function errorView(error) {
-  if (error instanceof StoreError || error instanceof CrewError) return { code: error.code, message: error.message };
-  return { code: 'internal', message: 'Unexpected error.' };
-}
+const ERROR_STATUSES = { not_found: 404, private_mode: 409, conflict: 409, limit: 409, io_error: 500, unavailable: 503 };
 
-function errorStatus(code) {
-  switch (code) {
-    case 'bad_request':
-    case 'invalid_mode':
-    case 'invalid_style':
-      return 400;
-    case 'private_mode':
-      return 409;
-    case 'not_found':
-      return 404;
-    case 'conflict':
-    case 'limit':
-      return 409;
-    case 'unavailable':
-      return 503;
-    default:
-      return 500;
-  }
-}
-
-function json(value) {
-  return JSON.stringify(value);
-}
-
-const textOutput = {
-  schema: { type: 'string' },
-  render: (_args, value) => [{ type: 'text', text: value }],
-};
+const errorView = (error) => describeError(error, [StoreError, CrewError]);
 
 export function apply(ctx, config = {}) {
   const store = createStore({ file: typeof config.stateFile === 'string' && config.stateFile !== '' ? config.stateFile : defaultStateFile() });
@@ -112,6 +80,14 @@ export function apply(ctx, config = {}) {
   }
 
   const crew = installCrew(ctx, store, { cwd: typeof config.agentCwd === 'string' && config.agentCwd !== '' ? config.agentCwd : undefined });
+
+  const kit = createHostKit(ctx, {
+    plugin: name,
+    knownErrors: [StoreError, CrewError],
+    statuses: ERROR_STATUSES,
+    toolError: errorView,
+    maxBodyBytes: 256 * 1024, // room to import a full crew: 24 agents with long personas and routines
+  });
 
   /* ---------- prompt ---------- */
 
@@ -172,140 +148,95 @@ export function apply(ctx, config = {}) {
 
   /* ---------- agent tools ---------- */
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'grok_mode',
     description: 'Read or switch the Grok-style personality mode for every session. '
       + 'Modes: "grok" (witty, direct, truth-seeking; default), "fun" (playful and irreverent), '
       + '"deepsearch" (multi-search research reports with sources), "deepersearch" (8 to 15 searches, '
       + 'structured report with confidence), "off" (no personality layer). Styles: "default", "concise", '
       + '"formal", "socratic". Switch only when the user asks for a different mode or style. Omit both to read the current settings.',
-    parameters: {
-      type: 'object',
-      properties: {
-        mode: { type: 'string', enum: MODE_IDS, description: 'Mode to switch to. Omit to read the current mode.' },
-        style: { type: 'string', enum: STYLE_IDS, description: 'Response style to switch to.' },
-        followUps: { type: 'boolean', description: 'Turn suggested follow-up questions at the end of answers on or off.' },
-      },
-      additionalProperties: false,
+    properties: {
+      mode: { type: 'string', enum: MODE_IDS, description: 'Mode to switch to. Omit to read the current mode.' },
+      style: { type: 'string', enum: STYLE_IDS, description: 'Response style to switch to.' },
+      followUps: { type: 'boolean', description: 'Turn suggested follow-up questions at the end of answers on or off.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
     async execute(args) {
-      try {
-        const previous = store.mode;
-        if (args && args.mode !== undefined) await store.setMode(args.mode);
-        if (args && args.style !== undefined) await store.setStyle(args.style);
-        if (args && args.followUps !== undefined) await store.setFollowUps(args.followUps);
-        return json({
-          ok: true,
-          mode: store.mode,
-          label: modeLabel(store.mode),
-          previous,
-          style: store.style,
-          followUps: store.followUps,
-          privateMode: store.privateMode,
-          note: previous !== store.mode ? 'The new personality applies from the next model step.' : undefined,
-        });
-      } catch (error) {
-        return json({ ok: false, error: errorView(error) });
-      }
+      const previous = store.mode;
+      if (args.mode !== undefined) await store.setMode(args.mode);
+      if (args.style !== undefined) await store.setStyle(args.style);
+      if (args.followUps !== undefined) await store.setFollowUps(args.followUps);
+      return {
+        ok: true,
+        mode: store.mode,
+        label: modeLabel(store.mode),
+        previous,
+        style: store.style,
+        followUps: store.followUps,
+        privateMode: store.privateMode,
+        note: previous !== store.mode ? 'The new personality applies from the next model step.' : undefined,
+      };
     },
-  }), 'grok-mode: grok_mode tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'memory_remember',
     description: 'Save a long-term memory about the user that persists across sessions, such as a preference, '
       + 'a personal fact they shared, or something they asked you to remember. Write one self-contained fact in '
       + `the third person ("Prefers answers in Portuguese"), at most ${MAX_MEMORY_CHARS} characters. `
       + 'Never store secrets such as passwords, tokens, or card numbers.',
-    parameters: {
-      type: 'object',
-      properties: {
-        text: { type: 'string', description: 'The fact or preference to remember.' },
-        tags: { type: 'array', items: { type: 'string' }, description: 'Up to 5 short topic tags.' },
-      },
-      required: ['text'],
-      additionalProperties: false,
+    properties: {
+      text: { type: 'string', description: 'The fact or preference to remember.' },
+      tags: { type: 'array', items: { type: 'string' }, description: 'Up to 5 short topic tags.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
+    required: ['text'],
     async execute(args) {
-      try {
-        return json(await rememberOp(args.text, args.tags));
-      } catch (error) {
-        return json({ ok: false, error: errorView(error) });
-      }
+      return rememberOp(args.text, args.tags);
     },
-  }), 'grok-mode: memory_remember tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'memory_search',
     description: 'Search the long-term memories saved about the user. Omit query to list the most recent ones.',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'Words to look for; accents and case are ignored.' },
-        limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Maximum results (default 10).' },
-      },
-      additionalProperties: false,
+    properties: {
+      query: { type: 'string', description: 'Words to look for; accents and case are ignored.' },
+      limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Maximum results (default 10).' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => true,
+    concurrent: true,
     async execute(args) {
-      if (store.privateMode) return json({ ok: false, error: { code: 'private_mode', message: 'Private mode is on; memories are hidden.' } });
-      const results = store.search(args && args.query, args && args.limit);
-      return json({ ok: true, total: store.memories.length, count: results.length, memories: results });
+      if (store.privateMode) return { ok: false, error: { code: 'private_mode', message: 'Private mode is on; memories are hidden.' } };
+      const results = store.search(args.query, args.limit);
+      return { ok: true, total: store.memories.length, count: results.length, memories: results };
     },
-  }), 'grok-mode: memory_search tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'memory_update',
     description: 'Correct a saved long-term memory when the user says it is wrong or out of date. '
       + 'Pass the memory id and the corrected self-contained fact.',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
-        text: { type: 'string', description: 'The corrected fact.' },
-        tags: { type: 'array', items: { type: 'string' }, description: 'Replacement tags (up to 5).' },
-      },
-      required: ['id', 'text'],
-      additionalProperties: false,
+    properties: {
+      id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
+      text: { type: 'string', description: 'The corrected fact.' },
+      tags: { type: 'array', items: { type: 'string' }, description: 'Replacement tags (up to 5).' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
+    required: ['id', 'text'],
     async execute(args) {
-      try {
-        if (store.privateMode) throw new StoreError('private_mode', 'Private mode is on; memories cannot change.');
-        return json({ ok: true, memory: await store.update(args.id, { text: args.text, tags: args.tags }) });
-      } catch (error) {
-        return json({ ok: false, error: errorView(error) });
-      }
+      if (store.privateMode) throw new StoreError('private_mode', 'Private mode is on; memories cannot change.');
+      return { ok: true, memory: await store.update(args.id, { text: args.text, tags: args.tags }) };
     },
-  }), 'grok-mode: memory_update tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'memory_forget',
     description: 'Delete a saved long-term memory when the user asks you to forget something or a memory is wrong. '
       + 'Pass the id shown in the memories context, or a query; an ambiguous query returns candidates instead of deleting.',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
-        query: { type: 'string', description: 'Words identifying the memory when the id is unknown.' },
-      },
-      additionalProperties: false,
+    properties: {
+      id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
+      query: { type: 'string', description: 'Words identifying the memory when the id is unknown.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
     async execute(args) {
-      try {
-        return json(await forgetOp(args || {}));
-      } catch (error) {
-        return json({ ok: false, error: errorView(error) });
-      }
+      return forgetOp(args);
     },
-  }), 'grok-mode: memory_forget tool');
+  });
 
   /* ---------- slash commands (only where an interactive UI mounts commands) ---------- */
 
@@ -404,46 +335,6 @@ export function apply(ctx, config = {}) {
 
   /* ---------- HTTP routes for the panel ---------- */
 
-  function sendJson(res, status, payload) {
-    res.statusCode = status;
-    res.setHeader('content-type', 'application/json; charset=utf-8');
-    res.setHeader('cache-control', 'no-store');
-    res.end(JSON.stringify(payload));
-  }
-
-  function rejected(req, res) {
-    // DeepSeek Harness 0.2.2+ admits routes through `auth: 'required'` and no longer has
-    // `connection.requestRejection`; keep the explicit check only where it still exists.
-    if (typeof ctx.connection?.requestRejection !== 'function') return false;
-    const rejection = ctx.connection.requestRejection({ headers: req.headers });
-    if (rejection === undefined) return false;
-    res.statusCode = rejection;
-    res.end();
-    return true;
-  }
-
-  async function readJsonBody(req) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of req) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      size += buffer.byteLength;
-      if (size > MAX_BODY_BYTES) {
-        req.resume?.();
-        throw new StoreError('payload_too_large', 'The request body is too large.');
-      }
-      chunks.push(buffer);
-    }
-    let body;
-    try {
-      body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    } catch {
-      throw new StoreError('bad_request', 'The request body must be JSON.');
-    }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new StoreError('bad_request', 'The request body must be a JSON object.');
-    return body;
-  }
-
   async function handleAction(body) {
     const crewResult = await crew.handleAction(body);
     if (crewResult !== undefined) return crewResult;
@@ -480,46 +371,22 @@ export function apply(ctx, config = {}) {
     }
   }
 
-  ctx.effect(() => ctx.webServer.register({
-    kind: 'exact',
-    auth: 'required',
-    path: STATE_PATH,
-    handler: async (req, res) => {
-      if (rejected(req, res)) return;
-      if (req.method === 'GET') {
-        // The panel polls this route; an unchanged state answers 304 so the browser skips the body and the re-render.
-        const body = JSON.stringify({ ok: true, ...publicState(store, crew) });
-        const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
-        res.setHeader('etag', etag);
-        res.setHeader('cache-control', 'no-cache');
-        if (req.headers?.['if-none-match'] === etag) {
-          res.statusCode = 304;
-          res.end();
-          return;
-        }
-        res.statusCode = 200;
-        res.setHeader('content-type', 'application/json; charset=utf-8');
-        res.end(body);
-        return;
-      }
-      if (req.method !== 'POST') {
-        res.statusCode = 405;
-        res.setHeader('allow', 'GET, POST');
+  kit.route(STATE_PATH, {
+    GET: ({ req, res }) => {
+      // The panel polls this route; an unchanged state answers 304 so the browser skips the body and the re-render.
+      const body = JSON.stringify({ ok: true, ...publicState(store, crew) });
+      const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+      res.setHeader('etag', etag);
+      res.setHeader('cache-control', 'no-cache');
+      if (req.headers?.['if-none-match'] === etag) {
+        res.statusCode = 304;
         res.end();
         return;
       }
-      const essence = String(req.headers['content-type'] ?? '').split(';', 1)[0].trim().toLowerCase();
-      if (essence !== 'application/json') {
-        sendJson(res, 415, { ok: false, error: { code: 'bad_request', message: 'content-type must be application/json' } });
-        return;
-      }
-      try {
-        const extra = await handleAction(await readJsonBody(req));
-        sendJson(res, 200, { ok: true, ...extra, ...publicState(store, crew) });
-      } catch (error) {
-        const view = errorView(error);
-        sendJson(res, error && error.code === 'payload_too_large' ? 413 : errorStatus(view.code), { ok: false, error: view });
-      }
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.end(body);
     },
-  }), `grok-mode: GET/POST ${STATE_PATH}`);
+    POST: async ({ body }) => ({ ok: true, ...await handleAction(body), ...publicState(store, crew) }),
+  });
 }

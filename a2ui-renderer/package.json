@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20.3" },
   "description": "Agent-to-User Interface (A2UI v0.9/v0.9.1 and v1.0) declarative renderer plugin for DeepSeek Harness.",
   "exports": {
     ".": "./index.js",
@@ -12,6 +13,8 @@
   },
   "files": [
     "index.js",
+    "host-kit.js",
+    "pointer.js",
     "protocol.js",
     "client.js",
     "cordis.patch.yml",
