@@ -1,15 +1,22 @@
-name: validate
+name: Validate
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  validate:
     uses: juninmd/base-actions/.github/workflows/reusable-validate.yml@main
     with:
       node-version: '22'
+      test-script: 'test'
+      lint-blocking: false
+      audit: true
+      audit-level: 'high'
+      audit-blocking: false

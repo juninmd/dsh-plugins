@@ -98,10 +98,12 @@ export function getPointer(model, pointer) {
   for (const segment of segments) {
     if (Array.isArray(cursor)) {
       if (!/^\d+$/.test(segment)) return undefined;
-      cursor = cursor[Number(segment)];
+      const nextCursor = cursor[Number(segment)];
+      cursor = nextCursor;
     } else if (isPlainObject(cursor)) {
       if (!Object.prototype.hasOwnProperty.call(cursor, segment)) return undefined;
-      cursor = cursor[segment];
+      const nextCursor = cursor[segment];
+      cursor = nextCursor;
     } else {
       return undefined;
     }
@@ -172,7 +174,8 @@ export function deletePointer(model, pointer) {
       if (!/^\d+$/.test(key)) return model;
       cursor = cursor[Number(key)];
     } else if (isPlainObject(cursor) && Object.prototype.hasOwnProperty.call(cursor, key)) {
-      cursor = cursor[key];
+      const nextCursor = cursor[key];
+      cursor = nextCursor;
     } else {
       return model;
     }

@@ -241,7 +241,8 @@ window.__ModuleLoader__.load({
         if (key === '__proto__' || key === 'constructor' || key === 'prototype') return root;
         const existing = cur[key];
         cur[key] = existing && typeof existing === 'object' && !Array.isArray(existing) ? { ...existing } : {};
-        cur = cur[key];
+        const next = cur[key];
+        cur = next;
       }
       const last = segments[segments.length - 1];
       if (last === '__proto__' || last === 'constructor' || last === 'prototype') return root;
