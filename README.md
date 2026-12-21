@@ -71,6 +71,7 @@ pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
 homolog/                 Scripted model for homologating the plugins inside a real harness
+bench/                   Micro-benchmarks for the Host-side hot paths
 ```
 
 All plugins have zero runtime npm dependencies: the client receives React from the DeepSeek Harness module loader, and the Host uses Node's built-in `fetch` and `node:crypto`.
@@ -87,6 +88,8 @@ npm --prefix grok-mode test
 ```
 
 To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
+
+To measure the Host-side hot paths (memory search, A2UI updates, the state route the panel polls, MCP SSE parsing), run `node bench/run.mjs`; pass words to filter cases (`node bench/run.mjs a2ui`) or `--json` for machine-readable output. Run it on the base branch and on yours to compare.
 
 ## License
 
