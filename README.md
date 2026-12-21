@@ -88,6 +88,17 @@ npm --prefix grok-mode test
 
 To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
 
+## CI and security guardrails
+
+All pull requests run the shared [juninmd/base-actions](https://github.com/juninmd/base-actions) guardrails from `.github/workflows/`:
+
+- `validate.yml` — secret scan, dependency audit, and project validation on `pull_request`.
+- `security-scan.yml` — Gitleaks + TruffleHog over git history on pull requests, pushes to `main`, weekly schedule, and manual dispatch.
+- `sast.yml` — TruffleHog, Trivy, Semgrep, and zizmor filesystem scan on pull requests, pushes to `main`, and manual dispatch.
+- `comments-scan.yml` — scans issues, pull requests, reviews, and comments for leaked secrets on events, weekly schedule, and manual dispatch.
+
+Every workflow declares least-privilege `permissions`, uses `concurrency` (cancelling superseded runs), and reuses the actions via `@main`.
+
 ## License
 
 No license has been added yet. All rights reserved by the repository owner.
