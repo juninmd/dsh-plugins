@@ -116,3 +116,36 @@ test('A2UI store supports v0.9.1/v1.0 lifecycle, renderer functions, and actions
   store.applyMessage({ version: 'v1.0', deleteSurface: { surfaceId: 'card-1' } });
   assert.equal(store.listSurfaces().length, 0);
 });
+
+test('updateComponents is all-or-nothing: one bad component leaves the surface untouched', () => {
+  const store = createA2UIStore();
+  store.applyMessage({ createSurface: { surfaceId: 's' } });
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'v1' }] } });
+  assert.throws(() => store.applyMessage({ updateComponents: { surfaceId: 's', components: [
+    { id: 'root', component: 'Text', text: 'v2' },
+    { id: 'evil', component: 'Script' },
+  ] } }), A2UIProtocolError);
+  const [surface] = store.listSurfaces();
+  assert.equal(surface.components.length, 1);
+  assert.equal(surface.components[0].text, 'v1');
+  assert.throws(() => store.applyMessage({ updateComponents: { surfaceId: 'ghost', components: 'nope' } }), A2UIProtocolError);
+  assert.equal(store.listSurfaces().length, 1, 'a rejected update does not create a surface');
+});
+
+test('a data model write cannot grow an array to a huge sparse length', () => {
+  assert.throws(() => setPointer({ items: [] }, '/items/100000000', 1), A2UIProtocolError);
+  assert.throws(() => setPointer({}, '/items/5000000/name', 'x'), A2UIProtocolError);
+  assert.deepEqual(setPointer({ items: ['a'] }, '/items/1', 'b'), { items: ['a', 'b'] });
+  assert.deepEqual(setPointer({ items: ['a'] }, '/items/-', 'b'), { items: ['a', 'b'] });
+});
+
+test('actions get unique ids and carry the form values the user typed', () => {
+  const store = createA2UIStore({ now: () => '2026-12-21T00:00:00.000Z' });
+  store.applyMessage({ createSurface: { surfaceId: 's', dataModel: { notes: '' } } });
+  const first = store.recordAction({ surfaceId: 's', name: 'approve', dataModel: { notes: 'after 10pm' } });
+  store.getActions({ drain: true });
+  const second = store.recordAction({ surfaceId: 's', name: 'reject' });
+  assert.notEqual(first.id, second.id);
+  assert.deepEqual(first.dataModel, { notes: 'after 10pm' });
+  assert.deepEqual(second.dataModel, { notes: 'after 10pm' });
+});

@@ -29,6 +29,14 @@ const SERVER_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_TRACKED_TASKS = 100;
 
+function sameOrigin(left, right) {
+  try {
+    return new URL(left).origin === new URL(right).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function apply(ctx) {
   const credentials = ctx.credentials;
   const connection = ctx.connection;
@@ -161,6 +169,7 @@ export function apply(ctx) {
       case 'invalid_sse':
       case 'empty_response':
       case 'rpc_error':
+      case 'session_expired':
         return 502;
       case 'internal_error':
         return 500;
@@ -178,7 +187,9 @@ export function apply(ctx) {
     const prevRecord = await credentials.readRecord(`${SCOPE}/${requestedId ?? nextId}`);
     const prev = parseRecord(prevRecord);
     const tokenInput = typeof body.token === 'string' ? body.token.trim() : '';
-    const token = tokenInput !== '' ? tokenInput : (prev ? prev.token : '');
+    // A saved token is only reused on the origin it was issued for; another origin must get its own.
+    const reusable = prev !== null && sameOrigin(prev.url, url);
+    const token = tokenInput !== '' ? tokenInput : (reusable ? prev.token : '');
     const displayName = typeof body.name === 'string' && body.name.trim() !== ''
       ? body.name.trim()
       : new URL(url).hostname;

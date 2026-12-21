@@ -280,14 +280,18 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
       signal.addEventListener('abort', onAbort, { once: true });
     }
 
+    const headers = buildHeaders(server, method, extraHeaders);
     let response;
+    let text = '';
     try {
       response = await fetchImpl(server.url, {
         method: 'POST',
-        headers: buildHeaders(server, method, extraHeaders),
+        headers,
         body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
         signal: controller.signal,
       });
+      // The deadline covers the body too: a stream that never ends must not hang the call.
+      if (response.ok) text = await response.text();
     } catch (error) {
       if (controller.signal.aborted) {
         if (signal && signal.aborted) throw new McpClientError('aborted', 'Request cancelled.');
@@ -314,11 +318,13 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     if (response.status === 403) {
       throw new McpClientError('forbidden', 'MCP server denied access (403).', { status: 403 });
     }
+    if (response.status === 404 && version === SPEC_2025 && headers['mcp-session-id']) {
+      throw new McpClientError('session_expired', 'The MCP session expired.', { status: 404 });
+    }
     if (!response.ok) {
       throw new McpClientError('http_error', `MCP server returned HTTP ${response.status}.`, { status: response.status });
     }
 
-    const text = await response.text();
     const rpc = parseRpcBody(text, response.headers?.get?.('content-type'), id);
     if (rpc && rpc.error) {
       const rpcCode = typeof rpc.error.code === 'number' ? rpc.error.code : null;
@@ -359,10 +365,17 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
   }
 
   async function call(server, method, params = {}, options = {}) {
-    if (server.protocolVersion === SPEC_2025 && method !== 'initialize') {
+    if (server.protocolVersion !== SPEC_2025 || method === 'initialize') return rawRpc(server, method, params, options);
+    await ensureLegacySession(server, options.signal);
+    try {
+      return await rawRpc(server, method, params, options);
+    } catch (error) {
+      if (!(error instanceof McpClientError) || error.code !== 'session_expired') throw error;
+      // Streamable HTTP: a 404 for a session id means the client must start a new session.
+      legacySessions.delete(server.id);
       await ensureLegacySession(server, options.signal);
+      return rawRpc(server, method, params, options);
     }
-    return rawRpc(server, method, params, options);
   }
 
   async function listTools(server, options = {}) {

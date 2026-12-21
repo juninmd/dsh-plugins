@@ -465,8 +465,9 @@ window.__ModuleLoader__.load({
         showJson ? h('pre', { className: 'a2ui-pre' }, JSON.stringify({ ...surface, dataModel: localModel }, null, 2)) : null);
     }
 
-    function Panel({ locale }) {
-      const t = locale && typeof locale.bind === 'function' ? locale.bind(NS) : (k) => en[k] || k;
+    function Panel({ t: translate }) {
+      // The main slot registered with `locale: NS` injects `t`; English is only a fallback.
+      const t = typeof translate === 'function' ? translate : (k) => en[k] || k;
       const [surfaces, setSurfaces] = useState([]);
       const [pendingActions, setPendingActions] = useState(0);
       const [busy, setBusy] = useState(false);

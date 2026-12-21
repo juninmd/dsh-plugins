@@ -238,6 +238,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.tools.register({
     name: 'a2ui_actions',
     description: 'Read user actions submitted from interactive A2UI surfaces (button clicks, form submissions, approvals). '
+      + 'Each action carries the surface dataModel at the time of the click, so typed form values are included. '
       + 'Set drain=true to consume and clear the returned actions.',
     parameters: {
       type: 'object',
