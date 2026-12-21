@@ -1,0 +1,9 @@
+{
+  "name": "dsh-plugins",
+  "private": true,
+  "description": "Runs every plugin's test suite; the plugins themselves have no npm dependencies.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "npm --prefix pr-dashboard test && npm --prefix a2ui-renderer test && npm --prefix mcp-client test && npm --prefix grok-mode test"
+  }
+}
