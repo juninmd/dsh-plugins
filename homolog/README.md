@@ -57,4 +57,6 @@ Seventh run (2026-12-21, shared kit), pt-BR, light and dark, against local MCP a
 - Pull requests: a bad token is refused in the form, a good one lists both tabs. A2UI: the edited form value reached `a2ui_actions` in the chat.
 - `mcp_servers`, `pr_dashboard`, `memory_remember`, and `a2ui_actions` answered through the agent loop. Arrow keys and End move between tabs.
 
+Eighth run (2026-12-22, plugin index), from an empty profile: added this repository's branch as an index source, installed and enabled the four plugins from **Discover** without a terminal, and opened every panel.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

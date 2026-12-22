@@ -51,18 +51,27 @@ Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional 
 
 Proposals, most valuable first. The first three replace our own code with features the harness now ships (checked on 0.3.0-rc.4).
 
-1. **One-click install**: publish an index for the harness's plugin market, so the plugins install and update without a terminal.
-2. **Routines on `dsh-schedule`**: a routine whose time passed while the harness was closed would run on the next start (today it is skipped), and our own timer could go.
-3. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to review and merge actions.
-4. **MCP on top of the official manager**: the harness registers each MCP tool natively; this plugin would keep what it lacks, Tasks and MCP Apps.
-5. **Better agent voice**: use the harness's text-to-speech for **Listen**, instead of the browser's voices.
-6. **Split Grok mode's `client.js`** into one module per screen, joined by the same sync script. No visible change; makes the other items cheaper.
+1. **Routines on `dsh-schedule`**: a routine whose time passed while the harness was closed would run on the next start (today it is skipped), and our own timer could go.
+2. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to review and merge actions.
+3. **MCP on top of the official manager**: the harness registers each MCP tool natively; this plugin would keep what it lacks, Tasks and MCP Apps.
+4. **Better agent voice**: use the harness's text-to-speech for **Listen**, instead of the browser's voices.
+5. **Split Grok mode's `client.js`** into one module per screen, joined by the same sync script. No visible change; makes the other items cheaper.
 
 X search still needs an API or an MCP server.
 
 ## Installation
 
-This repository is a collection of standalone plugin packages, one folder per plugin. For a local checkout, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and install from the plugin's folder (for example `grok-mode`, `pr-dashboard`, `a2ui-renderer`, or `mcp-client`). Installing the folder links it into the active profile. From a terminal:
+From the DeepSeek Harness UI:
+
+1. Open **Plugins** and switch on **Custom plugin indexes** under **Experimental plugins**.
+2. In the new **Discover** tab, choose **Add index source** and paste `https://github.com/juninmd/dsh-plugins`.
+3. Press **Install** on the plugins you want, then **Enable now**.
+
+![The four plugins in Discover](docs/evidence/plugin-index-2026-12-22/discover-pt.png)
+
+Discover shows **Update available** when a newer version is listed. A copy linked from a local folder has to be removed before installing the listed one.
+
+To work on a plugin, link its folder from a local checkout instead:
 
 ```bash
 dsh plugin --profile web add link:/path/to/dsh-plugins/grok-mode
@@ -78,7 +87,8 @@ pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
 shared/                  Host and client code used by every plugin (copied into each one)
-scripts/                 sync-shared.mjs, which writes those copies
+scripts/                 sync-shared.mjs writes those copies; build-index.mjs updates index.json
+index.json               Plugin index the harness reads to list and install the plugins
 test/                    Contracts every plugin must keep, and the shared test fakes
 docs/adr/                Architecture decisions
 homolog/                 Scripted model for homologating the plugins inside a real harness
@@ -106,6 +116,14 @@ npm --prefix grok-mode test
 To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
 
 To measure the Host-side hot paths (memory search, A2UI updates, the state route the panel polls, MCP SSE parsing), run `node bench/run.mjs`; pass words to filter cases (`node bench/run.mjs a2ui`) or `--json` for machine-readable output. Run it on the base branch and on yours to compare.
+
+### Releasing a plugin
+
+1. Raise `version` in the plugin's `package.json` and commit it with the change.
+2. Run `npm run release-index` and commit `index.json`. It pins the new version to the commit from step 1; versions already listed never change.
+3. Merge with a **merge commit**. Squash or rebase would leave the pinned commit outside `main`.
+
+Merging is what publishes: the harness reads `index.json` from `main`. To withdraw a version, raise the number again with the fix, or delete its entry from `index.json`.
 
 ## CI and security guardrails
 

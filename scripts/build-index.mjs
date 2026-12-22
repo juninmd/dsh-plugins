@@ -21,11 +21,11 @@ const git = (...args) => execFileSync('git', args, { cwd: fileURLToPath(ROOT), e
 
 /** Card shown in Discover, from the files the plugin already ships. */
 export function describePlugin(plugin) {
-  const locales = { en: readJson(`${plugin}/locale/en.json`).plugin, pt: readJson(`${plugin}/locale/pt.json`).plugin };
+  const locales = { en: readJson(`${plugin}/locale/en.json`).meta, pt: readJson(`${plugin}/locale/pt.json`).meta };
   const localized = (field) => ({ en: locales.en[field], pt: locales.pt[field] });
   return {
     name: readJson(`${plugin}/package.json`).name,
-    title: localized('name'),
+    title: localized('title'),
     description: localized('description'),
     icon: `data:image/svg+xml;base64,${Buffer.from(read(`${plugin}/icon.svg`)).toString('base64')}`,
     author: 'juninmd',
