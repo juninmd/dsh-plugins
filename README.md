@@ -165,4 +165,4 @@ Every workflow declares least-privilege `permissions`, uses `concurrency` (cance
 
 ## License
 
-No license has been added yet. All rights reserved by the repository owner.
+[MIT](LICENSE). It covers every plugin in this repository.
