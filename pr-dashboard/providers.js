@@ -95,8 +95,13 @@ export function hostIdFor(provider, baseUrl) {
 function profileFor(provider, baseUrl) {
   const url = new URL(baseUrl);
   if (provider === 'github') {
-    const dotCom = (url.hostname === 'github.com' || url.hostname === 'www.github.com')
-      && (url.pathname === '' || url.pathname === '/');
+    const root = url.pathname === '' || url.pathname === '/';
+    const dotCom = (url.hostname === 'github.com' || url.hostname === 'www.github.com') && root;
+    // Enterprise Cloud with data residency serves its API from api.<subdomain>.ghe.com.
+    if (root && url.hostname.endsWith('.ghe.com') && !url.hostname.startsWith('api.')) {
+      const api = `${url.protocol}//api.${url.host}`;
+      return { graphqlUrl: `${api}/graphql`, restBase: api };
+    }
     return {
       graphqlUrl: dotCom ? 'https://api.github.com/graphql' : `${baseUrl}/api/graphql`,
       restBase: dotCom ? 'https://api.github.com' : `${baseUrl}/api/v3`,

@@ -420,3 +420,11 @@ test('GitHub second pages for authored and review lists are fetched in parallel'
     clearTimeout(timeout);
   }
 });
+
+test('GitHub Enterprise Cloud with data residency (*.ghe.com) is called on its api. host', async () => {
+  const seen = [];
+  const fetchImpl = async (url) => { seen.push(String(url)); return new Response(JSON.stringify({ login: 'octo' }), { status: 200 }); };
+  assert.deepEqual(await validateCredential({ provider: 'github', baseUrl: 'https://octocorp.ghe.com', token: 't' }, fetchImpl), { account: 'octo' });
+  await validateCredential({ provider: 'github', baseUrl: 'https://ghe.acme.com', token: 't' }, fetchImpl);
+  assert.deepEqual(seen, ['https://api.octocorp.ghe.com/user', 'https://ghe.acme.com/api/v3/user']);
+});

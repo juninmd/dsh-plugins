@@ -7,7 +7,7 @@ Adds a **Pull requests** panel to the DeepSeek Harness sidebar. It lists:
 
 Both GitHub and GitLab are supported, including self-managed servers on custom domains:
 
-- GitHub: `github.com`, GitHub Enterprise Server (for example `https://ghe.example.com`). The API is derived from the server URL.
+- GitHub: `github.com`, GitHub Enterprise Server (for example `https://ghe.example.com`), and GitHub Enterprise Cloud with data residency (for example `https://octocorp.ghe.com`, whose API is `api.octocorp.ghe.com`). The API is derived from the server URL.
 - GitLab: `gitlab.com` or a self-managed GitLab, with an optional path prefix (for example `https://example.com/gitlab`).
 
 ## Use
