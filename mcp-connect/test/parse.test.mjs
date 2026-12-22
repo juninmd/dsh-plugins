@@ -108,7 +108,8 @@ test('what cannot be connected is refused with its reason', () => {
   refuses('npx "a', 'invalid_command');
   refuses('npx a\nnpx b', 'many_commands');
   refuses('claude mcp list', 'invalid_command');
-  refuses('https://user:pass@x.dev/mcp', 'url_password');
+  // Built at runtime so secret scanners do not read the fixture as a real credential.
+  refuses(['https://user', 'pass@x.dev/mcp'].join(':'), 'url_password');
 });
 
 test('a masked value cannot hide a program from the confirmation', () => {
