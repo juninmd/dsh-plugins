@@ -8,6 +8,14 @@ import { AgentPluginError } from './errors.js';
 const CLONE_TIMEOUT_MS = 120_000;
 const HELP = 'Enter owner/repository, an https address of a git repository, or a full folder path.';
 
+function decode(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    throw new AgentPluginError('invalid_source', HELP);
+  }
+}
+
 /**
  * Read what the user typed.
  * @returns `{ kind: 'folder', folder }` or `{ kind: 'git', url, ref?, path? }`.
@@ -23,15 +31,15 @@ export function parseSource(input) {
   if (!/^https:\/\//i.test(address) || !URL.canParse(address)) throw new AgentPluginError('invalid_source', HELP);
   const url = new URL(address);
   if (url.username || url.password) throw new AgentPluginError('source_has_password', 'Remove the user and password from the address; git uses its own sign-in.');
-  let ref = decodeURIComponent(url.hash.slice(1));
+  let ref = decode(url.hash.slice(1));
   let path;
   url.hash = '';
   url.search = '';
   const tree = /^\/([^/]+\/[^/]+)\/tree\/([^/]+)(?:\/(.+?))?\/?$/.exec(url.pathname);
   if (tree && url.hostname === 'github.com') {
     url.pathname = `/${tree[1]}`;
-    ref ||= decodeURIComponent(tree[2]);
-    path = tree[3] && decodeURIComponent(tree[3]);
+    ref ||= decode(tree[2]);
+    path = tree[3] && decode(tree[3]);
   }
   if (url.pathname.length < 2 || (ref !== '' && !/^[\w][\w./+@-]*$/.test(ref))) throw new AgentPluginError('invalid_source', HELP);
   return { kind: 'git', url: url.href.replace(/\/$/, ''), ...(ref ? { ref } : {}), ...(path ? { path } : {}) };

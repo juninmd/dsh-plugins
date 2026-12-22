@@ -74,6 +74,19 @@
       },
       "versions": [
         {
+          "version": "1.0.1",
+          "publishTimestamp": 1797906910,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "c42ed8a4c4db947c27c09dad802ffdd16180387e",
+            "path": "agent-plugins"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        },
+        {
           "version": "1.0.0",
           "publishTimestamp": 1797905627,
           "source": {
