@@ -1,9 +1,9 @@
 {
   "name": "@local/a2ui-renderer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.3" },
+  "engines": { "node": ">=20.3", "dsh": ">=0.2.2" },
   "description": "Agent-to-User Interface (A2UI v0.9/v0.9.1 and v1.0) declarative renderer plugin for DeepSeek Harness.",
   "exports": {
     ".": "./index.js",

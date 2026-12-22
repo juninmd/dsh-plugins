@@ -1,9 +1,9 @@
 {
   "name": "@local/pr-dashboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.3" },
+  "engines": { "node": ">=20.3", "dsh": ">=0.2.2" },
   "description": "Pull request dashboard for DeepSeek Harness: open PRs you created and PRs awaiting your review, across GitHub and GitLab hosts including self-managed servers.",
   "exports": {
     ".": "./index.js",
