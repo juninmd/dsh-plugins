@@ -14,7 +14,8 @@ test('sources: accepts what people copy and refuses the rest', () => {
   assert.deepEqual(parseSource('https://github.com/a/b/tree/main/plugins/x/'), { kind: 'git', url: 'https://github.com/a/b', ref: 'main', path: 'plugins/x' });
   assert.throws(() => parseSource('https://me:token@git.example/a'), { code: 'source_has_password' });
   assert.throws(() => parseSource('/no/such/folder'), { code: 'folder_missing' });
-  for (const text of ['', 'http://git.example/a', 'ext::sh -c id', 'file:///etc', 'git@github.com:a/b', '--upload-pack=x', 'a/b#--upload-pack=x', './relative']) {
+  for (const text of ['', 'http://git.example/a', 'ext::sh -c id', 'file:///etc', 'git@github.com:a/b', '--upload-pack=x', 'a/b#--upload-pack=x', './relative',
+    'a/b#%E0%A4%A', 'https://github.com/a/b/tree/%E0%A4%A', 'https://github.com/a/b/tree/main/%E0%A4%A']) {
     assert.throws(() => parseSource(text), { code: 'invalid_source' }, text);
   }
 });
