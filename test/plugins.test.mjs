@@ -73,3 +73,10 @@ for (const plugin of PLUGINS) {
     client.dispose();
   });
 }
+
+test('panel placeholders and accessible labels go through the dictionaries', () => {
+  for (const plugin of PLUGINS) {
+    const literals = [...readPlugin(plugin, 'client.js').matchAll(/\b(placeholder|'aria-label'): '([^']*[A-Za-z]{2,} [A-Za-z][^']*)'/g)];
+    assert.deepEqual(literals.map((match) => match[0]), [], `${plugin}: use t('…') for user-facing text`);
+  }
+});

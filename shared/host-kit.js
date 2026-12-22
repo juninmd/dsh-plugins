@@ -6,6 +6,11 @@
  * and error classes; the kit owns admission, parsing, limits, and status codes.
  */
 
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+
 /** A request the kit itself refuses, before a plugin handler runs. */
 class RequestError extends Error {
   constructor(httpStatus, code, message) {
@@ -76,6 +81,14 @@ async function readJsonBody(req, maxBytes, anyJson) {
  * @param options.toolError - when given, a failing tool answers `{ ok: false, error: toolError(error) }`
  *   so the model can react; otherwise the failure reaches the harness as a tool error.
  */
+/** Last UI language a panel request named (`x-dsh-locale`); the command API carries none. */
+let lastClientLocale = 'en';
+const LOCALE_HEADER_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+export function clientLocale() {
+  return lastClientLocale;
+}
+
 export function createHostKit(ctx, { plugin, knownErrors = [], statuses = {}, toolError, maxBodyBytes = 64 * 1024 }) {
   function fail(res, error, path) {
     const view = describeError(error, knownErrors);
@@ -110,6 +123,8 @@ export function createHostKit(ctx, { plugin, knownErrors = [], statuses = {}, to
           res.end();
           return;
         }
+        const locale = req.headers?.['x-dsh-locale'];
+        if (typeof locale === 'string' && LOCALE_HEADER_PATTERN.test(locale)) lastClientLocale = locale;
         try {
           const body = req.method === 'POST' ? await readJsonBody(req, maxBodyBytes, anyJson) : undefined;
           const url = new URL(String(req.url ?? '/'), 'http://localhost');
@@ -191,12 +206,17 @@ const NETWORK_REASONS = {
   SELF_SIGNED_CERT_IN_CHAIN: 'certificate',
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'certificate',
   ERR_TLS_CERT_ALTNAME_INVALID: 'certificate',
+  // An https:// address whose server only speaks plain http.
+  ERR_SSL_WRONG_VERSION_NUMBER: 'tls',
+  ERR_SSL_PACKET_LENGTH_TOO_LONG: 'tls',
+  EPROTO: 'tls',
 };
 const REASON_TEXT = {
   dns: 'The server name could not be resolved.',
   refused: 'The server refused the connection.',
   reset: 'The connection was reset.',
   certificate: 'The server certificate could not be verified.',
+  tls: 'The server did not answer over HTTPS.',
 };
 
 /** Message plus a stable `reason` the Client can translate. */
@@ -233,4 +253,20 @@ export async function fetchWithDeadline(url, init, { ErrorClass, timeoutMs, sign
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** `$DSH_HOME/data/<plugin>/<name>`, else `~/.dsh/data/<plugin>/<name>`. */
+export function pluginDataFile(plugin, name, env = process.env) {
+  const home = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
+    ? env.DSH_HOME.trim().replace(/^~(?=$|[\\/])/, homedir())
+    : join(homedir(), '.dsh');
+  return join(home, 'data', plugin, name);
+}
+
+/** Replace `file` with `value` as JSON in one step (temp file + rename), readable by the owner only. */
+export function writeJsonAtomic(file, value) {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  renameSync(temp, file);
 }
