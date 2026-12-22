@@ -8,7 +8,7 @@ Unit tests mock the harness. This folder runs the plugins inside a **real** Deep
 # 1. Install the harness (any folder) and link the plugins into a profile.
 npm install @deepseek-ai/dsh@0.3.0-rc.4
 export DSH_HOME=$PWD/dsh-home
-for p in pr-dashboard a2ui-renderer mcp-client grok-mode; do
+for p in pr-dashboard a2ui-renderer mcp-client mcp-connect grok-mode; do
   npx dsh plugin --profile web add link:/path/to/dsh-plugins/$p
 done
 
@@ -58,5 +58,10 @@ Seventh run (2026-12-21, shared kit), pt-BR, light and dark, against local MCP a
 - `mcp_servers`, `pr_dashboard`, `memory_remember`, and `a2ui_actions` answered through the agent loop. Arrow keys and End move between tabs.
 
 Eighth run (2026-12-22, plugin index), from an empty profile: added this repository's branch as an index source, installed and enabled the four plugins from **Discover** without a terminal, and opened every panel.
+
+Ninth run (2026-12-22, MCP Connect), pt-BR, light and dark:
+- DeepWiki (real, no sign-in) and the pinned Filesystem package connected from the catalog; a local server was imported from a Cursor file with its token.
+- A bare address of a local OAuth fake was completed with `/mcp`, opened the sign-in page, and connected after the callback.
+- All of them reconnected after a restart; a wrong token and a missing program were explained in the card; a chat called `mcp__notes__create_note`.
 
 Screenshots: [`docs/evidence`](../docs/evidence).

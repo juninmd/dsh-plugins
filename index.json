@@ -5,8 +5,8 @@
     "pt": "dsh-plugins"
   },
   "description": {
-    "en": "Grok-style agents, pull requests, A2UI surfaces, and an MCP client for DeepSeek Harness.",
-    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI e um cliente MCP para o DeepSeek Harness."
+    "en": "Grok-style agents, pull requests, A2UI surfaces, and MCP servers for DeepSeek Harness.",
+    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI e servidores MCP para o DeepSeek Harness."
   },
   "plugins": [
     {
@@ -104,6 +104,39 @@
           },
           "engines": {
             "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/mcp-connect",
+      "title": {
+        "en": "MCP Connect",
+        "pt": "Conectar MCP"
+      },
+      "description": {
+        "en": "Connects MCP servers from a pasted address, command, or JSON, from a catalog, or from your other apps, and gives their tools to every agent.",
+        "pt": "Conecta servidores MCP colando um endereço, comando ou JSON, por um catálogo ou a partir dos seus outros apps, e entrega as ferramentas a todos os agentes."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMTMgNnY2TTIzIDZ2NiIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTkuNSAxMmgxN3Y0LjVhOC41IDguNSAwIDAgMS0xNyAwVjEyeiIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xOCAyNXY1IiBzdHJva2U9IiMyZjhhNzYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE3IiByPSIyLjYiIGZpbGw9IiMyZjhhNzYiLz4KPC9zdmc+Cg==",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/mcp-connect#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "mcp-connect"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797903439,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "ba8112cf072bf57412c76b89d68cf50d10370181",
+            "path": "mcp-connect"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
           }
         }
       ]

@@ -86,3 +86,12 @@ test('outbound failures get a stable code, and the deadline covers a stalled bod
   await assert.rejects(request(async () => new Response('x'), { signal: AbortSignal.abort() }), { code: 'aborted' });
   await assert.rejects(request(async () => new Response('x'), { consume: () => { throw new DemoError('empty', 'x'); } }), { code: 'empty' });
 });
+
+test('an https address that answers plain http says so, so the user can switch to http://', async () => {
+  for (const code of ['ERR_SSL_WRONG_VERSION_NUMBER', 'ERR_SSL_PACKET_LENGTH_TOO_LONG', 'EPROTO']) {
+    const plainHttp = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code } }); };
+    await assert.rejects(
+      fetchWithDeadline('https://a.dev', {}, { ErrorClass: DemoError, timeoutMs: 40, fetchImpl: plainHttp }, (r) => r.text()),
+      { code: 'network', reason: 'tls' }, code);
+  }
+});

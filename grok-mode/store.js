@@ -8,9 +8,8 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { pluginDataFile, writeJsonAtomic } from './host-kit.js';
 import { DEFAULT_MODE, DEFAULT_STYLE, MAX_INSTRUCTION_CHARS, isMode, isStyle } from './personas.js';
 import { emptyCrew, parseCrew } from './crew.js';
 
@@ -27,10 +26,7 @@ export class StoreError extends Error {
 
 /** `$DSH_HOME/data/grok-mode/state.json`, else `~/.dsh/data/grok-mode/state.json`. */
 export function defaultStateFile(env = process.env) {
-  const home = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
-    ? env.DSH_HOME.trim().replace(/^~(?=$|[\\/])/, homedir())
-    : join(homedir(), '.dsh');
-  return join(home, 'data', 'grok-mode', 'state.json');
+  return pluginDataFile('grok-mode', 'state.json', env);
 }
 
 /** Lowercase, strip accents, and split into word tokens. */
@@ -110,10 +106,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
   let queue = Promise.resolve();
 
   function persist() {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    renameSync(temp, file);
+    writeJsonAtomic(file, state);
   }
 
   /** Apply `mutate` to a copy, persist it, then publish; failures leave state unchanged. */

@@ -199,3 +199,21 @@ test('state route answers 304 while the state is unchanged', async () => {
   assert.notEqual(res.headers.etag, etag);
   assert.equal(res.json().memories[0].text, 'Prefers tea');
 });
+
+test('slash commands answer in the language the panel last used, and in English before that', async () => {
+  const { call, commands } = setup();
+  const reply = async (name, rawInput = '') => (await commands.get(name).handler({ rawInput, agent: { id: 's-1' } })).text;
+  assert.match(await reply('grok'), /^Grok mode: Grok · style: Default/);
+
+  await call('GET', STATE_PATH, undefined, { 'x-dsh-locale': 'pt-BR' });
+  assert.match(await reply('grok'), /^Modo Grok: Grok · estilo: Padrão · perguntas de continuação: ligado/);
+  assert.equal(await reply('style', 'concise'), 'Estilo agora é Conciso.');
+  assert.match(await reply('private', 'on'), /^Modo privado ligado/);
+  assert.match(await reply('memories'), /^Nenhuma memória salva ainda/);
+  assert.match(await reply('agent'), /^Nenhum agente nesta sessão\. Agentes: /);
+
+  await call('GET', STATE_PATH, undefined, { 'x-dsh-locale': 'not a locale; drop table' });
+  assert.match(await reply('grok'), /^Modo Grok:/, 'a malformed header is ignored');
+  await call('GET', STATE_PATH, undefined, { 'x-dsh-locale': 'en' });
+  assert.equal(await reply('style', 'formal'), 'Style set to Formal.');
+});

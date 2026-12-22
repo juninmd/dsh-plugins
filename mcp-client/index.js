@@ -19,19 +19,22 @@ import {
   createMcpClient, normalizeExtensions, normalizeServerUrl,
   normalizeVersion, serverIdFor,
 } from './protocol.js';
+import { createTaskStore, defaultTasksFile } from './task-store.js';
 
 export const name = 'mcp-client';
 export const inject = ['webServer', 'connection', 'credentials', 'tools'];
 
-const MAX_TRACKED_TASKS = 100;
 const UPSTREAM_FAILURES = [
   'timeout', 'network', 'http_error', 'invalid_json', 'invalid_sse', 'empty_response', 'rpc_error', 'session_expired',
 ];
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const credentials = ctx.credentials;
   const mcp = createMcpClient();
-  const tasks = new Map();
+  const tasks = createTaskStore({
+    file: typeof config.stateFile === 'string' && config.stateFile !== '' ? config.stateFile : defaultTasksFile(),
+  });
+  if (tasks.loadError) ctx.logger?.warn?.('mcp-client: could not read %s, starting empty: %s', tasks.file, tasks.loadError.message);
   const kit = createHostKit(ctx, {
     plugin: name,
     knownErrors: [McpClientError],
@@ -86,20 +89,24 @@ export function apply(ctx) {
     return { ...server, id: serverId };
   }
 
+  /** Tracking is a convenience: a disk error must not fail the MCP call that already happened. */
+  function keepTasks(change) {
+    try {
+      change();
+    } catch (error) {
+      ctx.logger?.warn?.('mcp-client: could not save tracked tasks to %s: %s', tasks.file, error.message);
+    }
+  }
+
   function trackTask(task) {
     if (!task || !task.taskId) return task;
-    const key = `${task.serverId}:${task.taskId}`;
-    if (!tasks.has(key) && tasks.size >= MAX_TRACKED_TASKS) {
-      const oldest = tasks.keys().next().value;
-      tasks.delete(oldest);
-    }
-    tasks.set(key, task);
+    keepTasks(() => tasks.track(task));
     return task;
   }
 
   /** One task operation, shared by the panel route and the agent tool. */
   async function runTaskAction({ action, serverId, taskId: rawTaskId, input }, options = {}) {
-    if (action === 'list') return { ok: true, tasks: [...tasks.values()] };
+    if (action === 'list') return { ok: true, tasks: tasks.list() };
     const server = await getServerOrThrow(serverId);
     const taskId = typeof rawTaskId === 'string' ? rawTaskId.trim() : '';
     if (!taskId) throw new McpClientError('invalid_task_id', 'Provide a taskId.');
@@ -136,9 +143,7 @@ export function apply(ctx) {
   /** Drop what is kept in memory for a server that no longer exists under this id. */
   function forgetServer(id) {
     mcp.invalidateCache(id);
-    for (const [key, task] of tasks) {
-      if (task.serverId === id) tasks.delete(key);
-    }
+    keepTasks(() => tasks.forgetServer(id));
   }
 
   async function saveServer(body) {

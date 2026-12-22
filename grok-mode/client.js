@@ -28,6 +28,7 @@ window.__ModuleLoader__.load({
         errorNetworkRefused: 'The server refused the connection. Check the address and that it is running.',
         errorNetworkReset: 'The server closed the connection.',
         errorNetworkCertificate: 'The server certificate could not be verified.',
+        errorNetworkTls: 'The server did not answer over HTTPS. If it uses plain http, type http:// at the start of the address.',
         errorTimeout: 'The server took too long to respond.',
         errorInvalidResponse: 'The server returned an unexpected response.',
         errorBadRequest: 'The request was refused: {message}',
@@ -45,6 +46,7 @@ window.__ModuleLoader__.load({
         errorNetworkRefused: 'O servidor recusou a conexão. Verifique o endereço e se ele está no ar.',
         errorNetworkReset: 'O servidor encerrou a conexão.',
         errorNetworkCertificate: 'Não foi possível verificar o certificado do servidor.',
+        errorNetworkTls: 'O servidor não respondeu em HTTPS. Se ele usa http simples, digite http:// no início do endereço.',
         errorTimeout: 'O servidor demorou muito para responder.',
         errorInvalidResponse: 'O servidor retornou uma resposta inesperada.',
         errorBadRequest: 'A requisição foi recusada: {message}',
@@ -55,12 +57,20 @@ window.__ModuleLoader__.load({
       },
     };
 
+    /** Active UI language, sent so Host replies outside a panel (slash commands) can match it. */
+    let activeLocale = '';
+
+    /** Headers every plugin route call sends. */
+    function kitHeaders() {
+      return activeLocale ? { accept: 'application/json', 'x-dsh-locale': activeLocale } : { accept: 'application/json' };
+    }
+
     /**
      * Call a plugin route. `body` makes it a JSON POST. Failures throw an Error
      * carrying the Host's `code` and `reason`; an aborted request rethrows as is.
      */
     async function requestJson(url, { method, body, signal } = {}) {
-      const init = { method: method || (body === undefined ? 'GET' : 'POST'), headers: { accept: 'application/json' }, cache: 'no-store', signal };
+      const init = { method: method || (body === undefined ? 'GET' : 'POST'), headers: kitHeaders(), cache: 'no-store', signal };
       if (body !== undefined) {
         init.headers['content-type'] = 'application/json';
         init.body = JSON.stringify(body);
@@ -176,6 +186,14 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
       }
 
+      /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
+      function glyph(size, children) {
+        return h('svg', {
+          width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, focusable: false,
+          style: { display: 'block', flex: 'none' },
+        }, children);
+      }
+
       /** Register the dictionaries, the main panel, and its sidebar row; returns the bound translator. */
       function register(ctx, { order, Panel, PanelIcon }) {
         ctx.effect(() => {
@@ -183,6 +201,8 @@ window.__ModuleLoader__.load({
           return () => { for (const dispose of disposers) dispose(); };
         }, `${panelId}: dictionaries`);
         const t = ctx.locale.bind(ns);
+        activeLocale = ctx.locale.getLocale?.().active ?? '';
+        ctx.on?.('locale/change', (snapshot) => { activeLocale = snapshot.active; });
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: panelId, locale: ns }, Panel));
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: panelId, order, locale: ns, label: () => t('panel'),
@@ -190,7 +210,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, register };
+      return { errorText, Tabs, tabPanelProps, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -571,6 +591,7 @@ window.__ModuleLoader__.load({
     };
 
     const kit = createClientKit({ React, ns: NS, prefix: 'grk', panelId: PANEL_ID, dictionaries: { en, pt } });
+    const { glyph } = kit;
 
     const MODE_ORDER = ['grok', 'fun', 'deepsearch', 'deepersearch', 'off'];
     const MODE_EMOJI = { grok: '🪐', fun: '🎉', deepsearch: '🔎', deepersearch: '🧭', off: '⏻' };
@@ -642,13 +663,6 @@ window.__ModuleLoader__.load({
 .grk-title { font-weight: 600; letter-spacing: -.01em; }
 .grk-h2 { font-weight: 600; }
 `;
-
-    function glyph(size, children) {
-      return h('svg', {
-        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, focusable: false,
-        style: { display: 'block', flex: 'none' },
-      }, children);
-    }
 
     function SparkGlyph({ size }) {
       return glyph(size || 16, [
@@ -731,7 +745,7 @@ window.__ModuleLoader__.load({
     function refreshCrew() {
       if (crewStore.inflight) return crewStore.inflight;
       // Conditional GET: a 304 means nothing changed, so listeners are not woken and nothing re-renders.
-      const headers = { accept: 'application/json' };
+      const headers = kitHeaders();
       if (crewStore.etag && crewStore.data) headers['if-none-match'] = crewStore.etag;
       crewStore.inflight = fetch(STATE_API, { headers })
         .then(async (response) => {
