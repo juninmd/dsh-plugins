@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "title": {
+    "en": "dsh-plugins",
+    "pt": "dsh-plugins"
+  },
+  "description": {
+    "en": "Grok-style agents, pull requests, A2UI surfaces, and an MCP client for DeepSeek Harness.",
+    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI e um cliente MCP para o DeepSeek Harness."
+  },
+  "plugins": [
+    {
+      "name": "@local/a2ui-renderer",
+      "title": {
+        "en": "A2UI Surfaces",
+        "pt": "Superfícies A2UI"
+      },
+      "description": {
+        "en": "Shows cards, forms, lists, and approvals the agent builds (A2UI v0.9 to v1.0), and sends your answers back to it.",
+        "pt": "Mostra cards, formulários, listas e aprovações montados pelo agente (A2UI v0.9 a v1.0) e devolve suas respostas a ele."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cmVjdCB4PSI0IiB5PSI1IiB3aWR0aD0iMjgiIGhlaWdodD0iMjYiIHJ4PSI0IiBzdHJva2U9IiM0YjZiOGMiIHN0cm9rZS13aWR0aD0iMi4yIi8+CiAgPHJlY3QgeD0iOCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjYiIHJ4PSIxLjUiIGZpbGw9IiMyZjhhNzYiLz4KICA8cmVjdCB4PSIyMiIgeT0iOSIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuNSIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjEuOCIvPgogIDxyZWN0IHg9IjgiIHk9IjE4IiB3aWR0aD0iMjAiIGhlaWdodD0iMy41IiByeD0iMS4yIiBmaWxsPSIjNGI2YjhjIiBvcGFjaXR5PSIwLjU1Ii8+CiAgPHJlY3QgeD0iOCIgeT0iMjQiIHdpZHRoPSIxMSIgaGVpZ2h0PSIzLjUiIHJ4PSIxLjIiIGZpbGw9IiMyZjhhNzYiIG9wYWNpdHk9IjAuOCIvPgo8L3N2Zz4K",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/a2ui-renderer#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "a2ui-renderer"
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797900646,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "1da894cd2e454f0e52d9f2f19363d4bf8946e741",
+            "path": "a2ui-renderer"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/grok-mode",
+      "title": {
+        "en": "Grok mode",
+        "pt": "Modo Grok"
+      },
+      "description": {
+        "en": "Your own agents with personality, avatar, voice, and routines in the sidebar, plus long-term memory, response styles, and DeepSearch reports.",
+        "pt": "Seus próprios agentes com personalidade, avatar, voz e rotinas na barra lateral, além de memória de longo prazo, estilos de resposta e relatórios DeepSearch."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIxMyIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuMiIvPgogIDxwYXRoIGQ9Ik03IDIzLjVDMTIgMTkgMjQgMTQgMzAgMTMiIHN0cm9rZT0iIzJmOGE3NiIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xOCA5LjVsMS42IDQuNCA0LjQgMS42LTQuNCAxLjZMMTggMjEuNWwtMS42LTQuNC00LjQtMS42IDQuNC0xLjZMMTggOS41eiIgZmlsbD0iIzJmOGE3NiIvPgo8L3N2Zz4K",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/grok-mode#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "grok-mode"
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797900646,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "1da894cd2e454f0e52d9f2f19363d4bf8946e741",
+            "path": "grok-mode"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/mcp-client",
+      "title": {
+        "en": "MCP Client",
+        "pt": "Cliente MCP"
+      },
+      "description": {
+        "en": "Connects MCP servers (2026-07-28 and 2025-11-25) and runs their tools, long-running Tasks, and sandboxed MCP Apps.",
+        "pt": "Conecta servidores MCP (2026-07-28 e 2025-11-25) e executa ferramentas, Tasks demoradas e MCP Apps em sandbox."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8Y2lyY2xlIGN4PSI5IiBjeT0iMTgiIHI9IjMuNSIgZmlsbD0iIzRiNmI4YyIvPgogIDxjaXJjbGUgY3g9IjI3IiBjeT0iMTAiIHI9IjMuNSIgZmlsbD0iIzJmOGE3NiIvPgogIDxjaXJjbGUgY3g9IjI3IiBjeT0iMjYiIHI9IjMuNSIgZmlsbD0iIzJmOGE3NiIvPgogIDxwYXRoIGQ9Ik0xMi4yIDE2LjVMMjMuOCAxMS41TTEyLjIgMTkuNUwyMy44IDI0LjUiIHN0cm9rZT0iIzRiNmI4YyIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/mcp-client#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "mcp-client"
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797900646,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "1da894cd2e454f0e52d9f2f19363d4bf8946e741",
+            "path": "mcp-client"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/pr-dashboard",
+      "title": {
+        "en": "Pull request dashboard",
+        "pt": "Painel de pull requests"
+      },
+      "description": {
+        "en": "Lists the open pull requests you created and the ones waiting for your review, across GitHub, GitLab, and self-managed servers.",
+        "pt": "Lista os pull requests abertos criados por você e os que aguardam sua revisão, no GitHub, no GitLab e em servidores próprios."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMTIgMTEuNVYyOSIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTI0IDExLjVWMTQuNUMyNCAyMC41IDEyIDE4LjUgMTIgMjQuNSIgc3Ryb2tlPSIjMmY4YTc2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSI4IiByPSIzIiBmaWxsPSIjNGI2YjhjIi8+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSI4IiByPSIzIiBmaWxsPSIjMmY4YTc2Ii8+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSIyOSIgcj0iMyIgZmlsbD0iIzRiNmI4YyIvPgo8L3N2Zz4K",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/pr-dashboard#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "pr-dashboard"
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797900646,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "1da894cd2e454f0e52d9f2f19363d4bf8946e741",
+            "path": "pr-dashboard"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    }
+  ]
+}
