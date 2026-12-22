@@ -51,6 +51,11 @@ test('search ranks by token overlap and forget removes by id', async () => {
   assert.equal(hits[0].score, 1);
   assert.equal(store.search('sao paulo')[0].text, 'Lives in São Paulo');
   assert.equal(store.search('', 2).length, 2);
+  // cached tokens follow edits: the old words stop matching, the new ones match
+  const pipoca = store.search('pipoca')[0];
+  await store.update(pipoca.id, { text: 'Has a cat named Byte' });
+  assert.equal(store.search('pipoca').length, 0);
+  assert.equal(store.search('byte')[0].id, pipoca.id);
   await store.forget(a.memory.id);
   assert.equal(store.memories.length, 2);
   await assert.rejects(store.forget(a.memory.id), { code: 'not_found' });

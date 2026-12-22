@@ -1,0 +1,23 @@
+name: SAST
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sast-${{ github.repository }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sast:
+    uses: juninmd/base-actions/.github/workflows/reusable-sast.yml@main
+    with:
+      fail-trufflehog: true
+      fail-trivy: true
+      fail-semgrep: true
+      fail-zizmor: false

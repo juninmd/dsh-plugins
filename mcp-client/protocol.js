@@ -14,6 +14,7 @@
  */
 
 import crypto from 'node:crypto';
+import { fetchWithDeadline } from './host-kit.js';
 
 export const SCOPE = 'mcp-client';
 export const SPEC_2026 = '2026-07-28';
@@ -25,6 +26,8 @@ export const EXT_UI = 'io.modelcontextprotocol/ui';
 export const MCP_APP_MIME = 'text/html;profile=mcp-app';
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
+/** ETag entries kept across all servers; `resources/read` keys grow with every distinct URI. */
+export const MAX_ETAG_ENTRIES = 256;
 export const CACHEABLE_METHODS = new Set([
   'tools/list',
   'resources/list',
@@ -41,12 +44,13 @@ export const TASK_STATUSES = new Set([
 ]);
 
 export class McpClientError extends Error {
-  constructor(code, message, { rpcCode = null, status = null } = {}) {
+  constructor(code, message, { rpcCode = null, status = null, reason } = {}) {
     super(message);
     this.name = 'McpClientError';
     this.code = code;
     this.rpcCode = rpcCode;
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -269,35 +273,15 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
       };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs);
-    const onAbort = () => controller.abort(signal.reason);
-    if (signal) {
-      if (signal.aborted) {
-        clearTimeout(timer);
-        throw new McpClientError('aborted', 'Request cancelled.');
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
-    }
-
-    let response;
-    try {
-      response = await fetchImpl(server.url, {
-        method: 'POST',
-        headers: buildHeaders(server, method, extraHeaders),
-        body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
-        signal: controller.signal,
-      });
-    } catch (error) {
-      if (controller.signal.aborted) {
-        if (signal && signal.aborted) throw new McpClientError('aborted', 'Request cancelled.');
-        throw new McpClientError('timeout', `MCP request timed out after ${timeoutMs}ms.`);
-      }
-      throw new McpClientError('network', error instanceof Error ? error.message : 'Network error.');
-    } finally {
-      clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', onAbort);
-    }
+    const headers = buildHeaders(server, method, extraHeaders);
+    const { response, text } = await fetchWithDeadline(server.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
+    }, { ErrorClass: McpClientError, timeoutMs, signal, fetchImpl }, async (response) => ({
+      response,
+      text: response.ok ? await response.text() : '',
+    }));
 
     const returnedSession = response.headers?.get?.('mcp-session-id');
     if (version === SPEC_2025 && returnedSession) {
@@ -305,6 +289,9 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     }
 
     if (response.status === 304 && cached) {
+      // Revalidated entries move to the back, so eviction drops the least recently used.
+      etagCache.delete(cacheKey);
+      etagCache.set(cacheKey, cached);
       return { result: cached.result, cached: true, etag: cached.etag };
     }
 
@@ -314,11 +301,13 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     if (response.status === 403) {
       throw new McpClientError('forbidden', 'MCP server denied access (403).', { status: 403 });
     }
+    if (response.status === 404 && version === SPEC_2025 && headers['mcp-session-id']) {
+      throw new McpClientError('session_expired', 'The MCP session expired.', { status: 404 });
+    }
     if (!response.ok) {
       throw new McpClientError('http_error', `MCP server returned HTTP ${response.status}.`, { status: response.status });
     }
 
-    const text = await response.text();
     const rpc = parseRpcBody(text, response.headers?.get?.('content-type'), id);
     if (rpc && rpc.error) {
       const rpcCode = typeof rpc.error.code === 'number' ? rpc.error.code : null;
@@ -331,7 +320,10 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
 
     const etag = response.headers?.get?.('etag') || null;
     if (cacheKey && etag) {
+      etagCache.delete(cacheKey);
       etagCache.set(cacheKey, { etag, result: rpc.result });
+      // Map keeps insertion order, so the first key is the least recently used.
+      if (etagCache.size > MAX_ETAG_ENTRIES) etagCache.delete(etagCache.keys().next().value);
     }
 
     return { result: rpc.result, cached: false, etag };
@@ -347,22 +339,28 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     }, { signal, skipCache: true });
     // Best-effort initialized notification for legacy servers.
     try {
-      await fetchImpl(server.url, {
+      await fetchWithDeadline(server.url, {
         method: 'POST',
         headers: buildHeaders(server, null),
         body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }),
-        signal,
-      });
+      }, { ErrorClass: McpClientError, timeoutMs, signal, fetchImpl }, () => undefined);
     } catch {
       // Non-fatal on stateless/tolerant legacy endpoints.
     }
   }
 
   async function call(server, method, params = {}, options = {}) {
-    if (server.protocolVersion === SPEC_2025 && method !== 'initialize') {
+    if (server.protocolVersion !== SPEC_2025 || method === 'initialize') return rawRpc(server, method, params, options);
+    await ensureLegacySession(server, options.signal);
+    try {
+      return await rawRpc(server, method, params, options);
+    } catch (error) {
+      if (!(error instanceof McpClientError) || error.code !== 'session_expired') throw error;
+      // Streamable HTTP: a 404 for a session id means the client must start a new session.
+      legacySessions.delete(server.id);
       await ensureLegacySession(server, options.signal);
+      return rawRpc(server, method, params, options);
     }
-    return rawRpc(server, method, params, options);
   }
 
   async function listTools(server, options = {}) {

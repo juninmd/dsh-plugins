@@ -50,4 +50,13 @@ Fifth run (same day, bot settings and sidebar):
 - In a chat, `CALL agent_create`, `agent_update`, and `agent_delete` created Nova in the sidebar, made Byte formal, and deleted "Byte (2)".
 - The Compact and Grid layouts restyle the native sidebar live, and Standard restores it.
 
+Sixth run (2026-12-21, QA pass): see [docs/qa-2026-12-21.md](../docs/qa-2026-12-21.md).
+
+Seventh run (2026-12-21, shared kit), pt-BR, light and dark, against local MCP and GitHub fakes:
+- MCP: added three servers, edited one without retyping its token, removed one after confirming, ran a tool, a Task, and an MCP App. A stopped server reads "O servidor recusou a conexão".
+- Pull requests: a bad token is refused in the form, a good one lists both tabs. A2UI: the edited form value reached `a2ui_actions` in the chat.
+- `mcp_servers`, `pr_dashboard`, `memory_remember`, and `a2ui_actions` answered through the agent loop. Arrow keys and End move between tabs.
+
+Eighth run (2026-12-22, plugin index), from an empty profile: added this repository's branch as an index source, installed and enabled the four plugins from **Discover** without a terminal, and opened every panel.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

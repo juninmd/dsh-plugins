@@ -116,3 +116,71 @@ test('A2UI store supports v0.9.1/v1.0 lifecycle, renderer functions, and actions
   store.applyMessage({ version: 'v1.0', deleteSurface: { surfaceId: 'card-1' } });
   assert.equal(store.listSurfaces().length, 0);
 });
+
+test('pointer updates copy only the touched path and never mutate the input', () => {
+  const model = { rows: [{ id: 1 }, { id: 2 }], form: { name: 'a', tags: ['x'] } };
+  const before = structuredClone(model);
+  const next = setPointer(model, '/form/name', 'b');
+  assert.deepEqual(model, before);
+  assert.equal(next.form.name, 'b');
+  assert.equal(next.rows, model.rows);
+  assert.notEqual(next.form, model.form);
+  const nested = setPointer(model, '/rows/0/id', 9);
+  assert.equal(nested.rows[0].id, 9);
+  assert.equal(model.rows[0].id, 1);
+  assert.equal(nested.rows[1], model.rows[1]);
+  const appended = setPointer(model, '/rows/-', { id: 3 });
+  assert.equal(appended.rows.length, 3);
+  assert.equal(model.rows.length, 2);
+  const removed = deletePointer(model, '/rows/0');
+  assert.deepEqual(removed.rows, [{ id: 2 }]);
+  assert.deepEqual(model, before);
+  assert.equal(deletePointer(model, '/missing/path'), model);
+  assert.throws(() => deletePointer(model, '/constructor'), A2UIProtocolError);
+});
+
+test('component limit counts only new ids and summaries skip the data model', () => {
+  const store = createA2UIStore();
+  const comps = (from, to) => Array.from({ length: to - from }, (_, i) => ({ id: `c${from + i}`, component: 'Text', text: 'x' }));
+  store.applyMessage({ createSurface: { surfaceId: 's', dataModel: { big: [1, 2, 3] } } });
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: comps(0, 500) } });
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: comps(0, 10) } });
+  assert.throws(
+    () => store.applyMessage({ updateComponents: { surfaceId: 's', components: comps(500, 501) } }),
+    (error) => error.code === 'component_limit',
+  );
+  assert.deepEqual(store.listSurfaceSummaries(), [{ surfaceId: 's', version: 'v1.0', title: 's', componentCount: 500 }]);
+});
+
+test('updateComponents is all-or-nothing: one bad component leaves the surface untouched', () => {
+  const store = createA2UIStore();
+  store.applyMessage({ createSurface: { surfaceId: 's' } });
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'v1' }] } });
+  assert.throws(() => store.applyMessage({ updateComponents: { surfaceId: 's', components: [
+    { id: 'root', component: 'Text', text: 'v2' },
+    { id: 'evil', component: 'Script' },
+  ] } }), A2UIProtocolError);
+  const [surface] = store.listSurfaces();
+  assert.equal(surface.components.length, 1);
+  assert.equal(surface.components[0].text, 'v1');
+  assert.throws(() => store.applyMessage({ updateComponents: { surfaceId: 'ghost', components: 'nope' } }), A2UIProtocolError);
+  assert.equal(store.listSurfaces().length, 1, 'a rejected update does not create a surface');
+});
+
+test('a data model write cannot grow an array to a huge sparse length', () => {
+  assert.throws(() => setPointer({ items: [] }, '/items/100000000', 1), A2UIProtocolError);
+  assert.throws(() => setPointer({}, '/items/5000000/name', 'x'), A2UIProtocolError);
+  assert.deepEqual(setPointer({ items: ['a'] }, '/items/1', 'b'), { items: ['a', 'b'] });
+  assert.deepEqual(setPointer({ items: ['a'] }, '/items/-', 'b'), { items: ['a', 'b'] });
+});
+
+test('actions get unique ids and carry the form values the user typed', () => {
+  const store = createA2UIStore({ now: () => '2026-12-21T00:00:00.000Z' });
+  store.applyMessage({ createSurface: { surfaceId: 's', dataModel: { notes: '' } } });
+  const first = store.recordAction({ surfaceId: 's', name: 'approve', dataModel: { notes: 'after 10pm' } });
+  store.getActions({ drain: true });
+  const second = store.recordAction({ surfaceId: 's', name: 'reject' });
+  assert.notEqual(first.id, second.id);
+  assert.deepEqual(first.dataModel, { notes: 'after 10pm' });
+  assert.deepEqual(second.dataModel, { notes: 'after 10pm' });
+});

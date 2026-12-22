@@ -1,0 +1,13 @@
+{
+  "name": "dsh-plugins",
+  "private": true,
+  "description": "DeepSeek Harness plugin collection; each folder is a standalone plugin package.",
+  "type": "module",
+  "engines": { "node": ">=20.3" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs */test/*.test.mjs",
+    "sync": "node scripts/sync-shared.mjs",
+    "release-index": "node scripts/build-index.mjs",
+    "bench": "node bench/run.mjs"
+  }
+}

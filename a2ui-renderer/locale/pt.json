@@ -1,6 +1,6 @@
 {
-  "plugin": {
-    "name": "Superfícies A2UI",
-    "description": "Renderize interfaces interativas geradas por agentes (A2UI v0.9/v0.9.1 e v1.0) com segurança: cards, formulários, listas e aprovações."
+  "meta": {
+    "title": "Superfícies A2UI",
+    "description": "Mostra cards, formulários, listas e aprovações montados pelo agente (A2UI v0.9 a v1.0) e devolve suas respostas a ele."
   }
 }

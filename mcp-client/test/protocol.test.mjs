@@ -6,6 +6,7 @@ import {
   MCP_APP_MIME,
   McpClientError,
   SPEC_2025,
+  MAX_ETAG_ENTRIES,
   SPEC_2026,
   createMcpClient,
   extractToolUiUri,
@@ -172,4 +173,89 @@ test('MCP Apps helpers validate ui:// URI and text/html;profile=mcp-app MIME typ
   assert.equal(valid.html, '<h1>Hi</h1>');
   assert.throws(() => validateUiResource('https://evil.com', { mimeType: MCP_APP_MIME, text: '<h1>Hi</h1>' }), McpClientError);
   assert.throws(() => validateUiResource('ui://x/y.html', { mimeType: 'text/html', text: '<h1>Hi</h1>' }), McpClientError);
+});
+
+test('ETag cache stays bounded and evicts the least recently used entry', async () => {
+  const conditional = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (init.headers['if-none-match']) {
+      conditional.push(body.params.uri);
+      return new Response(null, { status: 304 });
+    }
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { contents: [] } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', etag: `"${body.params.uri}"` },
+    });
+  };
+  const client = createMcpClient({ fetchImpl });
+  const server = { id: 'srv', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026 };
+  for (let i = 0; i < MAX_ETAG_ENTRIES; i += 1) await client.readResource(server, `res://item/${i}`);
+  assert.deepEqual(conditional, []);
+  // a 304 revalidation marks item/0 as recently used, so the next insert evicts item/1 instead
+  await client.readResource(server, 'res://item/0');
+  await client.readResource(server, `res://item/${MAX_ETAG_ENTRIES}`);
+  await client.readResource(server, 'res://item/1');
+  await client.readResource(server, 'res://item/0');
+  assert.deepEqual(conditional, ['res://item/0', 'res://item/0']);
+});
+
+test('the request timeout also covers a response body that never finishes', async () => {
+  const fetchImpl = async (_url, init) => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(': keepalive\n\n'));
+      init.signal.addEventListener('abort', () => controller.error(init.signal.reason));
+    },
+  }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  const client = createMcpClient({ fetchImpl, timeoutMs: 50 });
+  const server = { id: 's1', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026, extensions: {} };
+  await assert.rejects(client.listTools(server), (error) => error instanceof McpClientError && error.code === 'timeout');
+});
+
+test('legacy 2025-11-25 starts a new session when the server answers 404 for an expired one', async () => {
+  const live = new Set();
+  let next = 0;
+  const seen = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    const session = init.headers['mcp-session-id'];
+    seen.push(`${body.method}:${session ?? '-'}`);
+    if (body.method === 'initialize') {
+      const id = `s${++next}`;
+      live.add(id);
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: {} }), {
+        status: 200, headers: { 'content-type': 'application/json', 'mcp-session-id': id },
+      });
+    }
+    if (!live.has(session)) return new Response('{}', { status: 404 });
+    if (body.id === undefined) return new Response(null, { status: 202 });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { tools: [{ name: 'echo' }] } }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  const client = createMcpClient({ fetchImpl });
+  const server = { id: 'legacy', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2025, extensions: {} };
+  assert.equal((await client.listTools(server)).tools.length, 1);
+  live.clear(); // the server restarted and forgot every session
+  assert.equal((await client.listTools(server)).tools.length, 1);
+  assert.deepEqual(seen.filter((entry) => entry.startsWith('tools/list')), ['tools/list:s1', 'tools/list:s1', 'tools/list:s2']);
+});
+
+test('a legacy server that never answers the initialized notification does not hang the call', async () => {
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.id === undefined) {
+      return new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason)));
+    }
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { tools: [{ name: 'echo' }] } }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  const client = createMcpClient({ fetchImpl, timeoutMs: 50 });
+  const server = { id: 'legacy', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2025, extensions: {} };
+  const outcome = await Promise.race([
+    client.listTools(server),
+    new Promise((resolve) => setTimeout(resolve, 2000, 'hung')),
+  ]);
+  assert.equal(outcome.tools?.length, 1);
 });

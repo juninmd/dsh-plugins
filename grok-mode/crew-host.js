@@ -12,6 +12,7 @@ import {
   CONFLICT_MODES, SIDEBAR_LAYOUTS, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
   readProfiles,
 } from './crew.js';
+import { createHostKit } from './host-kit.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
 const TICK_MS = 30_000;
@@ -20,14 +21,8 @@ function sessionIdOf(source) {
   return source?.agent?.session?.id ?? source?.agent?.id ?? null;
 }
 
-function json(value) {
-  return JSON.stringify(value);
-}
-
-const textOutput = {
-  schema: { type: 'string' },
-  render: (_args, value) => [{ type: 'text', text: value }],
-};
+/** Session and store failures reach the model as they are, so it can tell the user what went wrong. */
+const toolError = (error) => ({ code: error.code ?? 'internal_error', message: error.message });
 
 /** Public view of the crew for the panel; bindings stay on the Host. */
 export function publicCrew(crew, { schedulerReady }) {
@@ -50,6 +45,7 @@ export function publicCrew(crew, { schedulerReady }) {
  */
 export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   const ops = createCrewOps(now);
+  const kit = createHostKit(ctx, { plugin: 'grok-mode', toolError });
   let sessions = null;
   const running = new Set();
 
@@ -215,37 +211,27 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
 
   /* ---------- tools ---------- */
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_routine_create',
     description: 'Create a recurring routine for the agent persona bound to this session (see "You are <name>" in the system prompt). '
       + 'At the given local time on the given weekdays the harness sends `prompt` to this agent\'s chat, like a daily briefing. '
       + 'Use when the user asks for something recurring ("every morning at 8, summarize the news").',
-    parameters: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', description: 'Short name shown in the agent profile, in the user\'s language.' },
-        time: { type: 'string', description: 'Local time, 24h HH:MM.' },
-        prompt: { type: 'string', description: 'What the agent should do each time, written as an instruction to itself.' },
-        days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'Weekdays, 0 = Sunday. Omit for every day.' },
-        agent: { type: 'string', description: 'Another agent\'s name or id. Omit for the agent of this session.' },
-      },
-      required: ['title', 'time', 'prompt'],
-      additionalProperties: false,
+    properties: {
+      title: { type: 'string', description: 'Short name shown in the agent profile, in the user\'s language.' },
+      time: { type: 'string', description: 'Local time, 24h HH:MM.' },
+      prompt: { type: 'string', description: 'What the agent should do each time, written as an instruction to itself.' },
+      days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'Weekdays, 0 = Sunday. Omit for every day.' },
+      agent: { type: 'string', description: 'Another agent\'s name or id. Omit for the agent of this session.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
+    required: ['title', 'time', 'prompt'],
     async execute(args, exec) {
-      try {
-        const agent = args.agent ? ops.find(store.crew, args.agent) : ops.agentForSession(store.crew, sessionIdOf(exec));
-        if (!agent) throw new CrewError('bad_request', args.agent ? `No agent named "${args.agent}".` : 'This session is not bound to an agent. Ask the user to pick one with /agent <name>.');
-        const { agent: _ref, ...routineArgs } = args;
-        const routine = await store.mutateCrew((crew) => ops.addRoutine(crew, agent.id, routineArgs));
-        return json({ ok: true, agent: agent.name, routine });
-      } catch (error) {
-        return json({ ok: false, error: { code: error.code ?? 'internal', message: error.message } });
-      }
+      const agent = args.agent ? ops.find(store.crew, args.agent) : ops.agentForSession(store.crew, sessionIdOf(exec));
+      if (!agent) throw new CrewError('bad_request', args.agent ? `No agent named "${args.agent}".` : 'This session is not bound to an agent. Ask the user to pick one with /agent <name>.');
+      const { agent: _ref, ...routineArgs } = args;
+      const routine = await store.mutateCrew((crew) => ops.addRoutine(crew, agent.id, routineArgs));
+      return { ok: true, agent: agent.name, routine };
     },
-  }), 'grok-mode: agent_routine_create tool');
+  });
 
   function summary(agent) {
     return {
@@ -260,14 +246,6 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
     const agent = value !== '' ? ops.find(store.crew, value) : ops.agentForSession(store.crew, sessionIdOf(exec));
     if (!agent) throw new CrewError('not_found', value ? `No agent named "${value}". Call agent_list to see them.` : 'Name the agent; this session is not bound to one.');
     return agent;
-  }
-
-  async function toolRun(fn) {
-    try {
-      return json({ ok: true, ...(await fn()) });
-    } catch (error) {
-      return json({ ok: false, error: { code: error.code ?? 'internal', message: error.message } });
-    }
   }
 
   const avatarSchema = {
@@ -288,115 +266,84 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
     avatar: avatarSchema,
   };
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_list',
     description: 'List the user\'s grok-mode agents (bots shown in the sidebar) with their role, mode, style, avatar, and routines.',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
-    output: textOutput,
-    isConcurrencySafe: () => true,
+    concurrent: true,
     async execute(_args, exec) {
       const current = ops.agentForSession(store.crew, sessionIdOf(exec));
-      return json({ ok: true, count: store.crew.agents.length, max: MAX_AGENTS, currentAgent: current ? current.name : null, agents: store.crew.agents.map(summary) });
+      return { ok: true, count: store.crew.agents.length, max: MAX_AGENTS, currentAgent: current ? current.name : null, agents: store.crew.agents.map(summary) };
     },
-  }), 'grok-mode: agent_list tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_create',
     description: 'Create a new grok-mode agent (a bot with its own name, personality, avatar, and voice that appears in the sidebar). '
       + 'Use when the user asks for a new bot or assistant persona. Pick a fitting avatar if the user did not specify one.',
-    parameters: {
-      type: 'object',
-      properties: { name: { type: 'string', description: 'Unique name (max 40 chars).' }, ...identityProps },
-      required: ['name'],
-      additionalProperties: false,
-    },
-    output: textOutput,
-    isConcurrencySafe: () => false,
-    execute: (args) => toolRun(async () => ({ agent: summary(await store.mutateCrew((crew) => ops.create(crew, args))) })),
-  }), 'grok-mode: agent_create tool');
+    properties: { name: { type: 'string', description: 'Unique name (max 40 chars).' }, ...identityProps },
+    required: ['name'],
+    execute: async (args) => ({ ok: true, agent: summary(await store.mutateCrew((crew) => ops.create(crew, args))) }),
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_update',
     description: 'Change an existing grok-mode agent: rename it or change its role, personality, mode, style, voice, or avatar. '
       + 'Omit `agent` to change the agent bound to this session. Only the fields you pass change.',
-    parameters: {
-      type: 'object',
-      properties: {
-        agent: { type: 'string', description: 'Agent name or id. Omit for the agent of this session.' },
-        name: { type: 'string', description: 'New name.' },
-        ...identityProps,
-      },
-      additionalProperties: false,
+    properties: {
+      agent: { type: 'string', description: 'Agent name or id. Omit for the agent of this session.' },
+      name: { type: 'string', description: 'New name.' },
+      ...identityProps,
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
-    execute: (args, exec) => toolRun(async () => {
-      const { agent: ref, ...patch } = args ?? {};
+    async execute(args, exec) {
+      const { agent: ref, ...patch } = args;
       const target = resolveAgent(ref, exec);
-      return { agent: summary(await store.mutateCrew((crew) => ops.update(crew, target.id, patch))) };
-    }),
-  }), 'grok-mode: agent_update tool');
+      return { ok: true, agent: summary(await store.mutateCrew((crew) => ops.update(crew, target.id, patch))) };
+    },
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_delete',
     description: 'Delete a grok-mode agent and its routines. Its chats stay, without the persona. '
       + 'Only when the user explicitly asks to delete that agent; set confirm to true to show they did.',
-    parameters: {
-      type: 'object',
-      properties: {
-        agent: { type: 'string', description: 'Agent name or id.' },
-        confirm: { type: 'boolean', description: 'Must be true: the user explicitly asked to delete this agent.' },
-      },
-      required: ['agent', 'confirm'],
-      additionalProperties: false,
+    properties: {
+      agent: { type: 'string', description: 'Agent name or id.' },
+      confirm: { type: 'boolean', description: 'Must be true: the user explicitly asked to delete this agent.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
-    execute: (args, exec) => toolRun(async () => {
-      if (args?.confirm !== true) throw new CrewError('bad_request', 'Ask the user to confirm, then call again with confirm: true.');
+    required: ['agent', 'confirm'],
+    async execute(args, exec) {
+      if (args.confirm !== true) throw new CrewError('bad_request', 'Ask the user to confirm, then call again with confirm: true.');
       const target = resolveAgent(args.agent, exec);
       await store.mutateCrew((crew) => { ops.remove(crew, target.id); });
-      return { deleted: target.name };
-    }),
-  }), 'grok-mode: agent_delete tool');
+      return { ok: true, deleted: target.name };
+    },
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_export',
     description: 'Export agent profiles (identity, personality, avatar, voice, routines) as portable JSON the user can save or share. Omit `agents` to export all.',
-    parameters: {
-      type: 'object',
-      properties: { agents: { type: 'array', items: { type: 'string' }, description: 'Agent names or ids.' } },
-      additionalProperties: false,
+    properties: { agents: { type: 'array', items: { type: 'string' }, description: 'Agent names or ids.' } },
+    concurrent: true,
+    async execute(args, exec) {
+      const list = Array.isArray(args.agents) && args.agents.length > 0 ? args.agents.map((ref) => resolveAgent(ref, exec)) : store.crew.agents;
+      return { ok: true, profiles: exportProfiles(list, now()) };
     },
-    output: textOutput,
-    isConcurrencySafe: () => true,
-    execute: (args, exec) => toolRun(async () => {
-      const list = Array.isArray(args?.agents) && args.agents.length > 0 ? args.agents.map((ref) => resolveAgent(ref, exec)) : store.crew.agents;
-      return { profiles: exportProfiles(list, now()) };
-    }),
-  }), 'grok-mode: agent_export tool');
+  });
 
-  ctx.effect(() => ctx.tools.register({
+  kit.tool({
     name: 'agent_import',
     description: 'Import agent profiles from JSON (the format agent_export produces, an array of profiles, or one profile). '
       + 'Routines arrive paused. Name conflicts are renamed by default.',
-    parameters: {
-      type: 'object',
-      properties: {
-        profiles: { type: 'string', description: 'The JSON text.' },
-        onConflict: { type: 'string', enum: CONFLICT_MODES, description: 'rename (default), replace, or skip agents whose name exists.' },
-      },
-      required: ['profiles'],
-      additionalProperties: false,
+    properties: {
+      profiles: { type: 'string', description: 'The JSON text.' },
+      onConflict: { type: 'string', enum: CONFLICT_MODES, description: 'rename (default), replace, or skip agents whose name exists.' },
     },
-    output: textOutput,
-    isConcurrencySafe: () => false,
-    execute: (args) => toolRun(async () => {
+    required: ['profiles'],
+    async execute(args) {
       const profiles = readProfiles(args.profiles);
       const report = await store.mutateCrew((crew) => ops.importProfiles(crew, profiles, { onConflict: args.onConflict ?? 'rename' }));
-      return { created: report.created, renamed: report.renamed, replaced: report.replaced, skipped: report.skipped };
-    }),
-  }), 'grok-mode: agent_import tool');
+      return { ok: true, created: report.created, renamed: report.renamed, replaced: report.replaced, skipped: report.skipped };
+    },
+  });
 
   /* ---------- commands ---------- */
 

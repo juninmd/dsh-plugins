@@ -12,6 +12,10 @@
  * All data binding uses RFC 6901 JSON Pointers with prototype-pollution guards.
  */
 
+import { A2UIProtocolError, deletePointer, isPlainObject, sanitizeUrl, setPointer } from './pointer.js';
+
+export * from './pointer.js';
+
 export const SUPPORTED_VERSIONS = ['v0.9', 'v0.9.1', 'v1.0'];
 export const DEFAULT_VERSION = 'v1.0';
 export const DEFAULT_CATALOG_ID = 'https://a2ui.org/specification/v1_0/standard_catalog_definition.json';
@@ -39,165 +43,7 @@ export const ALLOWED_COMPONENTS = new Set([
   'ProgressBar',
 ]);
 
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const A2UI_TAG_PATTERN = /<a2ui-json>\s*([\s\S]*?)\s*<\/a2ui-json>/gi;
-
-export class A2UIProtocolError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.name = 'A2UIProtocolError';
-    this.code = code;
-  }
-}
-
-export function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-export function sanitizeUrl(raw) {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Decode an RFC 6901 JSON Pointer into safe path segments.
- * Returns [] for "" or "/".
- */
-export function parsePointer(pointer) {
-  if (pointer === undefined || pointer === null || pointer === '' || pointer === '/') {
-    return [];
-  }
-  if (typeof pointer !== 'string' || !pointer.startsWith('/')) {
-    throw new A2UIProtocolError('invalid_pointer', `Invalid JSON Pointer: ${String(pointer)}`);
-  }
-  const rawSegments = pointer.slice(1).split('/');
-  const segments = [];
-  for (const segment of rawSegments) {
-    const decoded = segment.replace(/~1/g, '/').replace(/~0/g, '~');
-    if (FORBIDDEN_KEYS.has(decoded)) {
-      throw new A2UIProtocolError('forbidden_key', `Forbidden JSON Pointer segment: ${decoded}`);
-    }
-    segments.push(decoded);
-  }
-  return segments;
-}
-
-export function getPointer(model, pointer) {
-  const segments = parsePointer(pointer);
-  let cursor = model;
-  for (const segment of segments) {
-    if (Array.isArray(cursor)) {
-      if (!/^\d+$/.test(segment)) return undefined;
-      cursor = cursor[Number(segment)];
-    } else if (isPlainObject(cursor)) {
-      if (!Object.prototype.hasOwnProperty.call(cursor, segment)) return undefined;
-      cursor = cursor[segment];
-    } else {
-      return undefined;
-    }
-  }
-  return cursor;
-}
-
-export function setPointer(model, pointer, value) {
-  const segments = parsePointer(pointer);
-  if (segments.length === 0) {
-    return isPlainObject(value) ? structuredClone(value) : { value: structuredClone(value) };
-  }
-  const root = isPlainObject(model) ? structuredClone(model) : {};
-  let cursor = root;
-  for (let i = 0; i < segments.length - 1; i += 1) {
-    const key = segments[i];
-    const nextKey = segments[i + 1];
-    if (Array.isArray(cursor)) {
-      const idx = Number(key);
-      if (!Number.isInteger(idx) || idx < 0) {
-        throw new A2UIProtocolError('invalid_pointer', `Invalid array index: ${key}`);
-      }
-      if (cursor[idx] === undefined || typeof cursor[idx] !== 'object' || cursor[idx] === null) {
-        cursor[idx] = /^\d+$/.test(nextKey) ? [] : {};
-      }
-      cursor = cursor[idx];
-    } else {
-      if (!Object.prototype.hasOwnProperty.call(cursor, key)
-        || cursor[key] === null
-        || typeof cursor[key] !== 'object') {
-        cursor[key] = /^\d+$/.test(nextKey) ? [] : {};
-      }
-      cursor = cursor[key];
-    }
-  }
-  const last = segments[segments.length - 1];
-  if (Array.isArray(cursor)) {
-    if (last === '-') {
-      cursor.push(structuredClone(value));
-    } else if (/^\d+$/.test(last)) {
-      cursor[Number(last)] = structuredClone(value);
-    } else {
-      throw new A2UIProtocolError('invalid_pointer', `Invalid array index: ${last}`);
-    }
-  } else {
-    cursor[last] = structuredClone(value);
-  }
-  return root;
-}
-
-export function deletePointer(model, pointer) {
-  const segments = parsePointer(pointer);
-  if (segments.length === 0) return {};
-  if (!isPlainObject(model)) return {};
-  const root = structuredClone(model);
-  let cursor = root;
-  for (let i = 0; i < segments.length - 1; i += 1) {
-    const key = segments[i];
-    if (Array.isArray(cursor)) {
-      if (!/^\d+$/.test(key)) return root;
-      cursor = cursor[Number(key)];
-    } else if (isPlainObject(cursor) && Object.prototype.hasOwnProperty.call(cursor, key)) {
-      cursor = cursor[key];
-    } else {
-      return root;
-    }
-  }
-  const last = segments[segments.length - 1];
-  if (Array.isArray(cursor) && /^\d+$/.test(last)) {
-    cursor.splice(Number(last), 1);
-  } else if (isPlainObject(cursor)) {
-    delete cursor[last];
-  }
-  return root;
-}
-
-/**
- * Resolve a dynamic binding (`{ path: "/..." }`) or literal value.
- */
-export function resolveValue(dataModel, binding, fallback = undefined) {
-  if (binding === undefined || binding === null) return fallback;
-  if (isPlainObject(binding) && typeof binding.path === 'string') {
-    const resolved = getPointer(dataModel, binding.path);
-    return resolved === undefined ? fallback : resolved;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalString')) {
-    return binding.literalString;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalNumber')) {
-    return binding.literalNumber;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalBoolean')) {
-    return binding.literalBoolean;
-  }
-  return binding;
-}
 
 /**
  * Parse A2UI messages from an object, array, JSON string, JSONL stream,
@@ -352,6 +198,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
   const surfaces = new Map();
   const actions = [];
   const functionResponses = [];
+  let actionSeq = 0;
 
   function serializeSurface(surface) {
     return {
@@ -413,7 +260,17 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
 
     if (type === 'updateComponents') {
       const surfaceId = requireSurfaceId(payload, type);
+      if (!Array.isArray(payload.components)) {
+        throw new A2UIProtocolError('invalid_components', 'updateComponents.components must be an array.');
+      }
+      // Validate the whole batch first so a bad component leaves the surface untouched.
+      const incoming = payload.components.map(normalizeComponent);
       let surface = surfaces.get(surfaceId);
+      const known = new Set(Object.keys(surface ? surface.components : {}));
+      for (const comp of incoming) known.add(comp.id);
+      if (known.size > MAX_COMPONENTS_PER_SURFACE) {
+        throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+      }
       if (!surface) {
         if (surfaces.size >= MAX_SURFACES) {
           throw new A2UIProtocolError('surface_limit', `Maximum of ${MAX_SURFACES} active surfaces reached.`);
@@ -432,17 +289,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         };
         surfaces.set(surfaceId, surface);
       }
-      if (!Array.isArray(payload.components)) {
-        throw new A2UIProtocolError('invalid_components', 'updateComponents.components must be an array.');
-      }
-      for (const raw of payload.components) {
-        const comp = normalizeComponent(raw);
-        const alreadyExists = Object.prototype.hasOwnProperty.call(surface.components, comp.id);
-        if (!alreadyExists && Object.keys(surface.components).length >= MAX_COMPONENTS_PER_SURFACE) {
-          throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
-        }
-        surface.components[comp.id] = comp;
-      }
+      for (const comp of incoming) surface.components[comp.id] = comp;
       if (typeof payload.rootId === 'string' && payload.rootId.trim() !== '') {
         surface.rootId = payload.rootId.trim();
       } else if (!surface.components[surface.rootId]) {
@@ -560,11 +407,13 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       surface.updatedAt = now();
     }
     const action = {
-      id: `act-${Date.now()}-${actions.length + 1}`,
+      id: `act-${Date.now()}-${++actionSeq}`,
       surfaceId,
       name,
       sourceComponentId: typeof rawAction.sourceComponentId === 'string' ? rawAction.sourceComponentId : null,
       context: isPlainObject(rawAction.context) ? structuredClone(rawAction.context) : {},
+      // What the form held when the user acted, so typed values reach the agent without explicit bindings.
+      dataModel: surface ? structuredClone(surface.dataModel) : null,
       timestamp: now(),
     };
     actions.push(action);
@@ -574,6 +423,16 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
 
   function listSurfaces() {
     return [...surfaces.values()].map(serializeSurface);
+  }
+
+  /** Surface headers without components or data model, for callers that only need counts. */
+  function listSurfaceSummaries() {
+    return [...surfaces.values()].map((s) => ({
+      surfaceId: s.surfaceId,
+      version: s.version,
+      title: s.title,
+      componentCount: Object.keys(s.components).length,
+    }));
   }
 
   function getActions({ drain = false } = {}) {
@@ -593,6 +452,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     applyBatch,
     recordAction,
     listSurfaces,
+    listSurfaceSummaries,
     getActions,
     clear,
   };

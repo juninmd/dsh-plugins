@@ -28,7 +28,7 @@ Tokens are validated against the provider when a server is added or its token/UR
 
 - The Host queries the provider APIs on demand: when the panel loads, when you press **Refresh**, and when the agent calls the `pr_dashboard` tool. Results are cached for 60 seconds; **Refresh** bypasses the cache.
 - At most 300 items are fetched per server in each list (three pages of 100). A note appears when a server has more. With several servers, each list can therefore contain more than 300 rows in total.
-- One account is supported per server. Use **Edit** on the server to replace its token; changing the token may change the account.
+- One account is supported per server. Use **Edit** on the server to replace its token; changing the token may change the account. A saved token is reused only on the same server address (scheme, host, and port); moving a server to another address requires entering a token again, so a token is never sent to a server it was not issued for.
 - The panel does not push notifications or update by itself; it refreshes on open and on demand.
 - Provider calls go directly from the Host to the configured server URL. A server certificate that the Host cannot verify makes the connection fail; the error is reported beside the server name.
 - When the plugin is disabled, the panel disappears and the Host stops answering its routes. Saved server records remain in the credentials store until removed; the panel does not read them while disabled.
@@ -39,4 +39,4 @@ Tokens are validated against the provider when a server is added or its token/UR
 - **401 / token refused** — check the token and its scopes. GitHub fine-grained tokens must be able to read pull requests; GitLab tokens need `read_api`.
 - **404** — the server URL is probably wrong. Enter the web URL (not an API URL); a path prefix is supported for GitLab installations under a relative URL root.
 - **403** — the token lacks permission for a repository, or the provider rate limit was reached.
-- **Certificate / network errors** — the server is unreachable from the Host or uses a certificate it cannot verify.
+- **Certificate / network errors** — the message says whether the name was not found, the connection was refused or closed, or the certificate could not be verified by the Host.

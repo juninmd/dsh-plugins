@@ -1,6 +1,6 @@
 {
-  "plugin": {
-    "name": "MCP Client (2026-07-28)",
-    "description": "Connect stateless MCP 2026-07-28 (and legacy 2025-11-25) servers with Tasks (SEP-2663) and sandboxed MCP Apps (SEP-1865)."
+  "meta": {
+    "title": "MCP Client",
+    "description": "Connects MCP servers (2026-07-28 and 2025-11-25) and runs their tools, long-running Tasks, and sandboxed MCP Apps."
   }
 }

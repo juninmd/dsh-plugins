@@ -1,8 +1,9 @@
 {
   "name": "@local/grok-mode",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20.3", "dsh": ">=0.2.2" },
   "description": "Grok-style experience for DeepSeek Harness: your own agents with personality, avatars, routines and voice in the sidebar, witty personality modes (Grok, Fun, DeepSearch), long-term memory across sessions, and slash commands.",
   "exports": {
     ".": "./index.js",
@@ -12,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "host-kit.js",
     "personas.js",
     "store.js",
     "crew.js",
