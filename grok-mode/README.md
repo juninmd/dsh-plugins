@@ -13,7 +13,7 @@ Click an agent to open its profile:
 - **Chat** opens the agent's own session (created on first use, titled with its name, in your first workspace). **New chat** starts another one. Typing in **Message …** or clicking a **suggestion** sends it to that session and opens it.
 - The profile opens with a hero card tinted in the agent's color, an "online" presence dot, and the agent's mode and chats.
 - **Conversation** shows the agent's latest reply as a chat bubble, with **Listen** to hear it in the agent's voice, a rounded composer, and suggestion cards.
-- **Routines** run a prompt in the agent's chat at a local time on chosen weekdays (for example "Daily summary: news and AI, every day at 08:00"). Each one has an on/off switch, **Run now**, and delete. The agent can also create one when you ask for something recurring (`agent_routine_create`).
+- **Routines** run a prompt in the agent's chat at a local time. A routine repeats weekly on chosen weekdays, monthly on one day (short months use their last day), or once on a date and then pauses. Each one has an on/off switch, **Run now**, delete, and the result of its last run (running, done, or failed). The agent can also create and manage routines when you ask in the chat (`agent_routine_create`, `agent_routine_update`).
 - **Voice** picks one of the browser's speech-synthesis voices for the agent.
 - **Edit** changes the name, role, personality text, mode, response style, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
 
@@ -43,6 +43,24 @@ Three starter agents are created on first use (Mika, generalist with an 08:00 da
 The replies in these screenshots come from the homologation's scripted model. It answers in character and lists what reached the prompt (persona, conversation rules, time and team), so the real tone comes from the model you configure.
 
 ![Profile in English](../docs/evidence/grok-mode/agents-profile-en.png)
+
+## Working like Grok Bot
+
+Version 1.3.0 brings the agents closer to xAI's Grok Bot ([how it works](https://docs.grok.com/grok-bot/how-grok-bot-works)):
+
+- **Each agent has its own memory.** In an agent's chat, `memory_remember` saves to that agent by default. Facts every agent should know, such as your name and time zone, are saved with `scope: "shared"`. A plain chat sees only shared memories. The Memory tab shows who sees each memory and can move it. Deleting an agent deletes its own memories.
+- **Live status in the sidebar.** Each agent row shows **working…**, **needs your OK**, **new reply**, or **stopped with an error**. The status comes from the harness's own session status table (`uiSession.sessionStatus`).
+- **Notifications.** **Appearance > Notifications** sends a browser notification when an agent finishes, fails, or needs your OK while you are in another tab or window. The notification quotes the reply.
+- **Primary agent and hand-offs.** One agent is the primary (⭐): your first contact, told that it coordinates the team. Any agent can hand a task to a teammate with `agent_message`; the teammate works on it in its own chat, which starts with `↪ Name: …`. A guard allows 8 hand-offs every 10 minutes, so agents cannot pass work back and forth forever.
+- **Pin and hide.** Pinned agents sit at the top of the sidebar, after the primary. Hidden agents leave the sidebar but keep working; show them again from the Agents tab.
+
+| Hand-off: Radar working on Mika's request | Notifications and the new reply in the sidebar |
+|---|---|
+| ![Hand-off](../docs/evidence/grok-mode/handoff-working-pt.png) | ![Notifications](../docs/evidence/grok-mode/notify-pt.png) |
+
+| Profile with its own memory and routine history | Who sees each memory |
+|---|---|
+| ![Profile](../docs/evidence/grok-mode/profile-memory-pt.png) | ![Memory](../docs/evidence/grok-mode/memory-owner-pt.png) |
 
 ## Bot settings, import and export
 
@@ -131,7 +149,9 @@ Changes apply to every session from the next model step. A running session recei
 | `agent_delete` | Delete an agent. Requires `confirm: true`, which the model sets only when the user asked. |
 | `agent_export` | Return profiles as portable JSON, for all agents or the ones named. |
 | `agent_import` | Import profiles from JSON (rename, replace, or skip on name conflicts); routines arrive paused. |
-| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt, optional weekdays) to the agent of this chat or to a named one. |
+| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt; weekly on weekdays, monthly on a day, or once on a date) to the agent of this chat or to a named one. |
+| `agent_routine_update` | Pause, resume, run now, edit, or delete a routine by title or id. |
+| `agent_message` | Hand a task to a teammate agent, queued in its own chat (8 hand-offs every 10 minutes at most). |
 
 ## Slash commands
 

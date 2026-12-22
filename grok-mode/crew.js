@@ -62,6 +62,32 @@ export function parseTime(value) {
 }
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+/** weekly: on the chosen weekdays; monthly: on one day of the month; once: on one date, then it pauses. */
+export const REPEATS = ['weekly', 'monthly', 'once'];
+export const RUN_STATUSES = ['running', 'done', 'failed'];
+export const MAX_RUNS = 5;
+
+/** Local calendar date as YYYY-MM-DD. */
+export function localDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+function cleanRuns(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((run) => run && typeof run.at === 'string' && RUN_STATUSES.includes(run.status)).slice(0, MAX_RUNS).map((run) => ({
+    at: run.at,
+    status: run.status,
+    sessionId: typeof run.sessionId === 'string' ? run.sessionId.slice(0, 128) : null,
+    error: typeof run.error === 'string' ? run.error.slice(0, 200) : null,
+  }));
+}
 
 function cleanRoutine(value, existing) {
   const title = clean(value.title ?? existing?.title, 80);
@@ -70,25 +96,47 @@ function cleanRoutine(value, existing) {
   if (title === '') throw new CrewError('bad_request', 'Routine title is required.');
   if (prompt === '') throw new CrewError('bad_request', 'Routine prompt is required.');
   if (parseTime(time) === null) throw new CrewError('bad_request', 'Routine time must be HH:MM (24h).');
+  const repeatIn = value.repeat ?? existing?.repeat ?? 'weekly';
+  if (!REPEATS.includes(repeatIn)) throw new CrewError('bad_request', `repeat must be one of ${REPEATS.join(', ')}.`);
   const daysIn = value.days ?? existing?.days ?? WEEKDAYS;
   const days = Array.isArray(daysIn) ? [...new Set(daysIn.filter((d) => WEEKDAYS.includes(d)))].sort() : WEEKDAYS;
-  if (days.length === 0) throw new CrewError('bad_request', 'Pick at least one weekday.');
+  if (repeatIn === 'weekly' && days.length === 0) throw new CrewError('bad_request', 'Pick at least one weekday.');
+  const dayOfMonth = value.dayOfMonth ?? existing?.dayOfMonth ?? null;
+  if (repeatIn === 'monthly' && !(Number.isInteger(dayOfMonth) && dayOfMonth >= 1 && dayOfMonth <= 31)) {
+    throw new CrewError('bad_request', 'A monthly routine needs dayOfMonth from 1 to 31.');
+  }
+  const date = value.date ?? existing?.date ?? null;
+  if (repeatIn === 'once' && !validDate(date)) throw new CrewError('bad_request', 'A one-time routine needs date as YYYY-MM-DD.');
   return {
     id: existing?.id ?? `r_${randomBytes(4).toString('hex')}`,
     title,
     prompt,
     time: String(time).trim().padStart(5, '0'),
-    days,
+    repeat: repeatIn,
+    days: days.length > 0 ? days : WEEKDAYS,
+    dayOfMonth: repeatIn === 'monthly' ? dayOfMonth : null,
+    date: repeatIn === 'once' ? date : null,
     enabled: typeof value.enabled === 'boolean' ? value.enabled : existing?.enabled ?? true,
     lastRunAt: existing?.lastRunAt ?? null,
+    runs: cleanRuns(existing?.runs),
   };
+}
+
+/** Whether `routine` is scheduled on the local day of `date`. */
+export function routineDueOn(routine, date) {
+  if (routine.repeat === 'once') return routine.date === localDate(date);
+  if (routine.repeat === 'monthly') {
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    return date.getDate() === Math.min(routine.dayOfMonth, lastDay);
+  }
+  return routine.days.includes(date.getDay());
 }
 
 export const SIDEBAR_LAYOUTS = ['standard', 'compact', 'grid'];
 export const DEFAULT_SIDEBAR_LAYOUT = 'compact';
 
 export function emptyCrew() {
-  return { seeded: false, agents: [], bindings: {}, ui: { sidebar: DEFAULT_SIDEBAR_LAYOUT } };
+  return { seeded: false, agents: [], bindings: {}, ui: { sidebar: DEFAULT_SIDEBAR_LAYOUT, notify: false } };
 }
 
 /** Validate a stored crew, dropping anything malformed. */
@@ -107,6 +155,13 @@ export function parseCrew(raw) {
       }
     }
   }
+  // at most one primary agent
+  let primarySeen = false;
+  for (const agent of crew.agents) {
+    if (agent.primary && primarySeen) agent.primary = false;
+    if (agent.primary) primarySeen = true;
+  }
+  if (typeof raw.ui?.notify === 'boolean') crew.ui.notify = raw.ui.notify;
   if (raw.bindings && typeof raw.bindings === 'object') {
     const ids = new Set(crew.agents.map((a) => a.id));
     for (const [sessionId, agentId] of Object.entries(raw.bindings)) {
@@ -114,6 +169,10 @@ export function parseCrew(raw) {
     }
   }
   return crew;
+}
+
+function flag(value, fallback) {
+  return typeof value === 'boolean' ? value : fallback === true;
 }
 
 function buildAgent(value, existing) {
@@ -141,6 +200,9 @@ function buildAgent(value, existing) {
     routines,
     homeSessionId: typeof (value.homeSessionId ?? existing?.homeSessionId) === 'string' ? (value.homeSessionId ?? existing.homeSessionId) : null,
     lastMessage: last && typeof last.text === 'string' && typeof last.at === 'string' ? { text: last.text.slice(0, 280), at: last.at } : null,
+    primary: flag(value.primary, existing?.primary),
+    pinned: flag(value.pinned, existing?.pinned),
+    hidden: flag(value.hidden, existing?.hidden),
     createdAt: typeof existing?.createdAt === 'string' ? existing.createdAt : new Date().toISOString(),
   };
 }
@@ -151,7 +213,7 @@ export const STARTER_AGENTS = [
     name: 'Mika',
     tagline: 'Assistente geral, curiosa e direta',
     persona: 'Generalista curiosa e afiada. Dá a resposta primeiro, curta, e solta um comentário espirituoso quando cabe. Acompanha o dia do usuário e sugere transformar pedidos repetidos em rotinas.',
-    mode: 'grok', style: 'default', avatar: { color: '#6366f1', face: 'happy', shape: 'blob' },
+    mode: 'grok', style: 'default', avatar: { color: '#6366f1', face: 'happy', shape: 'blob' }, primary: true,
     routines: [{ title: 'Resumo diário: notícias e IA', time: '08:00', prompt: 'Me dê o resumo de hoje: principais notícias, lançamentos de IA e modelos abertos, e o que for relevante para os meus projetos. Pesquise na web, agrupe por tema e cite as fontes.', enabled: true }],
   },
   {
@@ -183,7 +245,9 @@ export function exportProfile(agent) {
     style: agent.style,
     voice: agent.voice,
     avatar: { ...agent.avatar },
-    routines: agent.routines.map(({ title, prompt, time, days, enabled }) => ({ title, prompt, time, days: [...days], enabled })),
+    routines: agent.routines.map(({ title, prompt, time, repeat, days, dayOfMonth, date, enabled }) => ({
+      title, prompt, time, repeat, days: [...days], ...(dayOfMonth ? { dayOfMonth } : {}), ...(date ? { date } : {}), enabled,
+    })),
   };
 }
 
@@ -236,7 +300,7 @@ export function createCrewOps(now = () => new Date()) {
       if (crew.agents.length >= MAX_AGENTS) throw new CrewError('limit', `At most ${MAX_AGENTS} agents.`);
       const name = clean(value?.name, 40).toLowerCase();
       if (crew.agents.some((a) => a.name.toLowerCase() === name)) throw new CrewError('conflict', 'An agent with this name already exists.');
-      const agent = buildAgent({ ...value, routines: [], lastMessage: null, homeSessionId: null });
+      const agent = buildAgent({ ...value, routines: [], lastMessage: null, homeSessionId: null, primary: false });
       crew.agents.push(agent);
       return agent;
     },
@@ -248,7 +312,9 @@ export function createCrewOps(now = () => new Date()) {
         const name = clean(patch.name, 40).toLowerCase();
         if (crew.agents.some((a) => a.id !== id && a.name.toLowerCase() === name)) throw new CrewError('conflict', 'An agent with this name already exists.');
       }
-      const { routines: _r, lastMessage: _l, homeSessionId: _h, id: _i, ...safe } = patch;
+      const { routines: _r, lastMessage: _l, homeSessionId: _h, id: _i, primary, ...safe } = patch;
+      if (primary === true) for (const other of crew.agents) other.primary = other.id === id;
+      else if (primary === false) current.primary = false;
       crew.agents[index] = buildAgent({ ...safe, avatar: patch.avatar ? { ...current.avatar, ...patch.avatar } : undefined }, current);
       return crew.agents[index];
     },
@@ -276,7 +342,7 @@ export function createCrewOps(now = () => new Date()) {
           // imported routines start paused, so a shared profile never runs prompts on its own
           try { return [cleanRoutine({ ...r, enabled: false })]; } catch { return []; }
         });
-        const value = { ...profile, name: wanted, routines, lastMessage: null, homeSessionId: null };
+        const value = { ...profile, name: wanted, routines, lastMessage: null, homeSessionId: null, primary: false, pinned: false, hidden: false };
         if (existing && onConflict === 'skip') { report.skipped.push(wanted); continue; }
         if (existing && onConflict === 'replace') {
           const index = crew.agents.indexOf(existing);
@@ -336,6 +402,32 @@ export function createCrewOps(now = () => new Date()) {
       if (index === -1) throw new CrewError('not_found', 'No such routine.');
       return agent.routines.splice(index, 1)[0];
     },
+    /** The agent that coordinates the team: the one marked primary, else the first visible agent. */
+    primary(crew) {
+      return crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden) ?? null;
+    },
+    /** Add a run to a routine's history, newest first. */
+    recordRun(crew, agentId, routineId, run) {
+      const routine = crew.agents.find((a) => a.id === agentId)?.routines.find((r) => r.id === routineId);
+      if (!routine) return null;
+      const entry = { at: now().toISOString(), status: run.status, sessionId: run.sessionId ?? null, error: run.error ? String(run.error).slice(0, 200) : null };
+      routine.runs = [entry, ...routine.runs].slice(0, MAX_RUNS);
+      if (run.status !== 'failed') routine.lastRunAt = entry.at;
+      if (routine.repeat === 'once' && run.status !== 'failed') routine.enabled = false;
+      return entry;
+    },
+    /** Close running runs in `sessionId` once the agent answers there. Returns how many changed. */
+    finishRuns(crew, sessionId, status = 'done') {
+      let changed = 0;
+      for (const agent of crew.agents) {
+        for (const routine of agent.routines) {
+          for (const run of routine.runs) {
+            if (run.status === 'running' && run.sessionId === sessionId) { run.status = status; changed += 1; }
+          }
+        }
+      }
+      return changed;
+    },
     setLastMessage(crew, agentId, text) {
       const agent = crew.agents.find((a) => a.id === agentId);
       if (!agent) return null;
@@ -345,12 +437,11 @@ export function createCrewOps(now = () => new Date()) {
     /** Routines due at `date` (local time) that have not run in this minute. */
     dueRoutines(crew, date = now()) {
       const minute = date.getHours() * 60 + date.getMinutes();
-      const day = date.getDay();
       const stamp = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
       const due = [];
       for (const agent of crew.agents) {
         for (const routine of agent.routines) {
-          if (!routine.enabled || !routine.days.includes(day) || parseTime(routine.time) !== minute) continue;
+          if (!routine.enabled || !routineDueOn(routine, date) || parseTime(routine.time) !== minute) continue;
           if (routine.lastRunAt) {
             const last = new Date(routine.lastRunAt);
             if (`${last.getFullYear()}-${last.getMonth()}-${last.getDate()}` === stamp) continue;
@@ -388,7 +479,9 @@ export function agentPersonaText(agent) {
   if (agent.persona) lines.push(agent.persona);
   lines.push(`Speak as ${agent.name} in the first person and keep this personality for the whole conversation.`);
   lines.push('', HUMAN_VOICE, '');
-  lines.push('When the user asks for something recurring ("every day at 8"), create a routine with agent_routine_create and confirm it in one line. When another agent on the team is a better fit, say so and suggest the user call them with /agent <name>.');
+  lines.push('When the user asks for something recurring ("every day at 8", "on the 1st of each month", "tomorrow at 9"), create a routine with agent_routine_create and confirm it in one line; pause, resume, test, or delete routines with agent_routine_update.');
+  lines.push('When a teammate is a better fit for a task, hand it over with agent_message (they work on it in their own chat and the user sees it there), then tell the user in one line who is on it. Do not hand work back and forth.');
+  lines.push('You have your own memory: memory_remember saves to it by default. Save facts about the user that every agent should know (name, time zone, family, work) with scope "shared".');
   return lines.join('\n');
 }
 
@@ -408,8 +501,14 @@ export function agentContextText(agent, crew, date = new Date()) {
   const lines = ['<grok-mode-agent>', `Local time: ${when}, ${dayPart(date.getHours())} (around ${String(date.getHours()).padStart(2, '0')}:00).`];
   const active = agent.routines.filter((r) => r.enabled);
   if (active.length > 0) lines.push(`Your active routines: ${active.map((r) => `"${r.title}" at ${r.time}`).join('; ')}.`);
+  const primary = crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden);
+  if (primary && primary.id === agent.id) {
+    lines.push('You are the user\'s primary agent: their first contact, who knows the team and routes work. Answer what you can; when a teammate is clearly better at it, delegate with agent_message and keep the user posted.');
+  } else if (primary) {
+    lines.push(`${primary.name} is the user's primary agent and coordinates the team.`);
+  }
   const others = crew.agents.filter((a) => a.id !== agent.id);
-  if (others.length > 0) lines.push(`Your teammates (the user can call them with /agent <name>): ${others.map((a) => `${a.name}${a.tagline ? ` (${a.tagline})` : ''}`).join('; ')}.`);
+  if (others.length > 0) lines.push(`Your teammates (hand work over with agent_message; the user can call them with /agent <name>): ${others.map((a) => `${a.name}${a.tagline ? ` (${a.tagline})` : ''}`).join('; ')}.`);
   lines.push('</grok-mode-agent>');
   return lines.join('\n');
 }

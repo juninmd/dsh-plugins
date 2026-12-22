@@ -251,3 +251,105 @@ test('the sidebar layout is saved and validated', async () => {
   assert.equal((await call({ action: 'set-sidebar-layout', layout: 'grid' })).body.crew.ui.sidebar, 'grid');
   assert.equal((await call({ action: 'set-sidebar-layout', layout: 'tiny' })).status, 400);
 });
+
+test('routines repeat weekly, monthly (short months use their last day), or once', () => {
+  const ops = createCrewOps(() => new Date(2026, 1, 28, 9, 0));
+  const crew = emptyCrew();
+  const agent = ops.create(crew, { name: 'Mika' });
+  ops.addRoutine(crew, agent.id, { title: 'Aluguel', prompt: 'lembrar', time: '09:00', repeat: 'monthly', dayOfMonth: 31 });
+  const once = ops.addRoutine(crew, agent.id, { title: 'Consulta', prompt: 'lembrar', time: '09:00', repeat: 'once', date: '2026-03-02' });
+  assert.deepEqual(ops.dueRoutines(crew, new Date(2026, 1, 28, 9, 0)).map((d) => d.routine.title), ['Aluguel']);
+  assert.deepEqual(ops.dueRoutines(crew, new Date(2026, 2, 2, 9, 0)).map((d) => d.routine.title), ['Consulta']);
+  ops.recordRun(crew, agent.id, once.id, { status: 'running', sessionId: 's1' });
+  assert.equal(once.enabled, false, 'a one-time routine pauses after it runs');
+  assert.equal(ops.finishRuns(crew, 's1', 'done'), 1);
+  assert.equal(once.runs[0].status, 'done');
+  assert.throws(() => ops.addRoutine(crew, agent.id, { title: 'x', prompt: 'y', time: '09:00', repeat: 'monthly' }), /dayOfMonth/);
+  assert.throws(() => ops.addRoutine(crew, agent.id, { title: 'x', prompt: 'y', time: '09:00', repeat: 'once', date: '2026-02-30' }), /YYYY-MM-DD/);
+  const saved = parseCrew(JSON.parse(JSON.stringify(crew)));
+  assert.equal(saved.agents[0].routines[0].dayOfMonth, 31);
+  assert.equal(saved.agents[0].routines[1].runs[0].status, 'done');
+});
+
+test('a routine run is recorded as running, then done or failed when the turn ends', async () => {
+  const sessions = fakeSessions();
+  const { call, listeners, tools } = await setup({ sessions });
+  const mika = (await call()).body.crew.agents[0];
+  await call({ action: 'run-routine', agentId: mika.id, routineId: mika.routines[0].id });
+  let routine = (await call()).body.crew.agents[0].routines[0];
+  assert.equal(routine.runs[0].status, 'running');
+  listeners.get('session/event')({ header: { id: 's-new-1' } }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'error' } } });
+  await flush();
+  routine = (await call()).body.crew.agents[0].routines[0];
+  assert.equal(routine.runs[0].status, 'failed');
+  const run = async (name, args) => JSON.parse(await tools.get(name).execute(args, { agent: { id: 's-new-1' } }));
+  assert.equal((await run('agent_routine_update', { routine: 'resumo', action: 'pause' })).routine.enabled, false);
+  assert.equal((await run('agent_routine_update', { routine: 'resumo', action: 'run' })).ok, true);
+  listeners.get('session/event')({ header: { id: 's-new-1' } }, { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } });
+  await flush();
+  routine = (await call()).body.crew.agents[0].routines[0];
+  assert.deepEqual(routine.runs.map((r) => r.status), ['done', 'failed']);
+  assert.equal((await run('agent_routine_update', { routine: 'nada', action: 'run' })).error.code, 'not_found');
+  assert.equal((await run('agent_routine_update', { routine: 'resumo', action: 'delete' })).deleted, 'Resumo diário: notícias e IA');
+});
+
+test('each agent has its own memory and shares facts about the user', async () => {
+  const { tools, commands, contexts, call } = await setup();
+  await commands.get('agent').handler({ agent: { id: 's-m' }, rawInput: 'Mika' });
+  await commands.get('agent').handler({ agent: { id: 's-b' }, rawInput: 'Byte' });
+  const run = async (name, args, session) => JSON.parse(await tools.get(name).execute(args, { agent: { id: session } }));
+  await run('memory_remember', { text: 'Prefere TypeScript estrito' }, 's-b');
+  await run('memory_remember', { text: 'Chama-se Antonio', scope: 'shared' }, 's-m');
+  await run('memory_remember', { text: 'Gosta de resumo às 8h' }, 's-m');
+  const memoryContext = contexts.get('grok-mode:memories');
+  const forByte = memoryContext.text({ session: { id: 's-b' } });
+  assert.match(forByte, /TypeScript/);
+  assert.match(forByte, /Antonio/);
+  assert.doesNotMatch(forByte, /resumo às 8h/);
+  const plain = memoryContext.text({ session: { id: 's-plain' } });
+  assert.match(plain, /Antonio/);
+  assert.doesNotMatch(plain, /TypeScript/);
+  const found = await run('memory_search', { query: 'typescript' }, 's-m');
+  assert.equal(found.count, 0, 'Mika does not see Byte\'s memory');
+  const state = (await call()).body;
+  const byte = state.crew.agents.find((a) => a.name === 'Byte');
+  assert.equal(state.memories.length, 3);
+  assert.equal(state.memories.find((m) => /TypeScript/.test(m.text)).agentId, byte.id);
+  await call({ action: 'delete-agent', id: byte.id });
+  assert.equal((await call()).body.memories.length, 2, 'deleting an agent drops its own memories');
+});
+
+test('agents hand work to each other, with a primary agent and a loop guard', async () => {
+  const sessions = fakeSessions();
+  const { tools, commands, contexts, call } = await setup({ sessions });
+  await commands.get('agent').handler({ agent: { id: 's-m' }, rawInput: 'Mika' });
+  const run = async (name, args, session = 's-m') => JSON.parse(await tools.get(name).execute(args, { agent: { id: session } }));
+  const sent = await run('agent_message', { agent: 'Radar', message: 'Pesquise preços de GPUs.' });
+  assert.equal(sent.to, 'Radar');
+  assert.equal(sessions.calls.prompt.at(-1).content[0].text, '↪ Mika: Pesquise preços de GPUs.');
+  assert.equal((await run('agent_message', { agent: 'Mika', message: 'eu' })).error.code, 'bad_request');
+  const state = (await call()).body.crew;
+  assert.equal(state.primaryId, state.agents.find((a) => a.name === 'Mika').id);
+  assert.match(contexts.get('grok-mode:agent').text({ session: { id: 's-m' } }), /You are the user's primary agent/);
+  await run('agent_update', { agent: 'Byte', primary: true, pinned: true });
+  const after = (await call()).body.crew;
+  const byte = after.agents.find((a) => a.name === 'Byte');
+  assert.equal(after.primaryId, byte.id);
+  assert.equal(byte.pinned, true);
+  assert.equal(after.agents.filter((a) => a.primary).length, 1);
+  for (let i = 0; i < 7; i += 1) await run('agent_message', { agent: 'Radar', message: `tarefa ${i}` });
+  assert.equal((await run('agent_message', { agent: 'Radar', message: 'mais uma' })).error.code, 'limit');
+});
+
+test('hidden and pinned flags and the notification switch persist; profiles do not carry them', async () => {
+  const { call } = await setup();
+  const radar = (await call()).body.crew.agents.find((a) => a.name === 'Radar');
+  await call({ action: 'update-agent', id: radar.id, patch: { hidden: true } });
+  await call({ action: 'set-notify', value: true });
+  const state = (await call()).body.crew;
+  assert.equal(state.agents.find((a) => a.id === radar.id).hidden, true);
+  assert.equal(state.ui.notify, true);
+  const exported = (await call({ action: 'export-agents', ids: [radar.id] })).body.profiles;
+  assert.equal('hidden' in exported.agents[0], false);
+  assert.equal((await call({ action: 'set-notify', value: 'yes' })).status, 400);
+});

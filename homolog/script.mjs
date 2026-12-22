@@ -9,6 +9,9 @@
  *   which proves the per-session persona reached the model.
  * - Anything else answers with the list of tools the harness offered, which
  *   proves which plugins are loaded.
+ * - A message containing `SLOW` waits 25 seconds before answering, so the
+ *   sidebar shows the agent as working.
+ * - A hand-off from another agent (`↪ Name: …`) is acknowledged in character.
  *
  * The harness can append system updates (a changed prompt section) or a
  * refreshed <system-reminder> after the user's text, so the script looks at
@@ -43,8 +46,13 @@ export function script(payload) {
     const all = JSON.stringify(payload.messages);
     const context = /<grok-mode-agent>/.test(all);
     const checks = `persona ${persona[1]}${human ? ' + conversa natural' : ''}${context ? ' + horário e equipe' : ''}`;
-    const opener = routine ? `Bora, rodando "${routine[1]}" agora.` : `Oi! Aqui é ${persona[1]} 👋`;
-    return [{ type: 'text', text: `${opener}\n\n[modelo simulado da homologação · recebeu: ${checks}]` }];
+    const handoff = asked.match(/^↪ (.+?): (.+)$/s);
+    const memories = /<grok-mode-memories>/.test(all) ? ' + memórias' : '';
+    const opener = routine ? `Bora, rodando "${routine[1]}" agora.`
+      : handoff ? `Recebi da ${handoff[1]}: "${handoff[2].replace(/SLOW\s*/, '').slice(0, 80)}". Já estou nisso.`
+        : `Oi! Aqui é ${persona[1]} 👋`;
+    const answer = [{ type: 'text', text: `${opener}\n\n[modelo simulado da homologação · recebeu: ${checks}${memories}]` }];
+    return /SLOW/.test(asked) ? { delayMs: 25000, blocks: answer } : answer;
   }
   const tools = (payload.tools || []).map((tool) => tool.name);
   return [{ type: 'text', text: `Mock online. Tools visible: ${tools.join(', ')}` }];

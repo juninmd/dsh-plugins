@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AVATAR_COLORS, AVATAR_FACES, AVATAR_SHAPES, CrewError, MAX_AGENTS, MAX_PERSONA_CHARS, MAX_ROUTINES,
-  CONFLICT_MODES, SIDEBAR_LAYOUTS, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
+  CONFLICT_MODES, REPEATS, SIDEBAR_LAYOUTS, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
   readProfiles,
 } from './crew.js';
 import { createHostKit } from './host-kit.js';
@@ -17,6 +17,11 @@ import { commandText } from './commands.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
 const TICK_MS = 30_000;
+const MAX_HANDOFF_CHARS = 4000;
+/** Hand-offs allowed per window, so two agents cannot keep passing work back and forth. */
+const HANDOFF_LIMIT = 8;
+const HANDOFF_WINDOW_MS = 10 * 60_000;
+const FAILED_TURNS = new Set(['error', 'aborted', 'blocked', 'max-tokens', 'interrupted']);
 
 function sessionIdOf(source) {
   return source?.agent?.session?.id ?? source?.agent?.id ?? null;
@@ -32,8 +37,9 @@ export function publicCrew(crew, { schedulerReady }) {
   return {
     agents: crew.agents.map((agent) => ({ ...agent, sessions: sessionsByAgent[agent.id] ?? 0 })),
     bindings: { ...crew.bindings },
+    primaryId: (crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden))?.id ?? null,
     ui: { ...crew.ui },
-    options: { colors: AVATAR_COLORS, faces: AVATAR_FACES, shapes: AVATAR_SHAPES, modes: MODE_IDS, styles: STYLE_IDS, sidebarLayouts: SIDEBAR_LAYOUTS, conflicts: CONFLICT_MODES },
+    options: { colors: AVATAR_COLORS, faces: AVATAR_FACES, shapes: AVATAR_SHAPES, modes: MODE_IDS, styles: STYLE_IDS, sidebarLayouts: SIDEBAR_LAYOUTS, conflicts: CONFLICT_MODES, repeats: REPEATS },
     limits: { agents: MAX_AGENTS, routines: MAX_ROUTINES, personaChars: MAX_PERSONA_CHARS },
     schedulerReady,
   };
@@ -46,6 +52,7 @@ export function publicCrew(crew, { schedulerReady }) {
  */
 export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   const ops = createCrewOps(now);
+  const handoffs = [];
   const kit = createHostKit(ctx, { plugin: 'grok-mode', toolError });
   let sessions = null;
   const running = new Set();
@@ -124,37 +131,60 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
       const agent = store.crew.agents.find((a) => a.id === agentId);
       const routine = agent?.routines.find((r) => r.id === routineId);
       if (!routine) throw new CrewError('not_found', 'No such routine.');
-      const controller = requireSessions();
-      let { sessionId } = await openAgent(agentId);
       const content = [{ type: 'text', text: `[Routine: ${routine.title}]\n${routine.prompt}` }];
+      let sessionId;
       try {
-        await controller.prompt({ requestId: randomUUID(), sessionId, mode: 'queue', content }, AbortSignal.timeout(30_000));
-      } catch {
-        // the home session is gone (deleted or archived): start a new one and retry once
-        sessionId = (await openAgent(agentId, { fresh: true })).sessionId;
-        await controller.prompt({ requestId: randomUUID(), sessionId, mode: 'queue', content }, AbortSignal.timeout(30_000));
+        sessionId = await sendToAgent(agentId, content);
+      } catch (error) {
+        await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'failed', error: error?.message ?? String(error) }); }).catch(() => {});
+        throw error;
       }
-      await store.mutateCrew((crew) => {
-        const r = crew.agents.find((a) => a.id === agentId)?.routines.find((x) => x.id === routineId);
-        if (r) r.lastRunAt = now().toISOString();
-      });
+      // the run stays "running" until the agent's turn ends in that chat
+      await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'running', sessionId }); });
       return { sessionId };
     } finally {
       running.delete(key);
     }
   }
 
-  async function askAgent(agentId, text) {
+  /** Queue `content` in the agent's chat, opening a new chat when the old one is gone. Returns the session id. */
+  async function sendToAgent(agentId, content) {
     const controller = requireSessions();
     let { sessionId } = await openAgent(agentId);
-    const send = (id) => controller.prompt({ requestId: randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(30_000));
+    const send = (id) => controller.prompt({ requestId: randomUUID(), sessionId: id, mode: 'queue', content }, AbortSignal.timeout(30_000));
     try {
       await send(sessionId);
     } catch {
+      // the home session is gone (deleted or archived): start a new one and retry once
       sessionId = (await openAgent(agentId, { fresh: true })).sessionId;
       await send(sessionId);
     }
+    return sessionId;
+  }
+
+  async function askAgent(agentId, text) {
+    return { sessionId: await sendToAgent(agentId, [{ type: 'text', text }]) };
+  }
+
+  /** One agent hands a task to another, which works on it in its own chat. */
+  async function handOff(fromAgent, toAgent, message) {
+    const text = typeof message === 'string' ? message.trim() : '';
+    if (text === '' || text.length > MAX_HANDOFF_CHARS) throw new CrewError('bad_request', `Message must be 1 to ${MAX_HANDOFF_CHARS} characters.`);
+    if (fromAgent && fromAgent.id === toAgent.id) throw new CrewError('bad_request', 'An agent cannot hand work to itself.');
+    const at = now().getTime();
+    while (handoffs.length > 0 && at - handoffs[0] > HANDOFF_WINDOW_MS) handoffs.shift();
+    if (handoffs.length >= HANDOFF_LIMIT) throw new CrewError('limit', `At most ${HANDOFF_LIMIT} hand-offs every 10 minutes; answer the user directly instead.`);
+    handoffs.push(at);
+    const header = fromAgent ? `↪ ${fromAgent.name}` : '↪';
+    const sessionId = await sendToAgent(toAgent.id, [{ type: 'text', text: `${header}: ${text}` }]);
     return { sessionId };
+  }
+
+  /** Delete an agent and its own memories; its chats stay, without the persona. */
+  async function deleteAgent(agentId) {
+    const removed = await store.mutateCrew((crew) => ops.remove(crew, agentId));
+    if (typeof store.forgetAgent === 'function') await store.forgetAgent(agentId);
+    return removed;
   }
 
   /* ---------- scheduler ---------- */
@@ -179,6 +209,14 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   /* ---------- last-message previews ---------- */
 
   ctx.on('session/event', (session, event) => {
+    if (event?.type === 'turn/end') {
+      const id = session?.header?.id ?? session?.id;
+      if (!id) return;
+      const status = FAILED_TURNS.has(event?.data?.reason?.kind) ? 'failed' : 'done';
+      const pending = store.crew.agents.some((a) => a.routines.some((r) => r.runs.some((run) => run.status === 'running' && run.sessionId === id)));
+      if (pending) store.mutateCrew((crew) => { ops.finishRuns(crew, id, status); }).catch(() => {});
+      return;
+    }
     if (event?.type !== 'assistant/message') return;
     const sessionId = session?.header?.id ?? session?.id;
     const agent = sessionId ? ops.agentForSession(store.crew, sessionId) : null;
@@ -214,14 +252,18 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
 
   kit.tool({
     name: 'agent_routine_create',
-    description: 'Create a recurring routine for the agent persona bound to this session (see "You are <name>" in the system prompt). '
-      + 'At the given local time on the given weekdays the harness sends `prompt` to this agent\'s chat, like a daily briefing. '
-      + 'Use when the user asks for something recurring ("every morning at 8, summarize the news").',
+    description: 'Create a routine for the agent persona bound to this session (see "You are <name>" in the system prompt). '
+      + 'At the given local time the harness sends `prompt` to this agent\'s chat, like a daily briefing. '
+      + 'Use when the user asks for something recurring or later ("every morning at 8", "on the 1st of each month", "tomorrow at 9"). '
+      + 'A new routine waits for its next time; agent_routine_update with action "run" tests it now.',
     properties: {
       title: { type: 'string', description: 'Short name shown in the agent profile, in the user\'s language.' },
       time: { type: 'string', description: 'Local time, 24h HH:MM.' },
       prompt: { type: 'string', description: 'What the agent should do each time, written as an instruction to itself.' },
-      days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'Weekdays, 0 = Sunday. Omit for every day.' },
+      repeat: { type: 'string', enum: REPEATS, description: 'weekly (default, on `days`), monthly (on `dayOfMonth`), or once (on `date`, then it pauses).' },
+      days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'For weekly: weekdays, 0 = Sunday. Omit for every day.' },
+      dayOfMonth: { type: 'integer', minimum: 1, maximum: 31, description: 'For monthly: day of the month; short months use their last day.' },
+      date: { type: 'string', description: 'For once: local date YYYY-MM-DD.' },
       agent: { type: 'string', description: 'Another agent\'s name or id. Omit for the agent of this session.' },
     },
     required: ['title', 'time', 'prompt'],
@@ -237,9 +279,21 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   function summary(agent) {
     return {
       id: agent.id, name: agent.name, tagline: agent.tagline, mode: agent.mode, style: agent.style, voice: agent.voice || null,
-      avatar: agent.avatar, routines: agent.routines.map(({ id, title, time, days, enabled }) => ({ id, title, time, days, enabled })),
+      avatar: agent.avatar, primary: ops.primary(store.crew)?.id === agent.id, pinned: agent.pinned, hidden: agent.hidden,
+      routines: agent.routines.map(({ id, title, time, repeat, days, dayOfMonth, date, enabled, runs }) => ({
+        id, title, time, repeat, days, dayOfMonth, date, enabled, lastRun: runs[0] ?? null,
+      })),
       persona: agent.persona,
     };
+  }
+
+  function findRoutine(agent, ref) {
+    const key = String(ref ?? '').trim().toLowerCase();
+    const matches = agent.routines.filter((r) => r.id === key || r.title.toLowerCase() === key);
+    const loose = matches.length > 0 ? matches : agent.routines.filter((r) => key !== '' && r.title.toLowerCase().includes(key));
+    if (loose.length === 1) return loose[0];
+    if (loose.length === 0) throw new CrewError('not_found', `${agent.name} has no routine "${ref}". Routines: ${agent.routines.map((r) => r.title).join('; ') || 'none'}.`);
+    throw new CrewError('bad_request', `Several routines match "${ref}": ${loose.map((r) => r.title).join('; ')}. Pass the id.`);
   }
 
   function resolveAgent(ref, exec) {
@@ -294,6 +348,9 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
       agent: { type: 'string', description: 'Agent name or id. Omit for the agent of this session.' },
       name: { type: 'string', description: 'New name.' },
       ...identityProps,
+      primary: { type: 'boolean', description: 'true makes this the primary agent (the user\'s first contact, who coordinates the team).' },
+      pinned: { type: 'boolean', description: 'Pin to the top of the sidebar.' },
+      hidden: { type: 'boolean', description: 'Hide from the sidebar; the agent keeps working and its routines keep running.' },
     },
     async execute(args, exec) {
       const { agent: ref, ...patch } = args;
@@ -314,8 +371,70 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
     async execute(args, exec) {
       if (args.confirm !== true) throw new CrewError('bad_request', 'Ask the user to confirm, then call again with confirm: true.');
       const target = resolveAgent(args.agent, exec);
-      await store.mutateCrew((crew) => { ops.remove(crew, target.id); });
+      await deleteAgent(target.id);
       return { ok: true, deleted: target.name };
+    },
+  });
+
+  kit.tool({
+    name: 'agent_routine_update',
+    description: 'Manage an existing routine: pause or resume it, run it now as a test, delete it, or change its title, prompt, or schedule. '
+      + 'Omit `agent` for the agent of this session. Delete only when the user asked.',
+    properties: {
+      agent: { type: 'string', description: 'Agent name or id. Omit for the agent of this session.' },
+      routine: { type: 'string', description: 'Routine title or id.' },
+      action: { type: 'string', enum: ['pause', 'resume', 'run', 'delete', 'edit'], description: 'What to do; edit changes the fields passed below.' },
+      title: { type: 'string' },
+      prompt: { type: 'string' },
+      time: { type: 'string', description: 'Local time, 24h HH:MM.' },
+      repeat: { type: 'string', enum: REPEATS },
+      days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
+      dayOfMonth: { type: 'integer', minimum: 1, maximum: 31 },
+      date: { type: 'string', description: 'YYYY-MM-DD.' },
+    },
+    required: ['routine', 'action'],
+    async execute(args, exec) {
+      const agent = resolveAgent(args.agent, exec);
+      const routine = findRoutine(agent, args.routine);
+      switch (args.action) {
+        case 'pause':
+        case 'resume': {
+          const updated = await store.mutateCrew((crew) => ops.updateRoutine(crew, agent.id, routine.id, { enabled: args.action === 'resume' }));
+          return { ok: true, agent: agent.name, routine: updated };
+        }
+        case 'run': {
+          const { sessionId } = await runRoutine(agent.id, routine.id);
+          return { ok: true, agent: agent.name, routine: routine.title, sessionId, note: 'Queued in the agent\'s chat; the result appears there.' };
+        }
+        case 'delete':
+          await store.mutateCrew((crew) => { ops.removeRoutine(crew, agent.id, routine.id); });
+          return { ok: true, agent: agent.name, deleted: routine.title };
+        case 'edit': {
+          const { agent: _a, routine: _r, action: _x, ...patch } = args;
+          const updated = await store.mutateCrew((crew) => ops.updateRoutine(crew, agent.id, routine.id, patch));
+          return { ok: true, agent: agent.name, routine: updated };
+        }
+        default:
+          throw new CrewError('bad_request', 'action must be pause, resume, run, delete, or edit.');
+      }
+    },
+  });
+
+  kit.tool({
+    name: 'agent_message',
+    description: 'Hand a task or a question to a teammate agent. It is queued in that agent\'s own chat, where it works on it in its own personality '
+      + 'and the user can follow along. Use when a teammate is clearly a better fit; write the message as a complete brief, then tell the user who is on it.',
+    properties: {
+      agent: { type: 'string', description: 'Teammate name or id.' },
+      message: { type: 'string', description: `The brief for the teammate (max ${MAX_HANDOFF_CHARS} chars).` },
+    },
+    required: ['agent', 'message'],
+    async execute(args, exec) {
+      if (typeof args.agent !== 'string' || args.agent.trim() === '') throw new CrewError('bad_request', 'Name the teammate.');
+      const from = ops.agentForSession(store.crew, sessionIdOf(exec));
+      const to = resolveAgent(args.agent, exec);
+      const { sessionId } = await handOff(from, to, args.message);
+      return { ok: true, to: to.name, sessionId };
     },
   });
 
@@ -388,7 +507,11 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
       case 'update-agent':
         return { agent: await store.mutateCrew((crew) => ops.update(crew, String(body.id), body.patch ?? {})) };
       case 'delete-agent':
-        await store.mutateCrew((crew) => { ops.remove(crew, String(body.id)); });
+        await deleteAgent(String(body.id));
+        return {};
+      case 'set-notify':
+        if (typeof body.value !== 'boolean') throw new CrewError('bad_request', 'value must be a boolean.');
+        await store.mutateCrew((crew) => { crew.ui.notify = body.value; });
         return {};
       case 'add-routine':
         return { routine: await store.mutateCrew((crew) => ops.addRoutine(crew, String(body.agentId), body.routine ?? {})) };
@@ -438,6 +561,8 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
 
   return {
     personaFor,
+    /** The agent id a session belongs to, or undefined for a plain chat. */
+    agentIdFor: (sessionId) => (sessionId ? ops.agentForSession(store.crew, sessionId)?.id : undefined),
     handleAction,
     view: () => publicCrew(store.crew, { schedulerReady: sessions !== null }),
     tick,

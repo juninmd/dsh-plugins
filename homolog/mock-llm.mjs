@@ -38,8 +38,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url.endsWith('/messages')) {
     const payload = JSON.parse(body);
     const { script } = await import(SCRIPT + '?t=' + Date.now());
-    const blocks = script(payload);
-    return reply(res, blocks, payload.model);
+    const out = script(payload);
+    // a script may answer { delayMs, blocks } to keep the turn running, which shows the agent as "working"
+    if (!Array.isArray(out) && out.delayMs) await new Promise((resolve) => setTimeout(resolve, out.delayMs));
+    return reply(res, Array.isArray(out) ? out : out.blocks, payload.model);
   }
   res.writeHead(404); res.end('{}');
 }).listen(PORT, '127.0.0.1', () => console.log('mock llm on', PORT));

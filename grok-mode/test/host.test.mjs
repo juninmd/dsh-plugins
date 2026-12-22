@@ -15,7 +15,7 @@ function setup() {
 test('registers prompt section, memory context, tools, commands, and route', () => {
   const { routes, tools, sections, contexts, commands } = setup();
   assert.ok(routes.has(STATE_PATH));
-  assert.deepEqual([...tools.keys()].sort(), ['agent_create', 'agent_delete', 'agent_export', 'agent_import', 'agent_list', 'agent_routine_create', 'agent_update', 'grok_mode', 'memory_forget', 'memory_remember', 'memory_search', 'memory_update']);
+  assert.deepEqual([...tools.keys()].sort(), ['agent_create', 'agent_delete', 'agent_export', 'agent_import', 'agent_list', 'agent_message', 'agent_routine_create', 'agent_routine_update', 'agent_update', 'grok_mode', 'memory_forget', 'memory_remember', 'memory_search', 'memory_update']);
   assert.deepEqual([...commands.keys()].sort(), ['agent', 'forget', 'grok', 'memories', 'private', 'remember', 'style']);
   const section = sections.get(SECTION_NAME);
   assert.equal(section.interpolate, false);
