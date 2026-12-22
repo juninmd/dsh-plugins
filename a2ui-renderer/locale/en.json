@@ -1,6 +1,6 @@
 {
-  "plugin": {
-    "name": "A2UI Surfaces",
-    "description": "Render interactive agent-generated UI surfaces (A2UI v0.9/v0.9.1 and v1.0) safely with cards, forms, lists, and approval flows."
+  "meta": {
+    "title": "A2UI Surfaces",
+    "description": "Shows cards, forms, lists, and approvals the agent builds (A2UI v0.9 to v1.0), and sends your answers back to it."
   }
 }

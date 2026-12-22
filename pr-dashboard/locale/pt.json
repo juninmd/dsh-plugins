@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Painel de pull requests",
-    "description": "Lista os pull requests abertos criados por você e os pull requests com sua revisão solicitada (GitHub) ou em que você está designado como revisor (GitLab), em servidores GitHub, GitLab e auto-hospedados. Abra Pull requests na barra lateral e adicione cada servidor com a URL e um token de acesso pessoal. É suportada uma conta por servidor. Os tokens ficam no Host, no armazenamento de credenciais, e nunca são enviados de volta ao navegador. O painel consulta o GitHub/GitLab sob demanda e mostra no máximo 300 pull requests por servidor em cada lista; ele não envia notificações nem calcula regras de aprovadores obrigatórios."
+    "description": "Lista os pull requests abertos criados por você e os que aguardam sua revisão, no GitHub, no GitLab e em servidores próprios."
   }
 }

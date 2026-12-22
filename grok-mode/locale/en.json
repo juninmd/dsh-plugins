@@ -1,6 +1,6 @@
 {
-  "plugin": {
-    "name": "Grok mode",
-    "description": "A Grok-style experience: witty personality modes, long-term memory across sessions, DeepSearch research reports, and follow-up suggestions."
+  "meta": {
+    "title": "Grok mode",
+    "description": "Your own agents with personality, avatar, voice, and routines in the sidebar, plus long-term memory, response styles, and DeepSearch reports."
   }
 }

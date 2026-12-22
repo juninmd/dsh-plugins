@@ -1,6 +1,6 @@
 {
-  "plugin": {
-    "name": "Modo Grok",
-    "description": "Uma experiência no estilo Grok: modos de personalidade espirituosos, memória de longo prazo entre sessões, relatórios DeepSearch e sugestões de continuação."
+  "meta": {
+    "title": "Modo Grok",
+    "description": "Seus próprios agentes com personalidade, avatar, voz e rotinas na barra lateral, além de memória de longo prazo, estilos de resposta e relatórios DeepSearch."
   }
 }
