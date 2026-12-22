@@ -47,6 +47,18 @@ Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional 
 - Servers can be tested, edited, and removed from the panel, with errors explained in English or Portuguese.
 - Agent tools: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
 
+### [MCP Connect](mcp-connect/README.md)
+
+The short way to connect an MCP server: paste whatever its page gives you, and the tools reach every agent.
+
+![A pasted server, one from the catalog, and one that failed with its reason](docs/evidence/mcp-connect/servers-pt.png)
+
+- **Paste anything**: an address, an `npx`/`uvx`/`docker` command, `claude mcp add …`, a Cursor install link, or the JSON of another app. Blanks such as `<your key>` become fields.
+- **Catalog** of 12 servers, and **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
+- Finds the right path and the sign-in by itself: browser login (OAuth), token, or none.
+- Secrets go to the credential store; a local command only runs after you confirm it.
+- Connects through the harness's own MCP manager. Use **MCP Client** above for Tasks and MCP Apps.
+
 ## Roadmap
 
 Proposals, most valuable first. The first three replace our own code with features the harness now ships (checked on 0.3.0-rc.4).
@@ -77,7 +89,7 @@ To work on a plugin, link its folder from a local checkout instead:
 dsh plugin --profile web add link:/path/to/dsh-plugins/grok-mode
 ```
 
-Tested on DeepSeek Harness 0.3.0-rc.4. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
+Tested on DeepSeek Harness 0.3.0-rc.4, the oldest version MCP Connect accepts. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
 
 ## Repository layout
 
@@ -85,6 +97,7 @@ Tested on DeepSeek Harness 0.3.0-rc.4. Routes use the WebServer's `auth: 'requir
 grok-mode/               Grok-style personality, memory, and DeepSearch plugin package
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
+mcp-connect/             Connects MCP servers from pasted text, a catalog, or other apps
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
 shared/                  Host and client code used by every plugin (copied into each one)
 scripts/                 sync-shared.mjs writes those copies; build-index.mjs updates index.json
@@ -110,6 +123,7 @@ npm test                       # every plugin, the same command CI runs
 npm --prefix pr-dashboard test
 npm --prefix a2ui-renderer test
 npm --prefix mcp-client test
+npm --prefix mcp-connect test
 npm --prefix grok-mode test
 ```
 

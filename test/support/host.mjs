@@ -5,6 +5,7 @@ export function createHost({ sessions, rejection } = {}) {
   const env = {
     records: new Map(), routes: new Map(), tools: new Map(), sections: new Map(),
     contexts: new Map(), commands: new Map(), listeners: new Map(), warnings: [],
+    refs: new Map(), mcpServers: new Map(),
   };
   const registry = (map, key = 'name') => (entry) => {
     map.set(entry[key], entry);
@@ -22,7 +23,10 @@ export function createHost({ sessions, rejection } = {}) {
         return env.records.get(key);
       },
       async deleteRecord(key) { env.records.delete(key); },
+      async set(ref, value) { env.refs.set(ref, value); },
+      async unset(ref) { env.refs.delete(ref); },
     },
+    mcpManager: createMcpManager(env.mcpServers),
     logger: { warn: (...args) => env.warnings.push(args) },
     webServer: { register: registry(env.routes, 'path') },
     tools: { register: registry(env.tools) },
@@ -49,6 +53,28 @@ export function createHost({ sessions, rejection } = {}) {
     return res;
   };
   return env;
+}
+
+/** The harness's MCP manager without connections: tests set each `server.status` themselves. */
+function createMcpManager(servers) {
+  const known = (name) => {
+    if (!servers.has(name)) throw new Error(`mcp-manager: unknown server "${name}"`);
+    return servers.get(name);
+  };
+  return {
+    register(name, entry) {
+      if (servers.has(name)) throw new Error(`mcp-manager: server "${name}" is already configured or registered`);
+      const server = { entry, status: { state: 'connecting', attempt: 0 }, restarts: 0 };
+      servers.set(name, server);
+      return () => { if (servers.get(name) === server) servers.delete(name); };
+    },
+    list: () => [...servers].map(([name, { status, authorization }]) => ({ name, configured: true, status, authorization })),
+    async restart(name) { known(name).restarts += 1; },
+    async startAuthorization(name) {
+      known(name).authorization = { id: '1', phase: 'waiting-browser', authorizationUrl: 'https://login.example/authorize' };
+    },
+    async signOut(name) { known(name).signedOut = true; },
+  };
 }
 
 export function makeReq(method, body, headers = {}, url = '/') {
