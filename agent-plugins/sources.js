@@ -1,0 +1,79 @@
+/** Where a plugin comes from: a git repository over HTTPS or a folder of this computer. */
+
+import { statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { AgentPluginError } from './errors.js';
+
+const CLONE_TIMEOUT_MS = 120_000;
+const HELP = 'Enter owner/repository, an https address of a git repository, or a full folder path.';
+
+/**
+ * Read what the user typed.
+ * @returns `{ kind: 'folder', folder }` or `{ kind: 'git', url, ref?, path? }`.
+ */
+export function parseSource(input) {
+  const text = String(input ?? '').trim();
+  const folder = text.replace(/^~(?=$|[\\/])/, homedir());
+  if (isAbsolute(folder)) {
+    if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new AgentPluginError('folder_missing', `There is no folder ${text}.`);
+    return { kind: 'folder', folder };
+  }
+  const address = /^\w[\w.-]*\/\w[\w.-]*(#.+)?$/.test(text) ? `https://github.com/${text}` : text;
+  if (!/^https:\/\//i.test(address) || !URL.canParse(address)) throw new AgentPluginError('invalid_source', HELP);
+  const url = new URL(address);
+  if (url.username || url.password) throw new AgentPluginError('source_has_password', 'Remove the user and password from the address; git uses its own sign-in.');
+  let ref = decodeURIComponent(url.hash.slice(1));
+  let path;
+  url.hash = '';
+  url.search = '';
+  const tree = /^\/([^/]+\/[^/]+)\/tree\/([^/]+)(?:\/(.+?))?\/?$/.exec(url.pathname);
+  if (tree && url.hostname === 'github.com') {
+    url.pathname = `/${tree[1]}`;
+    ref ||= decodeURIComponent(tree[2]);
+    path = tree[3] && decodeURIComponent(tree[3]);
+  }
+  if (url.pathname.length < 2 || (ref !== '' && !/^[\w][\w./+@-]*$/.test(ref))) throw new AgentPluginError('invalid_source', HELP);
+  return { kind: 'git', url: url.href.replace(/\/$/, ''), ...(ref ? { ref } : {}), ...(path ? { path } : {}) };
+}
+
+/** Download one version of a repository into `folder`; answers its commit. */
+export async function cloneRepository(subprocess, { url, ref }, folder) {
+  const deadline = AbortSignal.timeout(CLONE_TIMEOUT_MS);
+  let git;
+  try {
+    git = await subprocess.resolveExecutable('git');
+  } catch {
+    throw new AgentPluginError('git_missing', 'Install git to add plugins from a repository.');
+  }
+  // The harness drops variables whose names look like credentials, GIT_CONFIG_KEY_0 among them, and git refuses half a configuration.
+  const settings = Object.fromEntries(Object.entries(process.env).filter(([name]) => /^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/.test(name)));
+  async function run(...args) {
+    const child = subprocess.spawn({
+      argv: [git, ...args],
+      cwd: homedir(),
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 4096 }, stderr: { maxBytes: 4096 } },
+      graceMs: 2000,
+      signal: deadline,
+      // Fail instead of waiting for a password nobody can type.
+      env: { ...settings, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
+    });
+    const { exitCode } = await child.done;
+    if (deadline.aborted) throw new AgentPluginError('timeout', 'The download took too long.');
+    return { exitCode, stdout: child.collected.stdout.readFrom(0).text.trim(), stderr: child.collected.stderr.readFrom(0).text.trim() };
+  }
+  const { exitCode, stderr } = await run('clone', '--quiet', '--depth', '1', '--no-recurse-submodules', ...(ref ? ['--branch', ref] : []), '--', url, folder);
+  if (exitCode !== 0) {
+    const last = stderr.split('\n').filter((line) => /^(fatal|error|remote):/.test(line)).at(-1) ?? stderr.split('\n').at(-1);
+    if (/not found|does not (exist|appear)|could not read Username|Authentication failed|403|terminal prompts disabled/i.test(stderr) && !/Remote branch/.test(stderr)) {
+      throw new AgentPluginError('repository_unavailable', `The repository does not exist or git has no access to it. ${last}`);
+    }
+    throw new AgentPluginError('clone_failed', last || 'git could not download the repository.');
+  }
+  return (await run('-C', folder, 'rev-parse', 'HEAD')).stdout;
+}
+
+/** Whether two sources are the same plugin, whatever its version. */
+export function isSameSource(left, right) {
+  return left.kind === right.kind && left.folder === right.folder && left.url === right.url && join(left.path ?? '.') === join(right.path ?? '.');
+}

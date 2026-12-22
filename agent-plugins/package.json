@@ -1,0 +1,50 @@
+{
+  "name": "@local/agent-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.3", "dsh": ">=0.3.0-rc.4" },
+  "description": "Installs packages of the open Agent Plugins format in DeepSeek Harness: skills, MCP servers, and hooks.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "host-kit.js",
+    "errors.js",
+    "frontmatter.js",
+    "manifest.js",
+    "package.js",
+    "sources.js",
+    "library.js",
+    "components.js",
+    "hook-runner.js",
+    "tool-profiles.js",
+    "hooks.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent Plugins",
+    "description": "Installs packages of the open Agent Plugins format from a repository or a folder, and gives their skills, MCP servers, and hooks to every agent."
+  }
+}
