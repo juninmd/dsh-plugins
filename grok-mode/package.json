@@ -18,6 +18,7 @@
     "store.js",
     "crew.js",
     "crew-host.js",
+    "commands.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

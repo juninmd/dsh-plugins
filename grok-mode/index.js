@@ -9,13 +9,13 @@
 
 import { createHash } from 'node:crypto';
 import {
-  MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, isMode, isStyle, modeLabel,
-  personalityText, styleLabel,
+  MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, modeLabel, personalityText,
 } from './personas.js';
 import { createHostKit, describeError } from './host-kit.js';
 import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile } from './store.js';
 import { CrewError } from './crew.js';
 import { installCrew } from './crew-host.js';
+import { installCommands } from './commands.js';
 
 export const name = 'grok-mode';
 export const inject = ['webServer', 'connection', 'tools', 'systemPrompt'];
@@ -240,98 +240,7 @@ export function apply(ctx, config = {}) {
 
   /* ---------- slash commands (only where an interactive UI mounts commands) ---------- */
 
-  ctx.plugin({
-    name: 'grok-mode-commands',
-    inject: ['commands'],
-    apply(sub) {
-      const usage = `Usage: /grok [${MODE_IDS.join('|')}]`;
-      sub.commands.register({
-        name: 'grok',
-        description: 'Show or switch the Grok personality mode',
-        input: { hint: `[${MODE_IDS.join('|')}]` },
-        handler: async ({ rawInput }) => {
-          const wanted = String(rawInput ?? '').trim().toLowerCase();
-          if (wanted === '' || wanted === 'status') {
-            return {
-              kind: 'success',
-              text: `Grok mode: ${modeLabel(store.mode)} · style: ${styleLabel(store.style)} · follow-ups: ${store.followUps ? 'on' : 'off'} · private: ${store.privateMode ? 'on' : 'off'} · memories: ${store.memories.length}\n${usage}`,
-            };
-          }
-          if (!isMode(wanted)) return { kind: 'error', text: `Unknown mode "${wanted}".\n${usage}` };
-          await store.setMode(wanted);
-          return { kind: 'success', text: `Grok mode set to ${modeLabel(wanted)}.` };
-        },
-      });
-      sub.commands.register({
-        name: 'style',
-        description: 'Show or switch the response style',
-        input: { hint: `[${STYLE_IDS.join('|')}]` },
-        handler: async ({ rawInput }) => {
-          const wanted = String(rawInput ?? '').trim().toLowerCase();
-          if (wanted === '') return { kind: 'success', text: `Style: ${styleLabel(store.style)}. Usage: /style [${STYLE_IDS.join('|')}]` };
-          if (!isStyle(wanted)) return { kind: 'error', text: `Unknown style "${wanted}". Usage: /style [${STYLE_IDS.join('|')}]` };
-          await store.setStyle(wanted);
-          return { kind: 'success', text: `Style set to ${styleLabel(wanted)}.` };
-        },
-      });
-      sub.commands.register({
-        name: 'private',
-        description: 'Private mode: hide memories and stop saving new ones',
-        input: { hint: '[on|off]' },
-        handler: async ({ rawInput }) => {
-          const wanted = String(rawInput ?? '').trim().toLowerCase();
-          const next = wanted === '' ? !store.privateMode : wanted === 'on' ? true : wanted === 'off' ? false : null;
-          if (next === null) return { kind: 'error', text: 'Usage: /private [on|off]' };
-          await store.setPrivateMode(next);
-          return {
-            kind: 'success',
-            text: next
-              ? 'Private mode on: memories are hidden from the agent and nothing new is saved.'
-              : 'Private mode off: memories are back.',
-          };
-        },
-      });
-      sub.commands.register({
-        name: 'remember',
-        description: 'Save a long-term memory about you',
-        input: { hint: '<fact or preference>' },
-        handler: async ({ rawInput }) => {
-          try {
-            const result = await rememberOp(rawInput);
-            return { kind: 'success', text: `${result.created ? 'Remembered' : 'Already remembered'} [${result.memory.id}]: ${result.memory.text}` };
-          } catch (error) {
-            return { kind: 'error', text: errorView(error).message };
-          }
-        },
-      });
-      sub.commands.register({
-        name: 'forget',
-        description: 'Forget a saved memory by id or words',
-        input: { hint: '<id|words>' },
-        handler: async ({ rawInput }) => {
-          const value = String(rawInput ?? '').trim();
-          try {
-            const result = await forgetOp(/^m_[a-f0-9]{8}$/.test(value) ? { id: value } : { query: value });
-            if (result.ok) return { kind: 'success', text: `Forgot: ${result.forgotten.map((m) => m.text).join('; ')}` };
-            const list = result.candidates.map((c) => `- [${c.id}] ${c.text}`).join('\n');
-            return { kind: 'error', text: `${result.error.message}${list ? `\n${list}` : ''}` };
-          } catch (error) {
-            return { kind: 'error', text: errorView(error).message };
-          }
-        },
-      });
-      sub.commands.register({
-        name: 'memories',
-        description: 'List saved memories, optionally filtered by words',
-        input: { hint: '[words]' },
-        handler: ({ rawInput }) => {
-          const results = store.search(String(rawInput ?? ''), 20);
-          if (results.length === 0) return { kind: 'success', text: 'No memories saved yet. Try /remember <fact>.' };
-          return { kind: 'success', text: results.map((m) => `- [${m.id}] ${m.text}`).join('\n') };
-        },
-      });
-    },
-  });
+  installCommands(ctx, { store, rememberOp, forgetOp, errorView });
 
   /* ---------- HTTP routes for the panel ---------- */
 

@@ -13,6 +13,7 @@ import {
   readProfiles,
 } from './crew.js';
 import { createHostKit } from './host-kit.js';
+import { commandText } from './commands.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
 const TICK_MS = 30_000;
@@ -356,22 +357,23 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
         description: 'Talk to one of your agents in this session',
         input: { hint: '[name|off]' },
         handler: async (invocation) => {
+          const t = commandText();
           const sessionId = sessionIdOf(invocation);
           const wanted = String(invocation.rawInput ?? '').trim();
-          const names = store.crew.agents.map((a) => a.name).join(', ');
+          const names = store.crew.agents.map((a) => a.name).join(', ') || t('agentNamesNone');
           if (wanted === '') {
             const current = sessionId ? ops.agentForSession(store.crew, sessionId) : null;
-            return { kind: 'success', text: `${current ? `This session talks to ${current.name}.` : 'No agent in this session.'} Agents: ${names || 'none'}. Usage: /agent <name> or /agent off` };
+            return { kind: 'success', text: `${current ? t('agentCurrent', current) : t('agentNone')} ${t('agentList', { names })}` };
           }
-          if (!sessionId) return { kind: 'error', text: 'Open a session first.' };
+          if (!sessionId) return { kind: 'error', text: t('agentNeedsSession') };
           if (wanted.toLowerCase() === 'off') {
             await store.mutateCrew((crew) => { delete crew.bindings[sessionId]; });
-            return { kind: 'success', text: 'Agent persona removed from this session.' };
+            return { kind: 'success', text: t('agentRemoved') };
           }
           const agent = ops.find(store.crew, wanted);
-          if (!agent) return { kind: 'error', text: `No agent named "${wanted}". Agents: ${names || 'none'}` };
+          if (!agent) return { kind: 'error', text: t('agentUnknown', { value: wanted, names }) };
           await store.mutateCrew((crew) => { ops.bind(crew, sessionId, agent.id); });
-          return { kind: 'success', text: `${agent.name} is here. ${agent.tagline ?? ''}`.trim() };
+          return { kind: 'success', text: `${t('agentHere', agent)} ${agent.tagline ?? ''}`.trim() };
         },
       });
     },
