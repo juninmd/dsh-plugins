@@ -147,7 +147,7 @@ To measure the Host-side hot paths (memory search, A2UI updates, the state route
 
 1. Raise `version` in the plugin's `package.json` and commit it with the change.
 2. Run `npm run release-index` and commit `index.json`. It pins the new version to the commit from step 1; versions already listed never change.
-3. Merge with a **merge commit**. Squash or rebase would leave the pinned commit outside `main`.
+3. Merge the pull request by any method. After a squash the pinned commit is not in `main`, but GitHub keeps it under the pull request's ref, so installs still work. Do not amend or force-push the branch after step 2: that drops the pinned commit.
 
 Merging is what publishes: the harness reads `index.json` from `main`. To withdraw a version, raise the number again with the fix, or delete its entry from `index.json`.
 
