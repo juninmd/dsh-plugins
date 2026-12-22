@@ -44,7 +44,7 @@ function createRenderer() {
       if (!instances.has(id)) instances.set(id, { slots: [] });
       current = instances.get(id);
       current.cursor = 0;
-      return expand(node.type(node.props), id);
+      return expand(node.type(node.children.length > 0 ? { ...node.props, children: node.children } : node.props), id);
     }
     return [{ type: node.type, props: node.props, children: expand(node.children, path) }];
   }
