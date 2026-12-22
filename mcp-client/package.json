@@ -15,6 +15,7 @@
     "index.js",
     "host-kit.js",
     "protocol.js",
+    "task-store.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
