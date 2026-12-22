@@ -1,0 +1,3 @@
+- insert:
+    - id: agent-plugins
+      name: '@local/agent-plugins'

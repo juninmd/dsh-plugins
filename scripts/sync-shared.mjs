@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../', import.meta.url);
-export const PLUGINS = ['a2ui-renderer', 'grok-mode', 'mcp-client', 'mcp-connect', 'pr-dashboard'];
+export const PLUGINS = ['a2ui-renderer', 'agent-plugins', 'grok-mode', 'mcp-client', 'mcp-connect', 'pr-dashboard'];
 
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8');
 

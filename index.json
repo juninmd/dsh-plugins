@@ -5,8 +5,8 @@
     "pt": "dsh-plugins"
   },
   "description": {
-    "en": "Grok-style agents, pull requests, A2UI surfaces, and MCP servers for DeepSeek Harness.",
-    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI e servidores MCP para o DeepSeek Harness."
+    "en": "Grok-style agents, pull requests, A2UI surfaces, MCP servers, and Agent Plugins for DeepSeek Harness.",
+    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI, servidores MCP e Agent Plugins para o DeepSeek Harness."
   },
   "plugins": [
     {
@@ -38,6 +38,39 @@
           },
           "engines": {
             "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/agent-plugins",
+      "title": {
+        "en": "Agent Plugins",
+        "pt": "Plugins de agente"
+      },
+      "description": {
+        "en": "Installs packages of the open Agent Plugins format from a repository or a folder, and gives their skills, MCP servers, and hooks to every agent.",
+        "pt": "Instala pacotes do formato aberto Agent Plugins de um repositório ou de uma pasta e entrega as skills, os servidores MCP e os hooks deles a todos os agentes."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMzAgMTIuNUwxOCA2IDYgMTIuNXYxMUwxOCAzMGwxMi02LjV2LTExeiIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02IDEyLjVsMTIgNi41IDEyLTYuNU0xOCAxOXYxMSIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTkiIHI9IjIuOCIgZmlsbD0iIzJmOGE3NiIvPgo8L3N2Zz4K",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/agent-plugins#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "agent-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797905627,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "fad4c957c7049a7fb363da64335430af1f66532b",
+            "path": "agent-plugins"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
           }
         }
       ]

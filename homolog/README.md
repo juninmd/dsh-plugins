@@ -8,7 +8,7 @@ Unit tests mock the harness. This folder runs the plugins inside a **real** Deep
 # 1. Install the harness (any folder) and link the plugins into a profile.
 npm install @deepseek-ai/dsh@0.3.0-rc.4
 export DSH_HOME=$PWD/dsh-home
-for p in pr-dashboard a2ui-renderer mcp-client mcp-connect grok-mode; do
+for p in pr-dashboard a2ui-renderer mcp-client mcp-connect agent-plugins grok-mode; do
   npx dsh plugin --profile web add link:/path/to/dsh-plugins/$p
 done
 
@@ -63,5 +63,11 @@ Ninth run (2026-12-22, MCP Connect), pt-BR, light and dark:
 - DeepWiki (real, no sign-in) and the pinned Filesystem package connected from the catalog; a local server was imported from a Cursor file with its token.
 - A bare address of a local OAuth fake was completed with `/mcp`, opened the sign-in page, and connected after the callback.
 - All of them reconnected after a restart; a wrong token and a missing program were explained in the card; a chat called `mcp__notes__create_note`.
+
+Tenth run (2026-12-22, Agent Plugins), pt-BR, light and dark:
+- Two plugins installed from the real `awslabs/agent-plugins` repository connected their servers (25 and 5 tools), and their skills reached the model.
+- A local OAuth fake was offered for sign-in after its 401 and connected after the callback.
+- A folder plugin with a hook for each event: context reached the model at the start, with the message, and after a tool; a message and `CALL bash {"command":"rm -rf build"}` were blocked with the reason; `Stop` made the agent continue once. `CALL skill {"name":"…"}` returned the text of the skill.
+- Found and fixed: the harness hides `GIT_CONFIG_KEY_*` from processes, which broke `git`; a server with OAuth configured and no grant was never called; a rejected message disappeared from the chat without a reason.
 
 Screenshots: [`docs/evidence`](../docs/evidence).
