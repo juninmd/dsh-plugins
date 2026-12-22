@@ -12,7 +12,7 @@ import {
   MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, modeLabel, personalityText,
 } from './personas.js';
 import { createHostKit, describeError } from './host-kit.js';
-import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile } from './store.js';
+import { MAX_MEMORY_CHARS, StoreError, createStore, defaultStateFile, visibleMemories } from './store.js';
 import { CrewError } from './crew.js';
 import { installCrew } from './crew-host.js';
 import { installCommands } from './commands.js';
@@ -114,23 +114,26 @@ export function apply(ctx, config = {}) {
     name: CONTEXT_NAME,
     order: CONTEXT_ORDER,
     interpolate: false,
-    text: () => (store.privateMode ? '' : memoryContextText(store.memories)),
+    text: (assemble) => (store.privateMode ? '' : memoryContextText(visibleMemories(store.memories, crew.agentIdFor(assemble?.session?.id) ?? null))),
   }), 'grok-mode: memories context');
 
   /* ---------- shared operations ---------- */
 
-  async function rememberOp(text, tags) {
-    const result = await store.remember(text, tags);
+  async function rememberOp(text, tags, options) {
+    const result = await store.remember(text, tags, options);
     return { ok: true, created: result.created, memory: result.memory, evicted: result.evicted ? result.evicted.id : null };
   }
 
-  async function forgetOp({ id, query }) {
+  /** The agent of the session a tool runs in, or null for a plain chat. */
+  const agentOf = (exec) => crew.agentIdFor(exec?.agent?.session?.id ?? exec?.agent?.id) ?? null;
+
+  async function forgetOp({ id, query }, agentId) {
     if (typeof id === 'string' && id.trim() !== '') {
       const removed = await store.forget(id.trim());
       return { ok: true, forgotten: [removed] };
     }
     if (typeof query === 'string' && query.trim() !== '') {
-      const matches = store.search(query, 5);
+      const matches = store.search(query, 5, { agentId: agentId === undefined ? undefined : agentId });
       const strong = matches.filter((m) => m.score >= 0.99);
       if (strong.length === 1 || (matches.length === 1 && matches[0].score >= 0.5)) {
         const target = strong.length === 1 ? strong[0] : matches[0];
@@ -183,14 +186,17 @@ export function apply(ctx, config = {}) {
     description: 'Save a long-term memory about the user that persists across sessions, such as a preference, '
       + 'a personal fact they shared, or something they asked you to remember. Write one self-contained fact in '
       + `the third person ("Prefers answers in Portuguese"), at most ${MAX_MEMORY_CHARS} characters. `
-      + 'Never store secrets such as passwords, tokens, or card numbers.',
+      + 'Never store secrets such as passwords, tokens, or card numbers. In an agent\'s chat the memory is that agent\'s own by default; '
+      + 'use scope "shared" for facts about the user every agent should know (name, time zone, family, work).',
     properties: {
       text: { type: 'string', description: 'The fact or preference to remember.' },
       tags: { type: 'array', items: { type: 'string' }, description: 'Up to 5 short topic tags.' },
+      scope: { type: 'string', enum: ['agent', 'shared'], description: 'agent (default in an agent\'s chat): only this agent sees it; shared: every agent and chat sees it.' },
     },
     required: ['text'],
-    async execute(args) {
-      return rememberOp(args.text, args.tags);
+    async execute(args, exec) {
+      const agentId = agentOf(exec);
+      return rememberOp(args.text, args.tags, { agentId: args.scope === 'shared' ? null : agentId });
     },
   });
 
@@ -202,10 +208,11 @@ export function apply(ctx, config = {}) {
       limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Maximum results (default 10).' },
     },
     concurrent: true,
-    async execute(args) {
+    async execute(args, exec) {
       if (store.privateMode) return { ok: false, error: { code: 'private_mode', message: 'Private mode is on; memories are hidden.' } };
-      const results = store.search(args.query, args.limit);
-      return { ok: true, total: store.memories.length, count: results.length, memories: results };
+      const agentId = agentOf(exec);
+      const results = store.search(args.query, args.limit, { agentId }).map((m) => ({ ...m, scope: m.agentId === null ? 'shared' : 'agent' }));
+      return { ok: true, total: visibleMemories(store.memories, agentId).length, count: results.length, memories: results };
     },
   });
 
@@ -233,8 +240,8 @@ export function apply(ctx, config = {}) {
       id: { type: 'string', description: 'Memory id such as m_1a2b3c4d.' },
       query: { type: 'string', description: 'Words identifying the memory when the id is unknown.' },
     },
-    async execute(args) {
-      return forgetOp(args);
+    async execute(args, exec) {
+      return forgetOp(args, agentOf(exec));
     },
   });
 
@@ -272,6 +279,10 @@ export function apply(ctx, config = {}) {
       case 'forget':
         if (typeof body.id !== 'string') throw new StoreError('bad_request', 'Memory id is required.');
         await store.forget(body.id);
+        return {};
+      case 'set-memory-owner':
+        if (typeof body.id !== 'string') throw new StoreError('bad_request', 'Memory id is required.');
+        await store.setOwner(body.id, body.agentId ?? null);
         return {};
       case 'clear-memories':
         return { cleared: await store.clear() };

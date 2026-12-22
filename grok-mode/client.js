@@ -259,7 +259,7 @@ window.__ModuleLoader__.load({
       save: 'Save',
       saved: 'Saved',
       memoryHeading: 'Memory',
-      memoryHelp: 'Facts and preferences the agent keeps across sessions. Ask it to remember or forget, or use /remember and /forget.',
+      memoryHelp: 'Facts and preferences kept across sessions. Each agent has its own memory; shared ones apply to everyone. Ask to remember or forget, or use /remember and /forget.',
       memoryPlaceholder: 'e.g. Prefers answers in Portuguese with code in TypeScript',
       memoryAdd: 'Remember',
       memoryFilter: 'Filter memories',
@@ -400,6 +400,54 @@ window.__ModuleLoader__.load({
       voiceListen: 'Listen',
       voiceSample: 'Hi, I am {name}. This is how I sound.',
       voiceUnsupported: 'This browser has no speech synthesis.',
+      status_working: 'working…',
+      status_waiting: 'needs your OK',
+      status_unread: 'new reply',
+      status_failed: 'stopped with an error',
+      statusOf: '{name}: {status}',
+      primary: 'Primary',
+      primaryHint: 'Your first contact: knows the team and hands tasks to the right agent.',
+      makePrimary: 'Make {name} the primary agent',
+      pin: 'Pin {name} to the top of the sidebar',
+      unpin: 'Unpin {name}',
+      hide: 'Hide {name} from the sidebar',
+      unhide: 'Show {name} in the sidebar',
+      hiddenTag: 'hidden',
+      pinnedTag: 'pinned',
+      memoryOf: '{name}\'s memory',
+      memoryOwnEmpty: '{name} has not saved anything of its own yet. Ask: "remember that I prefer short answers".',
+      memorySharedCount: '+ {n} shared facts every agent knows',
+      memorySharedOne: '+ 1 shared fact every agent knows',
+      memoryOwner: 'Visible to',
+      memoryShared: 'Shared',
+      memoryOwnerAll: 'Everyone',
+      memoryOwnerFilter: 'Show memories of',
+      memoryOwnerLabel: 'Who sees “{text}”',
+      repeat: 'Repeats',
+      repeat_weekly: 'Weekly',
+      repeat_monthly: 'Monthly',
+      repeat_once: 'Once',
+      routineDayOfMonth: 'Day of the month',
+      routineDate: 'Date',
+      monthlyAt: 'Every month on day {day} at {time}',
+      onceAt: '{date} at {time}',
+      onceDone: 'done',
+      run_running: 'running',
+      run_done: 'done',
+      run_failed: 'failed',
+      lastRun: 'Last run: {status}, {when}',
+      notifyHeading: 'Notifications',
+      notifyHelp: 'A browser notification when an agent finishes a reply, stops with an error, or needs your OK, while you are in another tab or window.',
+      notifyLabel: 'Notify me about my agents',
+      notifyAllow: 'Allow notifications',
+      notifyDenied: 'The browser blocks notifications for this page. Allow them in the site settings to use this.',
+      notifyUnsupported: 'This browser has no notifications.',
+      notifyFinished: 'Finished: {text}',
+      notifyFailed: 'Stopped with an error.',
+      notifyWaiting: 'Needs your OK to continue.',
+      notifyTest: 'Send a test',
+      notifyTestBody: 'This is how your agents will reach you.',
+      statusUnavailable: 'Live status needs the harness session status service, which this profile does not load.',
     };
 
     const pt = {
@@ -447,7 +495,7 @@ window.__ModuleLoader__.load({
       save: 'Salvar',
       saved: 'Salvo',
       memoryHeading: 'Memória',
-      memoryHelp: 'Fatos e preferências que o agente guarda entre sessões. Peça para lembrar ou esquecer, ou use /remember e /forget.',
+      memoryHelp: 'Fatos e preferências guardados entre sessões. Cada agente tem a própria memória; as compartilhadas valem para todos. Peça para lembrar ou esquecer, ou use /remember e /forget.',
       memoryPlaceholder: 'ex.: Prefere respostas em português com código em TypeScript',
       memoryAdd: 'Lembrar',
       memoryFilter: 'Filtrar memórias',
@@ -588,6 +636,54 @@ window.__ModuleLoader__.load({
       voiceListen: 'Ouvir',
       voiceSample: 'Oi, eu sou {name}. É assim que eu falo.',
       voiceUnsupported: 'Este navegador não tem síntese de voz.',
+      status_working: 'trabalhando…',
+      status_waiting: 'precisa do seu OK',
+      status_unread: 'resposta nova',
+      status_failed: 'parou com erro',
+      statusOf: '{name}: {status}',
+      primary: 'Principal',
+      primaryHint: 'Seu primeiro contato: conhece a equipe e passa cada tarefa para o agente certo.',
+      makePrimary: 'Tornar {name} o agente principal',
+      pin: 'Fixar {name} no topo da barra lateral',
+      unpin: 'Desafixar {name}',
+      hide: 'Ocultar {name} da barra lateral',
+      unhide: 'Mostrar {name} na barra lateral',
+      hiddenTag: 'oculto',
+      pinnedTag: 'fixado',
+      memoryOf: 'Memória de {name}',
+      memoryOwnEmpty: '{name} ainda não guardou nada só dele. Peça: "lembre que eu prefiro respostas curtas".',
+      memorySharedCount: '+ {n} fatos compartilhados que todos os agentes sabem',
+      memorySharedOne: '+ 1 fato compartilhado que todos os agentes sabem',
+      memoryOwner: 'Quem vê',
+      memoryShared: 'Compartilhada',
+      memoryOwnerAll: 'Todos',
+      memoryOwnerFilter: 'Mostrar memórias de',
+      memoryOwnerLabel: 'Quem vê “{text}”',
+      repeat: 'Repete',
+      repeat_weekly: 'Semanal',
+      repeat_monthly: 'Mensal',
+      repeat_once: 'Uma vez',
+      routineDayOfMonth: 'Dia do mês',
+      routineDate: 'Data',
+      monthlyAt: 'Todo mês no dia {day} às {time}',
+      onceAt: '{date} às {time}',
+      onceDone: 'concluída',
+      run_running: 'rodando',
+      run_done: 'concluída',
+      run_failed: 'falhou',
+      lastRun: 'Última execução: {status}, {when}',
+      notifyHeading: 'Avisos',
+      notifyHelp: 'Uma notificação do navegador quando um agente termina uma resposta, para com erro ou precisa do seu OK, enquanto você está em outra aba ou janela.',
+      notifyLabel: 'Me avisar sobre meus agentes',
+      notifyAllow: 'Permitir notificações',
+      notifyDenied: 'O navegador bloqueia notificações desta página. Libere nas configurações do site para usar isto.',
+      notifyUnsupported: 'Este navegador não tem notificações.',
+      notifyFinished: 'Terminou: {text}',
+      notifyFailed: 'Parou com erro.',
+      notifyWaiting: 'Precisa do seu OK para continuar.',
+      notifyTest: 'Enviar um teste',
+      notifyTestBody: 'É assim que seus agentes vão falar com você.',
+      statusUnavailable: 'O status ao vivo precisa do serviço de status de sessões do harness, que este perfil não carrega.',
     };
 
     const kit = createClientKit({ React, ns: NS, prefix: 'grk', panelId: PANEL_ID, dictionaries: { en, pt } });
@@ -680,7 +776,14 @@ window.__ModuleLoader__.load({
       return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
-    function MemoryItem({ t, memory, busy, act, privateMode }) {
+    function MemoryOwner({ t, memory, busy, act, agents }) {
+      return h('select', {
+        className: 'grk-input grk-ownerSelect', value: memory.agentId || '', disabled: busy, 'aria-label': t('memoryOwnerLabel', { text: memory.text }),
+        onChange: (e) => { void act({ action: 'set-memory-owner', id: memory.id, agentId: e.target.value || null }); },
+      }, h('option', { value: '' }, `🌐 ${t('memoryShared')}`), agents.map((a) => h('option', { key: a.id, value: a.id }, a.name)));
+    }
+
+    function MemoryItem({ t, memory, busy, act, privateMode, agents }) {
       const [editing, setEditing] = useState(false);
       const [text, setText] = useState(memory.text);
       async function save(event) {
@@ -699,6 +802,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'grk-memMeta' },
             memory.tags.map((tag) => h('span', { key: tag, className: 'grk-tag' }, tag)),
             h('span', null, formatDate(memory.updatedAt)))),
+        agents && agents.length > 0 ? h(MemoryOwner, { t, memory, busy: busy || privateMode, act, agents }) : null,
         h('button', { type: 'button', className: 'grk-btn', disabled: busy || privateMode, 'aria-label': t('memoryEditLabel', { text: memory.text }), onClick: () => setEditing(true) }, t('memoryEdit')),
         h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy, 'aria-label': t('memoryForgetLabel', { text: memory.text }), onClick: () => { void act({ action: 'forget', id: memory.id }); } }, t('memoryForget')));
     }
@@ -736,11 +840,120 @@ window.__ModuleLoader__.load({
     let navigation = null;
 
     /** One crew snapshot shared by the sidebar rows, trailing previews, and panels. */
-    const crewStore = { data: null, listeners: new Set(), inflight: null, etag: null };
-    function setCrew(crew) {
+    const crewStore = { data: null, memories: [], listeners: new Set(), inflight: null, etag: null };
+    function setCrew(crew, memories) {
       if (!crew) return;
       crewStore.data = crew;
+      if (Array.isArray(memories)) crewStore.memories = memories;
       for (const listener of [...crewStore.listeners]) listener(crew);
+      checkStatusChanges();
+    }
+
+    /* ---------- live status from the harness session status table ---------- */
+
+    const STATUS_RANK = { waiting: 4, working: 3, failed: 2, unread: 1 };
+    /** Snapshot of `uiSession.sessionStatus` (a Map by session id), or null when the harness has none. */
+    const statusStore = { snapshot: null, ready: false, listeners: new Set(), previous: new Map() };
+    let notifyText = (key) => key;
+
+    /** Sessions that belong to an agent: its chats in the bindings, plus its home chat. */
+    function agentSessions(crew, agent) {
+      const ids = Object.entries(crew.bindings || {}).filter(([, agentId]) => agentId === agent.id).map(([sessionId]) => sessionId);
+      if (agent.homeSessionId && !ids.includes(agent.homeSessionId)) ids.push(agent.homeSessionId);
+      return ids;
+    }
+
+    /** The most urgent status across an agent's chats: waiting > working > failed > unread. */
+    function agentStatus(crew, agent, snapshot) {
+      if (!crew || !agent || !snapshot || typeof snapshot.get !== 'function') return null;
+      let best = null;
+      for (const sessionId of agentSessions(crew, agent)) {
+        const s = snapshot.get(sessionId);
+        if (!s) continue;
+        const status = s.pendingInteraction ? 'waiting' : s.running ? 'working' : s.completionUnread ? (s.completionFailed ? 'failed' : 'unread') : null;
+        if (status && (!best || STATUS_RANK[status] > STATUS_RANK[best])) best = status;
+      }
+      return best;
+    }
+
+    function useStatus() {
+      const [snapshot, setSnapshot] = useState(statusStore.snapshot);
+      useEffect(() => {
+        statusStore.listeners.add(setSnapshot);
+        setSnapshot(statusStore.snapshot);
+        return () => { statusStore.listeners.delete(setSnapshot); };
+      }, []);
+      return snapshot;
+    }
+
+    function notificationsAllowed() {
+      return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    }
+
+    function notify(title, body, sessionId) {
+      if (!notificationsAllowed()) return;
+      try {
+        const note = new Notification(title, { body, tag: `grok-mode-${title}` });
+        note.onclick = () => {
+          try { window.focus(); } catch { /* the browser decides */ }
+          if (sessionId) { try { openSession(sessionId); } catch { /* the chat view is not loaded */ } }
+          note.close();
+        };
+      } catch {
+        // some browsers only allow notifications from a service worker
+      }
+    }
+
+    /** Notify when an agent finishes, fails, or starts waiting, while the user looks elsewhere. */
+    function checkStatusChanges() {
+      const crew = crewStore.data;
+      const snapshot = statusStore.snapshot;
+      if (!crew || !snapshot) return;
+      const away = typeof document !== 'undefined' && (document.visibilityState === 'hidden' || (typeof document.hasFocus === 'function' && !document.hasFocus()));
+      const enabled = crew.ui && crew.ui.notify === true;
+      for (const agent of crew.agents) {
+        const now = agentStatus(crew, agent, snapshot);
+        const before = statusStore.previous.get(agent.id);
+        statusStore.previous.set(agent.id, now);
+        if (!enabled || !away || before === undefined || now === before) continue;
+        const target = agent.homeSessionId;
+        if (now === 'waiting') notify(agent.name, notifyText('notifyWaiting'), target);
+        else if (now === 'failed' && (before === 'working' || before === 'waiting')) notify(agent.name, notifyText('notifyFailed'), target);
+        else if (now === 'unread' && (before === 'working' || before === 'waiting')) {
+          // the reply text reaches the crew state with the turn; fetch it so the notification can quote it
+          const agentId = agent.id;
+          void refreshCrew().then(() => {
+            const fresh = crewStore.data ? crewStore.data.agents.find((a) => a.id === agentId) : null;
+            const text = fresh && fresh.lastMessage ? fresh.lastMessage.text.slice(0, 140) : '';
+            notify(agent.name, text ? notifyText('notifyFinished', { text }) : notifyText('status_unread'), target);
+          });
+        }
+      }
+    }
+
+    function setStatusSnapshot(snapshot) {
+      statusStore.snapshot = snapshot;
+      for (const listener of [...statusStore.listeners]) listener(snapshot);
+      checkStatusChanges();
+    }
+
+    /** Agents in sidebar order: the primary agent, then pinned ones, then the rest; hidden agents stay out. */
+    function sidebarAgents(crew) {
+      if (!crew) return [];
+      const visible = crew.agents.filter((a) => !a.hidden);
+      const rank = (a) => (a.id === crew.primaryId ? 0 : a.pinned ? 1 : 2);
+      return visible.map((agent, index) => ({ agent, index })).sort((x, y) => rank(x.agent) - rank(y.agent) || x.index - y.index).map((x) => x.agent);
+    }
+
+    function useMemories() {
+      const [memories, setMemories] = useState(crewStore.memories);
+      useEffect(() => {
+        const listener = () => setMemories(crewStore.memories);
+        crewStore.listeners.add(listener);
+        listener();
+        return () => { crewStore.listeners.delete(listener); };
+      }, []);
+      return memories;
     }
     function refreshCrew() {
       if (crewStore.inflight) return crewStore.inflight;
@@ -753,7 +966,7 @@ window.__ModuleLoader__.load({
           const state = await response.json();
           if (!response.ok || !state || state.ok !== true) return;
           crewStore.etag = response.headers.get('etag');
-          setCrew(state.crew);
+          setCrew(state.crew, state.memories);
         })
         .catch(() => {})
         .finally(() => { crewStore.inflight = null; });
@@ -770,7 +983,7 @@ window.__ModuleLoader__.load({
     }
     async function crewAct(body) {
       const state = await requestJson(STATE_API, { body });
-      setCrew(state.crew);
+      setCrew(state.crew, state.memories);
       return state;
     }
     let getService = () => null;
@@ -835,8 +1048,11 @@ window.__ModuleLoader__.load({
 
     function makeAgentIcon(agentId) {
       return function AgentIcon({ size }) {
-        const { agent } = useAgent(agentId);
-        return h(Avatar, { avatar: agent && agent.avatar, size: size || 16 });
+        const { crew, agent } = useAgent(agentId);
+        const status = agentStatus(crew, agent, useStatus());
+        return h('span', { className: 'grk-sbIcon', 'data-status': status || undefined },
+          h(Avatar, { avatar: agent && agent.avatar, size: size || 16 }),
+          status ? h('span', { className: 'grk-sbBadge', 'aria-hidden': true }) : null);
       };
     }
 
@@ -850,23 +1066,44 @@ window.__ModuleLoader__.load({
 
     function makeAgentTrailing(agentId) {
       return function AgentTrailing({ wide }) {
-        const { agent } = useAgent(agentId);
+        const { crew, agent } = useAgent(agentId);
+        const status = agentStatus(crew, agent, useStatus());
         if (!agent) return null;
         const live = agent.routines.some((r) => r.enabled);
-        if (!wide) return live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null;
-        const preview = agent.lastMessage ? agent.lastMessage.text : agent.tagline;
+        const label = status ? notifyText(`status_${status}`) : '';
+        if (!wide) {
+          if (status) return h('span', { className: 'grk-trailDot', 'data-status': status, role: 'img', 'aria-label': label, title: label });
+          return live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null;
+        }
+        const preview = status === 'working' || status === 'waiting' || status === 'failed' ? label : agent.lastMessage ? agent.lastMessage.text : agent.tagline;
         if (!preview) return null;
-        return h('span', { className: 'grk-trail' },
+        return h('span', { className: 'grk-trail', 'data-status': status || undefined },
           h('style', null, TRAIL_STYLES),
           h('span', { className: 'grk-trailText' }, preview),
-          live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null);
+          status ? h('span', { className: 'grk-trailDot', 'data-status': status, role: 'img', 'aria-label': label }) : live ? h('span', { className: 'grk-dot', 'aria-hidden': true }) : null);
       };
     }
 
     const TRAIL_STYLES = `
 .grk-trail { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 128px; margin-left: 6px; }
 .grk-trailText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.grk-trail[data-status='unread'] .grk-trailText { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.grk-trail[data-status='working'] .grk-trailText { color: #6366f1; font-style: italic; }
+.grk-trail[data-status='waiting'] .grk-trailText { color: #d97706; font-weight: 600; }
+.grk-trail[data-status='failed'] .grk-trailText { color: var(--dsw-alias-state-error-primary, #dc2626); }
 .grk-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; flex: none; }
+`;
+
+    /** Status colors shared by the sidebar avatar badge and the trailing dot; lives in the sidebar layout style tag. */
+    const STATUS_CSS = `
+.grk-sbIcon { position: relative; display: inline-flex; flex: none; }
+.grk-sbBadge, .grk-trailDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; background: #3b82f6; }
+.grk-sbBadge { position: absolute; right: -2px; top: -2px; box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-base, #fff); }
+[data-status='working'] > .grk-sbBadge, .grk-trailDot[data-status='working'] { background: #6366f1; animation: grk-pulse 1.2s ease-in-out infinite; }
+[data-status='waiting'] > .grk-sbBadge, .grk-trailDot[data-status='waiting'] { background: #f59e0b; }
+[data-status='failed'] > .grk-sbBadge, .grk-trailDot[data-status='failed'] { background: var(--dsw-alias-state-error-primary, #dc2626); }
+@keyframes grk-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
+@media (prefers-reduced-motion: reduce) { .grk-sbBadge, .grk-trailDot { animation: none !important; } }
 `;
 
     function weekdayNames() {
@@ -875,6 +1112,13 @@ window.__ModuleLoader__.load({
     }
 
     function routineWhen(t, routine) {
+      if (routine.repeat === 'monthly') return t('monthlyAt', { day: routine.dayOfMonth, time: routine.time });
+      if (routine.repeat === 'once') {
+        const [y, m, d] = String(routine.date || '').split('-').map(Number);
+        const date = new Date(y, m - 1, d);
+        const label = Number.isNaN(date.getTime()) ? routine.date : date.toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+        return t('onceAt', { date: label, time: routine.time });
+      }
       const days = routine.days;
       if (days.length === 7) return t('everyDayAt', { time: routine.time });
       if (days.join() === '1,2,3,4,5') return t('weekdaysAt', { time: routine.time });
@@ -968,7 +1212,11 @@ window.__ModuleLoader__.load({
     function RoutineForm({ t, agent, onDone }) {
       const fid = useId();
       const names = weekdayNames();
-      const [form, setForm] = useState({ title: '', time: '08:00', prompt: '', days: [0, 1, 2, 3, 4, 5, 6] });
+      const [form, setForm] = useState(() => {
+        const tomorrow = new Date(Date.now() + 86400000);
+        const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+        return { title: '', time: '08:00', prompt: '', repeat: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, date: iso };
+      });
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState('');
       async function submit(event) {
@@ -976,7 +1224,9 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setError('');
         try {
-          await crewAct({ action: 'add-routine', agentId: agent.id, routine: form });
+          const { dayOfMonth, date, ...base } = form;
+          const routine = form.repeat === 'monthly' ? { ...base, dayOfMonth: Number(dayOfMonth) } : form.repeat === 'once' ? { ...base, date } : base;
+          await crewAct({ action: 'add-routine', agentId: agent.id, routine });
           onDone();
         } catch (failure) {
           setError(kit.errorText(failure, t));
@@ -988,16 +1238,22 @@ window.__ModuleLoader__.load({
       return h('form', { className: 'grk-card', onSubmit: submit },
         h('label', { className: 'grk-label', htmlFor: `${fid}-t`, style: { marginTop: 0 } }, t('routineTitle')),
         h('input', { id: `${fid}-t`, className: 'grk-input', style: { width: '100%' }, required: true, maxLength: 80, value: form.title, placeholder: t('routineTitlePh'), onChange: (e) => setForm({ ...form, title: e.target.value }) }),
-        h('div', { className: 'grk-row', style: { marginTop: 8, alignItems: 'center' } },
+        h('div', { className: 'grk-row', style: { marginTop: 8, alignItems: 'center', flexWrap: 'wrap' } },
+          h('select', { className: 'grk-input', style: { flex: '0 0 auto', width: 'auto' }, value: form.repeat, 'aria-label': t('repeat'), onChange: (e) => setForm({ ...form, repeat: e.target.value }) },
+            ['weekly', 'monthly', 'once'].map((r) => h('option', { key: r, value: r }, t(`repeat_${r}`)))),
           h('input', { type: 'time', className: 'grk-input', style: { flex: '0 0 110px' }, required: true, value: form.time, 'aria-label': t('routineTime'), onChange: (e) => setForm({ ...form, time: e.target.value }) }),
-          h('div', { className: 'grk-days', role: 'group', 'aria-label': t('routineDays') }, names.map((name, d) => h('button', {
-            key: d, type: 'button', className: 'grk-day', 'aria-pressed': form.days.includes(d) ? 'true' : 'false', onClick: () => toggleDay(d),
-          }, name.slice(0, 3))))),
+          form.repeat === 'monthly'
+            ? h('input', { type: 'number', min: 1, max: 31, className: 'grk-input', style: { flex: '0 0 90px' }, required: true, value: form.dayOfMonth, 'aria-label': t('routineDayOfMonth'), title: t('routineDayOfMonth'), onChange: (e) => setForm({ ...form, dayOfMonth: e.target.value }) })
+            : form.repeat === 'once'
+              ? h('input', { type: 'date', className: 'grk-input', style: { flex: '0 0 160px' }, required: true, value: form.date, 'aria-label': t('routineDate'), onChange: (e) => setForm({ ...form, date: e.target.value }) })
+              : h('div', { className: 'grk-days', role: 'group', 'aria-label': t('routineDays') }, names.map((name, d) => h('button', {
+                key: d, type: 'button', className: 'grk-day', 'aria-pressed': form.days.includes(d) ? 'true' : 'false', onClick: () => toggleDay(d),
+              }, name.slice(0, 3))))),
         h('label', { className: 'grk-label', htmlFor: `${fid}-p` }, t('routinePrompt')),
         h('textarea', { id: `${fid}-p`, className: 'grk-textarea', required: true, maxLength: 1000, value: form.prompt, placeholder: t('routinePromptPh'), onChange: (e) => setForm({ ...form, prompt: e.target.value }) }),
         error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
         h('div', { className: 'grk-actions' },
-          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || form.days.length === 0 }, t('routineAdd')),
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || (form.repeat === 'weekly' && form.days.length === 0) }, t('routineAdd')),
           h('button', { type: 'button', className: 'grk-btn', onClick: onDone }, t('cancel'))));
     }
 
@@ -1063,7 +1319,9 @@ window.__ModuleLoader__.load({
       return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
         h('div', { className: 'grk-routineText' },
           h('div', { className: 'grk-routineTitle' }, routine.title),
-          h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${t('paused')}`)),
+          h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${routine.repeat === 'once' && routine.runs && routine.runs.some((r) => r.status === 'done') ? t('onceDone') : t('paused')}`),
+          !compact && routine.runs && routine.runs[0] ? h('div', { className: 'grk-runLine', 'data-run': routine.runs[0].status },
+            t('lastRun', { status: t(`run_${routine.runs[0].status}`), when: shortTime(routine.runs[0].at) })) : null),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId: agent.id, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId: agent.id, routineId: routine.id }); } }, '✕'),
         h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } }))));
@@ -1092,8 +1350,29 @@ window.__ModuleLoader__.load({
       return { busy, error, notice, setError, setNotice, run };
     }
 
+    /** "Online", or what the agent is doing right now. */
+    function StatusChip({ t, status }) {
+      if (!status) return h('span', { className: 'grk-chip grk-chipOnline' }, h('span', { className: 'grk-dot', 'aria-hidden': true }), t('online'));
+      return h('span', { className: 'grk-chip grk-chipStatus', 'data-status': status }, h('span', { className: 'grk-trailDot', 'data-status': status, 'aria-hidden': true }), t(`status_${status}`));
+    }
+
+    /** What this agent remembers on its own, plus how many shared facts it also knows. */
+    function AgentMemoryCard({ t, agent, busy, run }) {
+      const memories = useMemories();
+      const own = memories.filter((m) => m.agentId === agent.id);
+      const shared = memories.filter((m) => !m.agentId).length;
+      const hid = useId();
+      return h('section', { className: 'grk-softCard', 'aria-labelledby': hid },
+        h('h2', { id: hid, className: 'grk-cardTitle' }, t('memoryOf', { name: agent.name })),
+        own.length === 0 ? h('p', { className: 'grk-muted' }, t('memoryOwnEmpty', { name: agent.name })) : h('ul', { className: 'grk-ownMem' }, own.slice(0, 8).map((m) => h('li', { key: m.id },
+          h('span', null, m.text),
+          h('button', { type: 'button', className: 'grk-iconBtn', disabled: busy !== '', title: t('memoryForget'), 'aria-label': t('memoryForgetLabel', { text: m.text }), onClick: () => { void run(`mf-${m.id}`, { action: 'forget', id: m.id }); } }, '✕')))),
+        shared > 0 ? h('p', { className: 'grk-muted', style: { margin: '8px 0 0' } }, t(shared === 1 ? 'memorySharedOne' : 'memorySharedCount', { n: shared })) : null);
+    }
+
     function AgentPanelBody({ t, agentId }) {
       const { crew, agent } = useAgent(agentId);
+      const status = agentStatus(crew, agent, useStatus());
       const pid = useId();
       const voices = useVoices();
       const { busy, error, notice, setError, setNotice, run } = useRunner(t);
@@ -1135,7 +1414,8 @@ window.__ModuleLoader__.load({
                 h('h1', { className: 'grk-heroName' }, agent.name),
                 h('p', { className: 'grk-heroRole' }, agent.tagline || t(`mode_${agent.mode}_desc`)),
                 h('div', { className: 'grk-chips' },
-                  h('span', { className: 'grk-chip grk-chipOnline' }, h('span', { className: 'grk-dot', 'aria-hidden': true }), t('online')),
+                  h(StatusChip, { t, status }),
+                  crew.primaryId === agent.id ? h('span', { className: 'grk-chip grk-chipPrimary', title: t('primaryHint') }, `⭐ ${t('primary')}`) : null,
                   h('span', { className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
                   agent.style !== 'default' ? h('span', { className: 'grk-chip' }, t(`style_${agent.style}`)) : null,
                   agent.sessions > 0 ? h('span', { className: 'grk-chip' }, t(agent.sessions === 1 ? 'chatCountOne' : 'chatCount', { n: agent.sessions })) : null))),
@@ -1177,6 +1457,7 @@ window.__ModuleLoader__.load({
             addingRoutine ? h(RoutineForm, { t, agent, onDone: () => setAddingRoutine(false) }) : null,
             agent.routines.length === 0 && !addingRoutine ? h('p', { className: 'grk-muted' }, t('routinesEmpty', { name: agent.name })) : null,
             h(RoutineList, { t, agent, crew, busy, run, setNotice })),
+          h(AgentMemoryCard, { t, agent, busy, run }),
           h('section', { className: 'grk-softCard', 'aria-labelledby': `${pid}-vc` },
             h('h2', { id: `${pid}-vc`, className: 'grk-cardTitle' }, t('voiceHeading')),
             h('div', { className: 'grk-row' },
@@ -1234,6 +1515,7 @@ window.__ModuleLoader__.load({
         h(PresenceAvatar, { avatar: agent.avatar, size: 20 }),
         h('span', null, agent.name),
         h('span', { className: 'grk-headOnline' }, t('online')));
+
     }
 
     const HEAD_STYLES = `
@@ -1338,6 +1620,25 @@ window.__ModuleLoader__.load({
 .grk-sessionCard .grk-link { align-self: flex-start; }
 .grk-sessionLabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--dsw-alias-label-secondary); }
 select.grk-input { padding-right: 6px; }
+.grk-chipStatus { display: inline-flex; align-items: center; gap: 6px; }
+.grk-chipStatus[data-status='working'] { color: #4f46e5; background: color-mix(in srgb, #6366f1 14%, transparent); }
+.grk-chipStatus[data-status='waiting'] { color: #b45309; background: color-mix(in srgb, #f59e0b 16%, transparent); }
+.grk-chipStatus[data-status='unread'] { color: #1d4ed8; background: color-mix(in srgb, #3b82f6 14%, transparent); }
+.grk-chipStatus[data-status='failed'] { color: var(--dsw-alias-state-error-primary, #dc2626); background: color-mix(in srgb, #dc2626 12%, transparent); }
+.grk-chipPrimary { color: #a16207; background: color-mix(in srgb, #eab308 16%, transparent); }
+.grk-runLine { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.grk-runLine[data-run='failed'] { color: var(--dsw-alias-state-error-primary, #dc2626); }
+.grk-runLine[data-run='running'] { color: #4f46e5; }
+.grk-ownMem { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.grk-ownMem li { display: flex; align-items: flex-start; gap: 6px; padding: 7px 0; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 13px; line-height: 1.45; }
+.grk-ownMem li:first-child { border-top: 0; }
+.grk-ownMem li span { flex: 1; min-width: 0; }
+.grk-ownerSelect { flex: 0 0 auto; width: auto; max-width: 150px; height: 30px; font-size: 12px; }
+.grk-toggleRow { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: 14px; }
+.grk-btnIcon { min-width: 30px; padding: 0 6px; }
+.grk-btnIcon[aria-pressed='true'] { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-label-secondary); }
+.grk-mgrName { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.grk-mgrName .grk-chip { font-weight: 500; }
 `;
 
 
@@ -1415,7 +1716,10 @@ select.grk-input { padding-right: 6px; }
           h('div', { className: 'grk-mgrRow' },
             h(PresenceAvatar, { avatar: agent.avatar, size: 40 }),
             h('div', { className: 'grk-mgrMain' },
-              h('div', { className: 'grk-mgrName' }, agent.name),
+              h('div', { className: 'grk-mgrName' }, agent.name,
+                crew.primaryId === agent.id ? h('span', { className: 'grk-chip grk-chipPrimary', title: t('primaryHint') }, `⭐ ${t('primary')}`) : null,
+                agent.pinned ? h('span', { className: 'grk-chip' }, `📌 ${t('pinnedTag')}`) : null,
+                agent.hidden ? h('span', { className: 'grk-chip' }, t('hiddenTag')) : null),
               h('div', { className: 'grk-muted grk-ellipsis' }, agent.tagline || t(`mode_${agent.mode}_desc`))),
             h('div', { className: 'grk-mgrChips' },
               h('span', { className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
@@ -1423,6 +1727,9 @@ select.grk-input { padding-right: 6px; }
               h('span', { className: 'grk-chip' }, t(agent.routines.length === 1 ? 'routineCountOne' : 'routineCount', { n: agent.routines.length })),
               agent.voice ? h('span', { className: 'grk-chip', title: agent.voice }, '🎙️') : null),
             h('div', { className: 'grk-mgrActions' },
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnIcon', disabled: busy !== '' || crew.primaryId === agent.id, 'aria-pressed': crew.primaryId === agent.id ? 'true' : 'false', title: t('makePrimary', { name: agent.name }), 'aria-label': t('makePrimary', { name: agent.name }), onClick: () => { void run('primary', { action: 'update-agent', id: agent.id, patch: { primary: true } }); } }, '⭐'),
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnIcon', disabled: busy !== '', 'aria-pressed': agent.pinned ? 'true' : 'false', title: t(agent.pinned ? 'unpin' : 'pin', { name: agent.name }), 'aria-label': t(agent.pinned ? 'unpin' : 'pin', { name: agent.name }), onClick: () => { void run('pin', { action: 'update-agent', id: agent.id, patch: { pinned: !agent.pinned } }); } }, '📌'),
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnIcon', disabled: busy !== '', 'aria-pressed': agent.hidden ? 'true' : 'false', title: t(agent.hidden ? 'unhide' : 'hide', { name: agent.name }), 'aria-label': t(agent.hidden ? 'unhide' : 'hide', { name: agent.name }), onClick: () => { void run('hide', { action: 'update-agent', id: agent.id, patch: { hidden: !agent.hidden } }); } }, agent.hidden ? '🙈' : '👁'),
               h('button', { type: 'button', className: 'grk-btn grk-btnSm', onClick: () => selectPanel(agentPanelId(agent.id)) }, t('profileOpen')),
               h('button', { type: 'button', className: 'grk-btn grk-btnSm', 'aria-expanded': editingId === agent.id ? 'true' : 'false', onClick: () => { setEditingId(editingId === agent.id ? '' : agent.id); setCreating(false); } }, t('agentEdit')),
               h('button', { type: 'button', className: 'grk-btn grk-btnSm', title: t('exportOne', { name: agent.name }), 'aria-label': t('exportOne', { name: agent.name }), disabled: busy !== '', onClick: () => { void exportAgents([agent.id], `grok-mode-agent-${slug(agent.name)}.json`); } }, t('export')),
@@ -1473,8 +1780,31 @@ ${S} nav[class*="_panelList"] [class*="_moreAnchor"] { grid-column: 1 / -1; }
         tag.id = 'grk-sidebar-layout';
         document.head.appendChild(tag);
       }
-      tag.textContent = sidebarCss(layout);
+      tag.textContent = sidebarCss(layout) + STATUS_CSS;
       document.documentElement.dataset.grkSidebar = layout;
+    }
+
+    function NotifySettings({ t }) {
+      const crew = useCrew();
+      const snapshot = useStatus();
+      const { busy, error, run } = useRunner(t);
+      const [permission, setPermission] = useState(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+      if (!crew) return null;
+      const enabled = crew.ui && crew.ui.notify === true;
+      async function allow() {
+        try { setPermission(await Notification.requestPermission()); } catch { setPermission(Notification.permission); }
+      }
+      return h('div', null,
+        h('p', { className: 'grk-help' }, t('notifyHelp')),
+        h('div', { className: 'grk-toggleRow' },
+          h(Toggle, { checked: enabled, label: t('notifyLabel'), disabled: busy !== '' || permission === 'unsupported', onChange: (value) => { void run('notify', { action: 'set-notify', value }, async () => { if (value && permission === 'default') await allow(); }); } }),
+          h('span', null, t('notifyLabel'))),
+        permission === 'unsupported' ? h('p', { className: 'grk-muted' }, t('notifyUnsupported')) : null,
+        permission === 'denied' ? h('p', { className: 'grk-muted' }, t('notifyDenied')) : null,
+        enabled && permission === 'default' ? h('button', { type: 'button', className: 'grk-btn', onClick: () => { void allow(); } }, t('notifyAllow')) : null,
+        enabled && permission === 'granted' ? h('button', { type: 'button', className: 'grk-btn', onClick: () => notify(t('title'), t('notifyTestBody')) }, t('notifyTest')) : null,
+        snapshot === null ? h('p', { className: 'grk-muted' }, t('statusUnavailable')) : null,
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null);
     }
 
     const LAYOUT_PREVIEW = { standard: [32, 32, 32, 32, 32], compact: [26, 26, 26, 26, 26, 26], grid: 'grid' };
@@ -1539,6 +1869,7 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
       const [busy, setBusy] = useState(false);
       const [draft, setDraft] = useState('');
       const [filter, setFilter] = useState('');
+      const [owner, setOwner] = useState('all');
       const [confirmClear, setConfirmClear] = useState(false);
       const [copied, setCopied] = useState('');
       const [tab, setTabState] = useState(lastTab);
@@ -1563,7 +1894,7 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
         try {
           const next = await requestJson(STATE_API, { body });
           setState(next);
-          setCrew(next.crew);
+          setCrew(next.crew, next.memories);
           return true;
         } catch (failure) {
           setError(`${t('saveFailed')} ${kit.errorText(failure, t)}`);
@@ -1598,13 +1929,21 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
           h('button', { type: 'button', className: 'grk-btn', onClick: () => { void load(); } }, t('retry')));
       } else {
         const needle = filter.trim().toLowerCase();
-        const memories = state.memories.filter((m) => needle === '' || m.text.toLowerCase().includes(needle) || m.tags.some((tag) => tag.includes(needle)));
+        const agents = state.crew ? state.crew.agents : [];
+        const memories = state.memories
+          .filter((m) => owner === 'all' || (owner === 'shared' ? !m.agentId : m.agentId === owner))
+          .filter((m) => needle === '' || m.text.toLowerCase().includes(needle) || m.tags.some((tag) => tag.includes(needle)));
         body = [
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,
           tab !== 'agents' ? null : h(AgentManager, { key: 'mgr', t }),
-          tab !== 'appearance' ? null : h('section', { key: 'appearance', className: 'grk-section' }, h(SidebarSettings, { t })),
+          tab !== 'appearance' ? null : h('section', { key: 'appearance', className: 'grk-section', 'aria-labelledby': `${id}-layout` },
+            h('h2', { id: `${id}-layout`, className: 'grk-h2' }, t('sidebarHeading')),
+            h(SidebarSettings, { t })),
+          tab !== 'appearance' ? null : h('section', { key: 'notify', className: 'grk-section', 'aria-labelledby': `${id}-notify` },
+            h('h2', { id: `${id}-notify`, className: 'grk-h2' }, t('notifyHeading')),
+            h(NotifySettings, { t })),
           tab !== 'persona' ? null : h('section', { key: 'modes', className: 'grk-section', 'aria-labelledby': `${id}-modes` },
             h('h2', { id: `${id}-modes`, className: 'grk-h2' }, t('modesHeading')),
             h('p', { className: 'grk-help' }, t('modesHelp')),
@@ -1644,13 +1983,17 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
             h('form', { className: 'grk-row', onSubmit: addMemory },
               h('input', { className: 'grk-input', value: draft, maxLength: state.limits.memoryChars, placeholder: t('memoryPlaceholder'), 'aria-label': t('memoryPlaceholder'), disabled: state.privateMode, onChange: (e) => setDraft(e.target.value) }),
               h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || state.privateMode || draft.trim() === '' }, t('memoryAdd'))),
-            state.memories.length > 3 ? h('div', { className: 'grk-row', style: { marginTop: 8 } },
-              h('input', { className: 'grk-input', type: 'search', value: filter, placeholder: t('memoryFilter'), 'aria-label': t('memoryFilter'), onChange: (e) => setFilter(e.target.value) })) : null,
+            state.memories.length > 0 ? h('div', { className: 'grk-row', style: { marginTop: 8 } },
+              state.memories.length > 3 ? h('input', { className: 'grk-input', type: 'search', value: filter, placeholder: t('memoryFilter'), 'aria-label': t('memoryFilter'), onChange: (e) => setFilter(e.target.value) }) : null,
+              agents.length > 0 ? h('select', { className: 'grk-input', style: { flex: '0 0 auto', width: 'auto' }, value: owner, 'aria-label': t('memoryOwnerFilter'), onChange: (e) => setOwner(e.target.value) },
+                h('option', { value: 'all' }, t('memoryOwnerAll')),
+                h('option', { value: 'shared' }, `🌐 ${t('memoryShared')}`),
+                agents.map((a) => h('option', { key: a.id, value: a.id }, a.name))) : null) : null,
             state.memories.length === 0
               ? h('p', { className: 'grk-empty', style: { marginTop: 12 } }, t('memoryEmpty'))
               : memories.length === 0
                 ? h('p', { className: 'grk-empty', style: { marginTop: 12 } }, t('memoryNoMatch'))
-                : h('ul', { className: 'grk-list' }, memories.map((memory) => h(MemoryItem, { key: `${memory.id}:${memory.updatedAt}`, t, memory, busy, act, privateMode: state.privateMode }))),
+                : h('ul', { className: 'grk-list' }, memories.map((memory) => h(MemoryItem, { key: `${memory.id}:${memory.updatedAt}`, t, memory, busy, act, privateMode: state.privateMode, agents }))),
             state.memories.length > 0 ? (confirmClear
               ? h('div', { className: 'grk-actions', role: 'group' },
                 h('span', null, t('memoryClearConfirm', { n: state.memories.length })),
@@ -1690,6 +2033,7 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
       inject: ['slots', 'locale'],
       apply(ctx) {
         const t = kit.register(ctx, { order: 5, Panel, PanelIcon });
+        notifyText = t;
 
         getService = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) || null : null; } catch { return null; } };
         if (typeof ctx.plugin === 'function') {
@@ -1702,6 +2046,26 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
             },
           });
         }
+        if (typeof ctx.plugin === 'function') {
+          // Live status (working, waiting for an OK, unread) comes from the harness's own session status table.
+          ctx.plugin({
+            name: 'grok-mode-session-status',
+            inject: ['uiSession', 'uiSession.sessionStatus'],
+            apply(sub) {
+              const source = sub.uiSession && sub.uiSession.sessionStatus;
+              if (!source || typeof source.getSnapshot !== 'function') return;
+              const push = () => setStatusSnapshot(source.getSnapshot());
+              push();
+              const off = typeof source.subscribe === 'function' ? source.subscribe(push) : null;
+              sub.effect(() => () => {
+                if (typeof off === 'function') off();
+                else if (off && typeof off.dispose === 'function') off.dispose();
+                setStatusSnapshot(null);
+                statusStore.previous.clear();
+              }, 'grok-mode: session status');
+            },
+          });
+        }
         ctx.effect(() => {
           void refreshCrew();
           const timer = setInterval(() => { if (document.visibilityState !== 'hidden') void refreshCrew(); }, 8000);
@@ -1709,11 +2073,11 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
         }, 'grok-mode: crew refresh');
 
         /** Keep one registration per agent in `slot`, re-registering when `signature` changes. */
-        function perAgent(slot, register, signature) {
+        function perAgent(slot, register, signature, list = (crew) => (crew ? crew.agents : [])) {
           ctx.slots.inject(slot, () => {
             const live = new Map();
             const sync = (crew) => {
-              const agents = crew ? crew.agents : [];
+              const agents = list(crew);
               const wanted = new Map(agents.map((agent, index) => [agent.id, { agent, index, sig: signature(agent, index) }]));
               for (const [id, entry] of live) {
                 if (!wanted.has(id) || wanted.get(id).sig !== entry.sig) { entry.dispose(); live.delete(id); }
@@ -1767,12 +2131,12 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
           order: 5 + (index + 1) / 100,
           locale: NS,
           label: agent.name,
-        }, makeAgentIcon(agent.id)), (agent, index) => `${agent.name}|${index}`);
+        }, makeAgentIcon(agent.id)), (agent, index) => `${agent.name}|${index}`, sidebarAgents);
         perAgent('sidebar.panellist.trailing', (agent) => ctx.slots.register({
           name: 'sidebar.panellist.trailing',
           id: agentPanelId(agent.id),
           locale: NS,
-        }, makeAgentTrailing(agent.id)), () => '');
+        }, makeAgentTrailing(agent.id)), () => '', sidebarAgents);
       },
     };
   },

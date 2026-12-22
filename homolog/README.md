@@ -70,4 +70,10 @@ Tenth run (2026-12-22, Agent Plugins), pt-BR, light and dark:
 - A folder plugin with a hook for each event: context reached the model at the start, with the message, and after a tool; a message and `CALL bash {"command":"rm -rf build"}` were blocked with the reason; `Stop` made the agent continue once. `CALL skill {"name":"…"}` returned the text of the skill.
 - Found and fixed: the harness hides `GIT_CONFIG_KEY_*` from processes, which broke `git`; a server with OAuth configured and no grant was never called; a rejected message disappeared from the chat without a reason.
 
+Sixth run (2026-12-22, closer to Grok Bot):
+- In Mika's chat, `memory_remember` saved one shared fact and one of Mika's own; the Memory tab showed who sees each.
+- `agent_message` handed a task to Radar. The mock waits 25 s on messages containing `SLOW`, so the sidebar showed Radar as "trabalhando…", then "resposta nova".
+- With notifications on and the window unfocused, the browser notification quoted Radar's reply.
+- Hiding Radar took it out of the sidebar, and showing it brought it back.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

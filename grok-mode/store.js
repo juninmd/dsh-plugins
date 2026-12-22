@@ -54,6 +54,20 @@ function cleanTags(value) {
   return tags;
 }
 
+/** Owner of an agent's own memory, or null for a memory every agent shares. */
+function cleanAgentId(value) {
+  return typeof value === 'string' && /^a_[a-f0-9]{8}$/.test(value) ? value : null;
+}
+
+/**
+ * Memories one conversation can see: the shared ones plus, in an agent's chat, that agent's own.
+ * `agentId` undefined means every memory (the panel's view).
+ */
+export function visibleMemories(memories, agentId) {
+  if (agentId === undefined) return memories;
+  return memories.filter((m) => m.agentId === null || m.agentId === agentId);
+}
+
 function validMemory(entry) {
   return entry && typeof entry === 'object'
     && typeof entry.id === 'string' && /^m_[a-f0-9]{8}$/.test(entry.id)
@@ -88,6 +102,7 @@ function parseState(text) {
       tags: cleanTags(entry.tags),
       createdAt: entry.createdAt,
       updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : entry.createdAt,
+      agentId: cleanAgentId(entry.agentId),
     }));
   }
   state.crew = parseCrew(raw.crew);
@@ -151,10 +166,10 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     return false;
   }
 
-  function search(query, limit = 10) {
+  function search(query, limit = 10, { agentId } = {}) {
     const max = Math.max(1, Math.min(50, Number.isInteger(limit) ? limit : 10));
     const wanted = tokens(query ?? '');
-    const ordered = [...state.memories].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const ordered = [...visibleMemories(state.memories, agentId)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     if (wanted.length === 0) return ordered.slice(0, max).map((m) => ({ ...m, score: 0 }));
     const scored = [];
     for (const memory of ordered) {
@@ -234,7 +249,8 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         return { ...memory };
       });
     },
-    remember(text, tags) {
+    /** Save a memory; `agentId` keeps it in that agent's own memory instead of the shared one. */
+    remember(text, tags, { agentId = null } = {}) {
       if (state.privateMode) return Promise.reject(new StoreError('private_mode', 'Private mode is on, so new memories are not saved.'));
       const clean = cleanText(text);
       if (clean === '') return Promise.reject(new StoreError('bad_request', 'Memory text is empty.'));
@@ -242,16 +258,17 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         return Promise.reject(new StoreError('bad_request', `Memory text is longer than ${MAX_MEMORY_CHARS} characters.`));
       }
       const cleanedTags = cleanTags(tags);
+      const owner = cleanAgentId(agentId);
       return commit((next) => {
         const at = now().toISOString();
         const key = clean.toLowerCase();
-        const existing = next.memories.find((m) => m.text.toLowerCase() === key);
+        const existing = next.memories.find((m) => m.text.toLowerCase() === key && m.agentId === owner);
         if (existing) {
           existing.updatedAt = at;
           existing.tags = [...new Set([...existing.tags, ...cleanedTags])].slice(0, MAX_TAGS);
           return { memory: { ...existing }, created: false };
         }
-        const memory = { id: `m_${randomBytes(4).toString('hex')}`, text: clean, tags: cleanedTags, createdAt: at, updatedAt: at };
+        const memory = { id: `m_${randomBytes(4).toString('hex')}`, text: clean, tags: cleanedTags, createdAt: at, updatedAt: at, agentId: owner };
         next.memories.unshift(memory);
         let evicted = null;
         if (next.memories.length > MAX_MEMORIES) {
@@ -268,6 +285,26 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         if (index === -1) throw new StoreError('not_found', `No memory with id ${id}.`);
         const [removed] = next.memories.splice(index, 1);
         return removed;
+      });
+    },
+    /** Move a memory between an agent's own memory and the shared one. */
+    setOwner(id, agentId) {
+      const owner = cleanAgentId(agentId);
+      if (agentId !== null && owner === null) return Promise.reject(new StoreError('bad_request', 'agentId must be an agent id or null.'));
+      return commit((next) => {
+        const memory = next.memories.find((m) => m.id === id);
+        if (!memory) throw new StoreError('not_found', `No memory with id ${id}.`);
+        memory.agentId = owner;
+        memory.updatedAt = now().toISOString();
+        return { ...memory };
+      });
+    },
+    /** Drop an agent's own memories, as when the agent is deleted. */
+    forgetAgent(agentId) {
+      return commit((next) => {
+        const before = next.memories.length;
+        next.memories = next.memories.filter((m) => m.agentId !== agentId);
+        return before - next.memories.length;
       });
     },
     clear() {
