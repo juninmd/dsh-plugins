@@ -1,9 +1,8 @@
 /** The saved digests and the routine that makes them, three times a day by default. */
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { DigestError } from './errors.js';
-import { describeError, writeJsonAtomic } from './host-kit.js';
+import { describeError, openStateFile } from './host-kit.js';
 
 export const DEFAULT_TIMES = ['09:00', '13:00', '18:00'];
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -40,26 +39,22 @@ const actionsOf = (digests) => digests.flatMap(({ id, to, topics }) => topics.fl
   id: `${id}:${at}:${index}`, text, to, topic: topic.title, emoji: topic.emoji, priority: topic.priority, sources: topic.sources,
 }))));
 
-function readState(file) {
-  try {
-    const saved = JSON.parse(readFileSync(file, 'utf8'));
-    if (saved?.version !== 1 || !Array.isArray(saved.digests)) throw new Error(`${file}: unknown format`);
-    return saved;
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    return { version: 1, times: DEFAULT_TIMES, locale: 'en', coveredUntil: null, seenId: null, digests: [] };
-  }
+function parseState(saved) {
+  if (saved?.version !== 1 || !Array.isArray(saved.digests)) throw new Error('unknown format');
+  return saved;
 }
+const emptyState = () => ({ version: 1, times: DEFAULT_TIMES, locale: 'en', coveredUntil: null, seenId: null, digests: [] });
 
 export function createDigests({ file, chat, summarize, isConnected, logger, now = Date.now }) {
-  let state = readState(file);
+  const stored = openStateFile(file, { plugin: 'google-chat-digest', parse: parseState, logger });
+  let state = stored.value ?? emptyState();
   let running = null;
   let failure = null; // { slot, attempts, at, error } of the latest run
   let current = new AbortController(); // cancels the run in progress
 
   function save(change) {
     const next = { ...state, ...change };
-    writeJsonAtomic(file, next);
+    stored.write(next);
     state = next;
   }
 
@@ -147,6 +142,7 @@ export function createDigests({ file, chat, summarize, isConnected, logger, now 
   return {
     run, tick, start, reset,
     view: () => ({
+      unreadable: stored.unreadable,
       times: state.times,
       nextRunAt: new Date(nextSlot(state.times, now())).toISOString(),
       coveredUntil: state.coveredUntil ? new Date(state.coveredUntil).toISOString() : null,

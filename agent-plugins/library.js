@@ -4,26 +4,20 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AgentPluginError } from './errors.js';
 import { inside } from './files.js';
-import { writeJsonAtomic } from './host-kit.js';
+import { openStateFile } from './host-kit.js';
 import { findPackages, loadPackage } from './package.js';
 import { cloneRepository, isSameSource, nameOfSource, parseSource } from './sources.js';
 
 /** A review shows what a plugin runs, so it cannot be approved hours later. */
 const REVIEW_TTL_MS = 30 * 60 * 1000;
 
-function readRecords(file) {
-  try {
-    const { version, plugins } = JSON.parse(readFileSync(file, 'utf8'));
-    if (version !== 1 || !Array.isArray(plugins)) throw new Error(`${file}: unknown format`);
-    return plugins;
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
+function parseRecords({ version, plugins }) {
+  if (version !== 1 || !Array.isArray(plugins)) throw new Error('unknown format');
+  return plugins;
 }
 
 const remove = (path) => rmSync(path, { recursive: true, force: true });
@@ -36,7 +30,8 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
   const reviews = new Map();
   /** name -> the loaded package, or the error that kept it from loading. */
   const loaded = new Map();
-  let records = readRecords(file);
+  const stored = openStateFile(file, { plugin: 'agent-plugins', parse: parseRecords, logger });
+  let records = stored.value ?? [];
   let queue = Promise.resolve();
   // Reviews live in memory, so whatever an earlier run downloaded for one is garbage.
   remove(folders.staging);
@@ -49,7 +44,7 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
   }
 
   function save(next) {
-    writeJsonAtomic(file, { version: 1, plugins: next });
+    stored.write({ version: 1, plugins: next });
     records = next;
   }
 
@@ -192,6 +187,7 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
   return {
     start: () => records.forEach(({ name }) => refresh(name)),
     records: () => records,
+    unreadable: () => stored.unreadable,
     entry: (name) => loaded.get(name) ?? {},
     running: () => records.flatMap(({ name }) => loaded.get(name)?.running ?? []),
     inspect: (text) => review(parseSource(text)),

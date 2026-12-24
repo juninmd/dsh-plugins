@@ -272,3 +272,17 @@ test('one unreadable server does not block the others, and empty values may stay
   await app.change('connect', { draftId: drafts[0].id, allowCommand: true });
   assert.deepEqual(app.host.mcpServers.get('ok').entry.env, { API_KEY: '' });
 });
+
+test('a damaged list of servers does not stop the plugin, and connecting keeps the old file', async () => {
+  const stateFile = join(mkdtempSync(join(tmpdir(), 'mcp-connect-')), 'servers.json');
+  writeFileSync(stateFile, '{"version":1,"servers":[{"name":"old"},]}');
+  const app = start({ stateFile });
+  const state = async () => (await app.host.call('GET', SERVERS)).json();
+  const { servers, unreadable } = await state();
+  assert.deepEqual([servers, unreadable], [[], { file: stateFile, original: 'servers.json' }]);
+  assert.equal((await app.connect(LOCAL)).ok, true);
+  const { file } = (await state()).unreadable;
+  assert.notEqual(file, stateFile);
+  assert.match(readFileSync(file, 'utf8'), /"old"/);
+  assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).servers[0].name, 'db');
+});

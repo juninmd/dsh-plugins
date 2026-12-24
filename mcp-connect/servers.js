@@ -4,11 +4,10 @@
  * which owns the connection and gives the tools to every agent.
  */
 
-import { readFileSync } from 'node:fs';
 import { describeTarget, fillTokens, mapTemplate, token, withoutScheme } from './draft.js';
 import { isInsecure } from './detect.js';
 import { McpConnectError } from './errors.js';
-import { writeJsonAtomic } from './host-kit.js';
+import { openStateFile } from './host-kit.js';
 
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 const TOKEN_FIELD = 'AUTHORIZATION';
@@ -20,15 +19,9 @@ const refOf = (name, key) => `MCP_CONNECT_${slug(name).replaceAll('-', '_').toUp
 const inUrl = (key) => `${key}__URL`;
 const oauthKey = (name) => `mcp-client/connect-${slug(name)}`;
 
-function readServers(file) {
-  try {
-    const { version, servers } = JSON.parse(readFileSync(file, 'utf8'));
-    if (version !== 1 || !Array.isArray(servers)) throw new Error('unknown format');
-    return servers;
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
+function parseServers({ version, servers }) {
+  if (version !== 1 || !Array.isArray(servers)) throw new Error('unknown format');
+  return servers;
 }
 
 /** Why a connection fails, as a code the panel can explain. */
@@ -59,7 +52,8 @@ export function createServers({ manager, credentials, file, logger }) {
   const live = new Map(); // name -> disposer of its registration
   const loadErrors = new Map();
   let queue = Promise.resolve();
-  let servers = readServers(file);
+  const stored = openStateFile(file, { plugin: 'mcp-connect', parse: parseServers, logger });
+  let servers = stored.value ?? [];
 
   /** Changes run one at a time, so two requests cannot take the same name or lose a write. */
   function exclusive(change) {
@@ -69,7 +63,7 @@ export function createServers({ manager, credentials, file, logger }) {
   }
 
   function save(next) {
-    writeJsonAtomic(file, { version: 1, servers: next });
+    stored.write({ version: 1, servers: next });
     servers = next;
   }
 
@@ -272,5 +266,5 @@ export function createServers({ manager, credentials, file, logger }) {
     return servers.map((server) => view(server, managed)).sort((a, b) => a.title.localeCompare(b.title));
   };
 
-  return { startAll, list, add, assertFree, freeName, setEnabled, update, remove, reconnect, signIn };
+  return { unreadable: () => stored.unreadable, startAll, list, add, assertFree, freeName, setEnabled, update, remove, reconnect, signIn };
 }

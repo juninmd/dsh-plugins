@@ -218,3 +218,15 @@ test('server names fit the harness and stay apart', () => {
   assert.equal(new Set(long).size, 4);
   for (const name of long) assert.match(name, /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/);
 });
+
+test('a damaged list of plugins does not stop the others in the harness, and installing keeps the old file', async () => {
+  const stateFile = join(temp(), 'plugins.json');
+  writeFileSync(stateFile, '{"version":1,"plugins":[{"name":"old"}');
+  const app = start({ stateFile });
+  const state = async () => (await app.host.call('GET', '/api/agent-plugins/packages')).json();
+  const { plugins, unreadable } = await state();
+  assert.deepEqual([plugins, unreadable], [[], { file: stateFile, original: 'plugins.json' }]);
+  assert.equal((await app.install(writePlugin())).ok, true);
+  assert.match(readFileSync((await state()).unreadable.file, 'utf8'), /"old"/);
+  assert.equal((await start({ stateFile }).list())[0].name, 'demo');
+});
