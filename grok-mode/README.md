@@ -50,7 +50,7 @@ New in 1.4.0.
 
 - **Group chats.** **Agents > New group** puts 2 to 6 agents in one chat (up to 12 groups). Name who should answer ("Radar and Byte, what is missing?"), speak to everyone, or let the agent who fits best reply. Each answer starts with the agent's name.
 - **One turn, one model.** A single reply plays every agent that speaks, so a group costs about the same as an ordinary chat and runs on that chat's model. Group chats see only the shared memories, not each agent's own.
-- **A model per agent.** Each agent can use any model the harness offers, for example a cheap one for routines and a strong one for code. It applies to that agent's current and new chats, and your default model for other chats stays as it is. If the model goes away, the agent's new chats use the default model. Exported profiles leave the model out, because it depends on each harness.
+- **A model per agent.** Each agent can use any model the harness offers, for example a cheap one for routines and a strong one for code. It applies to that agent's current and new chats (going back to the default applies to its new chats), and your default model for other chats stays as it is. If the model goes away, the agent's new chats use the default model. Exported profiles leave the model out, because it depends on each harness.
 - Deleting an agent takes it out of its groups; a group left with one agent is deleted. The chats stay.
 
 | New group | The group's chat |
