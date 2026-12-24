@@ -105,3 +105,20 @@ test('tabs follow the keyboard pattern: one stop, arrows wrap, Home and End jump
   assert.deepEqual(await press('a'), [0, undefined]);
   client.dispose();
 });
+
+test('a tool that is taking long can be cancelled', async () => {
+  const { client } = await open();
+  tab(await client.renderPanel(), 'tools').props.onClick();
+  button(await client.renderPanel(), 'Discover tools').props.onClick();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  const answer = globalThis.fetch;
+  globalThis.fetch = (url, init) => (url === '/api/mcp/call'
+    ? new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); }) : answer(url, init));
+  button(await client.renderPanel(), 'Run tool').props.onClick();
+  button(await client.renderPanel(), 'Cancel').props.onClick();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  const tree = await client.renderPanel();
+  assert.match(textOf(tree), /You stopped waiting for this tool/);
+  assert.equal(button(tree, 'Run tool').props.disabled, false);
+  client.dispose();
+});

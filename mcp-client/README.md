@@ -17,9 +17,9 @@ Model Context Protocol (**2026-07-28** stateless core) client plugin for DeepSee
 1. Open **MCP** in the sidebar and fill in **Add MCP Server**. The token is optional.
 2. **Test** connects and counts the server's tools. A failure says what went wrong: name not found, connection refused, certificate, timeout, or token refused.
 3. **Edit** changes a saved server. Leave the token empty to keep it; a new address (scheme, host, or port) needs a new token.
-4. **Tools** runs a tool directly or as a Task, **Tasks** follows and answers running ones, and **MCP Apps** opens `ui://` resources.
+4. **Tools** lists every tool of the server, also when it answers in pages, and runs one directly (up to 4 minutes, with **Cancel**) or as a Task, **Tasks** follows and answers running ones, and **MCP Apps** opens `ui://` resources.
 
-Tracked tasks are kept in memory and disappear when the harness restarts.
+The last 100 tasks are kept in `$DSH_HOME/data/mcp-client/tasks.json`, so a restart does not lose them. A list is read up to 50 pages or for a minute, and the panel says when a part is missing.
 
 ## Testing
 
