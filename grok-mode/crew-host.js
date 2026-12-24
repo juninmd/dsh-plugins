@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AVATAR_COLORS, AVATAR_FACES, AVATAR_SHAPES, CrewError, MAX_AGENTS, MAX_PERSONA_CHARS, MAX_ROUTINES,
-  CONFLICT_MODES, REPEATS, SIDEBAR_LAYOUTS, HUMAN_VOICE, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
+  CONFLICT_MODES, REPEATS, SIDEBAR_LAYOUTS, HUMAN_VOICE, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, isLate, localDate, parseTime,
   readProfiles,
 } from './crew.js';
 import {
@@ -21,6 +21,9 @@ import { commandText } from './commands.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
 const TICK_MS = 30_000;
+/** A routine that cannot start is tried again before its time is given up. */
+const ROUTINE_ATTEMPTS = 3;
+const ROUTINE_RETRY_MS = 10 * 60_000;
 const MAX_HANDOFF_CHARS = 4000;
 /** Hand-offs allowed per window, so two agents cannot keep passing work back and forth. */
 const HANDOFF_LIMIT = 8;
@@ -53,9 +56,9 @@ export function publicCrew(crew, { schedulerReady }) {
 /**
  * @param ctx - the grok-mode plugin context.
  * @param store - the grok-mode store (with `crew` and `mutateCrew`).
- * @param options - `now` for tests, `cwd` for sessions created for agents.
+ * @param options - `now` and `startedAt` (of this process) for tests, `cwd` for sessions created for agents.
  */
-export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
+export function installCrew(ctx, store, { now = () => new Date(), startedAt = new Date(Date.now() - process.uptime() * 1000), cwd } = {}) {
   const ops = createCrewOps(now);
   const handoffs = [];
   const kit = createHostKit(ctx, { plugin: 'grok-mode', toolError });
@@ -64,6 +67,7 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   const running = new Set();
 
   if (!store.crew.seeded) store.mutateCrew((crew) => ops.seed(crew)).catch(() => {});
+  else if (ops.resume(structuredClone(store.crew), startedAt) > 0) store.mutateCrew((crew) => { ops.resume(crew, startedAt); }).catch(() => {});
 
   /* ---------- optional session controller (routines and "open chat") ---------- */
 
@@ -157,7 +161,8 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
     return { sessionId: await newSessionFor(agent), created: true };
   }
 
-  async function runRoutine(agentId, routineId) {
+  /** `slot` is the scheduled time this run answers for; without it, the user asked to run it now. */
+  async function runRoutine(agentId, routineId, { slot, willRetry = false } = {}) {
     const key = `${agentId}/${routineId}`;
     if (running.has(key)) throw new CrewError('conflict', 'This routine is already starting.');
     running.add(key);
@@ -165,16 +170,22 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
       const agent = store.crew.agents.find((a) => a.id === agentId);
       const routine = agent?.routines.find((r) => r.id === routineId);
       if (!routine) throw new CrewError('not_found', 'No such routine.');
-      const content = [{ type: 'text', text: `[Routine: ${routine.title}]\n${routine.prompt}` }];
+      const late = slot && isLate(slot, now())
+        ? `\n(Scheduled for ${localDate(slot)} ${routine.time}, but it could not start then. It is late: answer for the present moment, and say so if the delay matters.)` : '';
+      const content = [{ type: 'text', text: `[Routine: ${routine.title}]\n${routine.prompt}${late}` }];
       let sessionId;
       try {
         sessionId = await sendToAgent(agentId, content);
       } catch (error) {
-        await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'failed', error: error?.message ?? String(error) }); }).catch(() => {});
+        await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'failed', error: error?.message ?? String(error), slot, willRetry }); }).catch(() => {});
         throw error;
       }
       // the run stays "running" until the agent's turn ends in that chat
-      await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'running', sessionId }); });
+      try {
+        await store.mutateCrew((crew) => { ops.recordRun(crew, agentId, routineId, { status: 'running', sessionId, slot }); });
+      } catch (error) {
+        throw Object.assign(error, { wasSent: true });
+      }
       return { sessionId };
     } finally {
       running.delete(key);
@@ -223,14 +234,29 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
 
   /* ---------- scheduler ---------- */
 
+  const failures = new Map(); // routine id -> { slot, attempts, at } of a scheduled run that did not start
+  let isTicking = false;
+
   async function tick() {
-    if (!sessions) return;
-    for (const { agent, routine } of ops.dueRoutines(store.crew, now())) {
-      try {
-        await runRoutine(agent.id, routine.id);
-      } catch (error) {
-        ctx.logger?.warn?.('grok-mode: routine %s of %s failed: %s', routine.title, agent.name, error?.message ?? error);
+    if (!sessions || isTicking) return;
+    isTicking = true;
+    try {
+      for (const { agent, routine, slot } of ops.dueRoutines(store.crew, now())) {
+        const known = failures.get(routine.id);
+        const failed = known?.slot === slot.getTime() ? known : { attempts: 0, at: -Infinity };
+        if (running.has(`${agent.id}/${routine.id}`) || failed.attempts >= ROUTINE_ATTEMPTS || now() - failed.at < ROUTINE_RETRY_MS) continue;
+        const attempts = failed.attempts + 1;
+        try {
+          await runRoutine(agent.id, routine.id, { slot, willRetry: attempts < ROUTINE_ATTEMPTS });
+          failures.delete(routine.id);
+        } catch (error) {
+          // The agent already has it: trying again because the history was not saved would only repeat the work.
+          failures.set(routine.id, { slot: slot.getTime(), attempts: error?.wasSent ? ROUTINE_ATTEMPTS : attempts, at: now().getTime() });
+          ctx.logger?.warn?.('grok-mode: routine %s of %s failed: %s', routine.title, agent.name, error?.message ?? error);
+        }
       }
+    } finally {
+      isTicking = false;
     }
   }
 
@@ -441,7 +467,7 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
         }
         case 'run': {
           const { sessionId } = await runRoutine(agent.id, routine.id);
-          return { ok: true, agent: agent.name, routine: routine.title, sessionId, note: 'Queued in the agent\'s chat; the result appears there.' };
+          return { ok: true, agent: agent.name, routine: routine.title, sessionId, note: 'Queued in the agent\'s chat; the result appears there. The schedule did not change.' };
         }
         case 'delete':
           await store.mutateCrew((crew) => { ops.removeRoutine(crew, agent.id, routine.id); });

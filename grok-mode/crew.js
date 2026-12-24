@@ -79,6 +79,7 @@ function cleanRuns(value) {
     status: run.status,
     sessionId: typeof run.sessionId === 'string' ? run.sessionId.slice(0, 128) : null,
     error: typeof run.error === 'string' ? run.error.slice(0, 200) : null,
+    ...(typeof run.scheduledFor === 'string' ? { scheduledFor: run.scheduledFor } : {}),
   }));
 }
 
@@ -111,6 +112,7 @@ function cleanRoutine(value, existing) {
     date: repeatIn === 'once' ? date : null,
     enabled: typeof value.enabled === 'boolean' ? value.enabled : existing?.enabled ?? true,
     lastRunAt: existing?.lastRunAt ?? null,
+    since: Number.isNaN(Date.parse(existing?.since)) ? null : existing.since,
     runs: cleanRuns(existing?.runs),
   };
 }
@@ -124,6 +126,31 @@ export function routineDueOn(routine, date) {
   }
   return routine.days.includes(date.getDay());
 }
+
+/** A daily briefing from last week is no longer worth running; a one-time reminder always is. */
+const MAX_LATE_DAYS = 7;
+
+/** The latest moment up to `now` when `routine` should have run, or null when there is none worth running. */
+export function lastSlot(routine, now) {
+  const minutes = parseTime(routine.time);
+  const slotOn = (year, month, day) => new Date(year, month, day, Math.floor(minutes / 60), minutes % 60);
+  if (routine.repeat === 'once') {
+    const [year, month, day] = routine.date.split('-').map(Number);
+    const slot = slotOn(year, month - 1, day);
+    return slot <= now ? slot : null;
+  }
+  for (let back = 0; back <= MAX_LATE_DAYS; back += 1) {
+    const slot = slotOn(now.getFullYear(), now.getMonth(), now.getDate() - back);
+    if (slot <= now && routineDueOn(routine, slot)) return slot;
+  }
+  return null;
+}
+
+const LATE_MS = 10 * 60_000;
+export const isLate = (slot, now) => now - slot > LATE_MS;
+
+const SCHEDULE_FIELDS = ['time', 'repeat', 'days', 'dayOfMonth', 'date'];
+const scheduleOf = (routine) => JSON.stringify(SCHEDULE_FIELDS.map((field) => routine[field]));
 
 export const SIDEBAR_LAYOUTS = ['standard', 'compact', 'grid'];
 export const DEFAULT_SIDEBAR_LAYOUT = 'compact';
@@ -284,12 +311,37 @@ function uniqueName(crew, base) {
 }
 
 export function createCrewOps(now = () => new Date()) {
+  /** A routine that is new, switched on, or moved to another time counts from now, so it never runs for a time before that. */
+  function startClock(routine, previous) {
+    if (!routine.enabled || (previous?.enabled && scheduleOf(previous) === scheduleOf(routine))) return routine;
+    if (routine.repeat === 'once' && lastSlot(routine, now())) throw new CrewError('past_date', 'That date and time have already passed.');
+    routine.since = now().toISOString();
+    return routine;
+  }
+
   return {
     seed(crew) {
       if (crew.seeded) return false;
       crew.seeded = true;
       if (crew.agents.length === 0) for (const starter of STARTER_AGENTS) crew.agents.push(buildAgent(starter));
+      this.resume(crew, now());
       return true;
+    },
+    /** After a start: give routines saved by older versions a starting point, and close runs the last process left open. */
+    resume(crew, startedAt) {
+      let changed = 0;
+      for (const routine of crew.agents.flatMap((agent) => agent.routines)) {
+        if (!routine.since) {
+          routine.since = routine.lastRunAt ?? now().toISOString();
+          changed += 1;
+        }
+        for (const run of routine.runs) {
+          if (run.status !== 'running' || new Date(run.at) >= startedAt) continue;
+          Object.assign(run, { status: 'failed', error: 'The harness closed before the answer.' });
+          changed += 1;
+        }
+      }
+      return changed;
     },
     create(crew, value) {
       if (crew.agents.length >= MAX_AGENTS) throw new CrewError('limit', `At most ${MAX_AGENTS} agents.`);
@@ -383,7 +435,7 @@ export function createCrewOps(now = () => new Date()) {
       const agent = crew.agents.find((a) => a.id === agentId);
       if (!agent) throw new CrewError('not_found', `No agent with id ${agentId}.`);
       if (agent.routines.length >= MAX_ROUTINES) throw new CrewError('limit', `At most ${MAX_ROUTINES} routines per agent.`);
-      const routine = cleanRoutine(value);
+      const routine = startClock(cleanRoutine(value));
       agent.routines.push(routine);
       return routine;
     },
@@ -391,7 +443,12 @@ export function createCrewOps(now = () => new Date()) {
       const agent = crew.agents.find((a) => a.id === agentId);
       const index = agent ? agent.routines.findIndex((r) => r.id === routineId) : -1;
       if (index === -1) throw new CrewError('not_found', 'No such routine.');
-      agent.routines[index] = cleanRoutine(patch, agent.routines[index]);
+      const previous = agent.routines[index];
+      const routine = cleanRoutine(patch, previous);
+      // A one-time routine that already ran was switched off by its run, and a new date switches it on again.
+      const hasRunOnce = previous.repeat === 'once' && !previous.enabled && previous.runs.length > 0;
+      if (hasRunOnce && patch.enabled === undefined && scheduleOf(previous) !== scheduleOf(routine)) routine.enabled = true;
+      agent.routines[index] = startClock(routine, previous);
       return agent.routines[index];
     },
     removeRoutine(crew, agentId, routineId) {
@@ -404,14 +461,24 @@ export function createCrewOps(now = () => new Date()) {
     primary(crew) {
       return crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden) ?? null;
     },
-    /** Add a run to a routine's history, newest first. */
+    /**
+     * Add a run to a routine's history, newest first. `slot` is the scheduled time it answers for;
+     * **Run now** has none, so a test never takes the place of the scheduled run.
+     */
     recordRun(crew, agentId, routineId, run) {
       const routine = crew.agents.find((a) => a.id === agentId)?.routines.find((r) => r.id === routineId);
       if (!routine) return null;
-      const entry = { at: now().toISOString(), status: run.status, sessionId: run.sessionId ?? null, error: run.error ? String(run.error).slice(0, 200) : null };
+      const entry = {
+        at: now().toISOString(), status: run.status, sessionId: run.sessionId ?? null, error: run.error ? String(run.error).slice(0, 200) : null,
+        ...(run.slot && isLate(run.slot, now()) ? { scheduledFor: run.slot.toISOString() } : {}),
+      };
       routine.runs = [entry, ...routine.runs].slice(0, MAX_RUNS);
       if (run.status !== 'failed') routine.lastRunAt = entry.at;
-      if (routine.repeat === 'once' && run.status !== 'failed') routine.enabled = false;
+      if (run.slot && !run.willRetry) {
+        routine.since = run.slot.toISOString();
+        // Unless the user moved it to another day while this run was being sent.
+        if (routine.repeat === 'once' && lastSlot(routine, run.slot)?.getTime() === run.slot.getTime()) routine.enabled = false;
+      }
       return entry;
     },
     /** Close running runs in `sessionId` once the agent answers there. Returns how many changed. */
@@ -432,22 +499,12 @@ export function createCrewOps(now = () => new Date()) {
       agent.lastMessage = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, 280), at: now().toISOString() };
       return agent.lastMessage;
     },
-    /** Routines due at `date` (local time) that have not run in this minute. */
+    /** Routines whose latest scheduled time has not run yet, including one missed while the harness was closed. */
     dueRoutines(crew, date = now()) {
-      const minute = date.getHours() * 60 + date.getMinutes();
-      const stamp = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-      const due = [];
-      for (const agent of crew.agents) {
-        for (const routine of agent.routines) {
-          if (!routine.enabled || !routineDueOn(routine, date) || parseTime(routine.time) !== minute) continue;
-          if (routine.lastRunAt) {
-            const last = new Date(routine.lastRunAt);
-            if (`${last.getFullYear()}-${last.getMonth()}-${last.getDate()}` === stamp) continue;
-          }
-          due.push({ agent, routine });
-        }
-      }
-      return due;
+      return crew.agents.flatMap((agent) => agent.routines.flatMap((routine) => {
+        const slot = routine.enabled && routine.since ? lastSlot(routine, date) : null;
+        return slot && slot > new Date(routine.since) ? [{ agent, routine, slot }] : [];
+      }));
     },
   };
 }
