@@ -51,7 +51,7 @@ Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1, on Linux.
 |---|---|
 | ![Three agents with avatar, style, and routines](.github/assets/grok-mode.png)<br/>**Grok mode.** Agents live in the sidebar, remember what you tell them, hand work to each other, and run routines, also the ones missed while the harness was closed. | ![A list of 74 pull requests with search, repository menu, and state buttons](.github/assets/pull-requests.png)<br/>**Pull requests.** GitHub, GitLab, and self-managed servers in one list, with CI, search, filters, and news since your last visit. |
 | ![The to-do list of the digests beside a chat](.github/assets/google-chat.png)<br/>**Google Chat digest.** Read-only access, one summary per subject, and one list with what is waiting for you. | ![The review of a repository with 57 plugins](.github/assets/agent-plugins.png)<br/>**Agent Plugins.** The review shows every command before anything runs. |
-| ![The box to paste a server and the catalog](.github/assets/connect-mcp.png)<br/>**Connect MCP.** Paste an address, a command, or the JSON of another app, or pick one from the catalog. | ![A chart and metrics drawn in the chat](.github/assets/chat.png)<br/>**A2UI.** The answer is an interface, and a click goes back to the agent. |
+| ![The box to paste a server and the catalog](.github/assets/connect-mcp.png)<br/>**Connect MCP.** Paste an address, a command, or the JSON of another app, or pick one from the catalog. | ![A chart and metrics drawn in the chat, in the dark theme](.github/assets/chat-dark.png)<br/>**A2UI.** The answer is an interface, and a click goes back to the agent. |
 
 The screens are the real harness with sample data and a scripted model.
 
