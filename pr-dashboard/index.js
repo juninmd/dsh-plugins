@@ -7,7 +7,7 @@
  */
 
 import {
-  RECORD_ID_PATTERN, createHostKit, describeError, grantPayload, readGrants, sameOrigin,
+  RECORD_ID_PATTERN, createHostKit, describeError, grantPayload, pluginDataFile, readGrants, sameOrigin,
 } from './host-kit.js';
 import { createChanges } from './changes.js';
 import {
@@ -21,12 +21,13 @@ export const inject = ['webServer', 'connection', 'credentials', 'tools'];
 
 const CACHE_TTL_MS = 60_000;
 
-export function apply(ctx) {
+/** @param config.stateFile - where the last reading of each server is kept; by default in the harness's data folder. */
+export function apply(ctx, config = {}) {
   const credentials = ctx.credentials;
 
   let cache = null;
   let revision = 0;
-  const changes = createChanges();
+  const changes = createChanges({ file: config.stateFile || pluginDataFile(name, 'readings.json'), logger: ctx.logger });
 
   function parseHost(payload) {
     if (payload === null) return null;
