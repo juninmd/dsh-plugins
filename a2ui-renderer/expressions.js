@@ -9,11 +9,14 @@
 /** Expressions nest at most this deep, so a faulty message cannot exhaust the stack. */
 const MAX_EXPRESSION_DEPTH = 20;
 const MAX_TEMPLATE_CHARS = 20_000;
-/** Patterns come from the agent and run on every key the user types. */
-const MAX_PATTERN_CHARS = 256;
-/** By how many parts of the pattern repeat. */
-const SAFE_LENGTHS = [4096, 1500, 200, 60, 24];
-const MAX_WAYS = 256;
+/** What the text of `formatString` is made of, read from one place on. */
+const TOKENS = {
+  space: /\s*/y,
+  comma: /\s*,/y,
+  quoted: /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/y,
+  word: /[^\s,(){}"']+/y,
+  argument: /\s*([\w@]+)\s*:/y,
+};
 const MAX_EMAIL_CHARS = 320;
 /** What one text may grow to: its parts can each bring a long value. */
 const MAX_FILLED_CHARS = 100_000;
@@ -56,47 +59,11 @@ export function formatDatePattern(date, pattern, locale) {
 }
 
 /**
- * How long a text `pattern` may read without stalling the page; 0 when it is never safe.
- *
- * The time grows with the length to the power of the repetitions, and with every way that the
- * optional parts can combine, so each repetition shortens what is allowed.
- */
-export function safeLength(pattern) {
-  if (pattern.length > MAX_PATTERN_CHARS || /\\[1-9k]|\(\?</.test(pattern)) return 0;
-  // Escapes and classes stand for one character each, and neither the kind of a group nor laziness changes the cost.
-  const plain = pattern.replace(/\\./g, 'x').replace(/\[[^\]]*\]/g, 'x').replace(/\(\?[:=!]/g, '(').replace(/([*+?}])\?/g, '$1');
-  const groups = [];
-  let repeats = 0;
-  let ways = 1;
-  let closed = false; // whether what comes before this character is a group that repeats or branches
-  for (let i = 0; i < plain.length; i += 1) {
-    const [text, from, comma, to] = /^\{(\d+)(,?)(\d*)\}/.exec(plain.slice(i)) ?? (/[*+?]/.test(plain[i]) ? [plain[i]] : []);
-    if (text) {
-      const isOptional = text === '?';
-      const least = text === '*' || isOptional ? 0 : Number(from ?? 1);
-      const most = isOptional ? 1 : from === undefined || (comma && to === '') ? Infinity : Number(comma ? to : from);
-      if (closed && most > 1) return 0;
-      if (most - least > 9) repeats += 1;
-      else ways *= most - least + 1;
-      if (groups.length > 0) groups[groups.length - 1] = true;
-      i += text.length - 1;
-      continue;
-    }
-    closed = false;
-    if (plain[i] === '(') groups.push(false);
-    else if (plain[i] === ')') {
-      closed = groups.pop() ?? false;
-      if (closed && groups.length > 0) groups[groups.length - 1] = true;
-    } else if (plain[i] === '|' && groups.length > 0) groups[groups.length - 1] = true;
-  }
-  return ways > MAX_WAYS ? 0 : SAFE_LENGTHS[repeats] ?? 0;
-}
-
-/**
  * @param options.getPointer - reads a JSON Pointer from the data model.
+ * @param options.matchesPattern - whether a text has a pattern in it, or undefined when it cannot be told.
  * @param options.localeOf - the language of the page.
  */
-export function createExpressions({ getPointer, localeOf }) {
+export function createExpressions({ getPointer, matchesPattern, localeOf }) {
   const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
   const formatAmount = ({ value, decimals, grouping }, options) => {
@@ -116,12 +83,7 @@ export function createExpressions({ getPointer, localeOf }) {
     length: ({ value, ...limits }) => isBetween(Array.isArray(value) ? value.length : [...String(value ?? '')].length, limits),
     numeric: ({ value, ...limits }) => isBetween(toNumber(value), limits),
     email: ({ value }) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value ?? '').slice(0, MAX_EMAIL_CHARS + 1)) && value.length <= MAX_EMAIL_CHARS,
-    /** Undefined, so nothing is claimed, when the pattern is not one to run. */
-    regex({ value, pattern }) {
-      const text = String(value ?? '');
-      if (typeof pattern !== 'string' || text.length > safeLength(pattern)) return undefined;
-      return new RegExp(pattern, 'u').test(text);
-    },
+    regex: ({ value, pattern }) => (typeof pattern === 'string' ? matchesPattern(pattern, String(value ?? '')) : undefined),
     // A part nobody can evaluate says nothing, so the others decide.
     and: ({ values }) => knownOf(values)?.every(isTrue),
     or: ({ values }) => knownOf(values)?.some(isTrue),
@@ -189,30 +151,29 @@ export function createExpressions({ getPointer, localeOf }) {
     if (template.length > MAX_TEMPLATE_CHARS || depth > MAX_EXPRESSION_DEPTH) return template;
     let at = 0;
     const isNext = (text) => template.startsWith(text, at);
-    function take(pattern) {
-      const sticky = new RegExp(pattern, 'y');
-      sticky.lastIndex = at;
-      const found = sticky.exec(template);
-      if (found) at = sticky.lastIndex;
+    function take(token) {
+      token.lastIndex = at;
+      const found = token.exec(template);
+      if (found) at = token.lastIndex;
       return found;
     }
     function expect(text) {
-      take('\\s*');
+      take(TOKENS.space);
       if (!isNext(text)) throw new SyntaxError(`"${text}" expected`);
       at += text.length;
     }
     function expression(level) {
       if (level > MAX_EXPRESSION_DEPTH) throw new SyntaxError('too deep');
-      take('\\s*');
+      take(TOKENS.space);
       if (isNext('${')) {
         at += 2;
         const value = expression(level + 1);
         expect('}');
         return value;
       }
-      const quoted = take('"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\'');
+      const quoted = take(TOKENS.quoted);
       if (quoted) return (quoted[1] ?? quoted[2]).replace(/\\(.)/g, '$1');
-      const word = take('[^\\s,(){}"\']+')?.[0];
+      const word = take(TOKENS.word)?.[0];
       if (word === undefined) throw new SyntaxError('a value expected');
       if (!isNext('(')) {
         if (/^-?\d+(?:\.\d+)?$/.test(word)) return Number(word);
@@ -221,12 +182,12 @@ export function createExpressions({ getPointer, localeOf }) {
       }
       at += 1;
       const args = {};
-      take('\\s*');
+      take(TOKENS.space);
       while (!isNext(')')) {
-        const name = take('\\s*([\\w@]+)\\s*:')?.[1];
+        const name = take(TOKENS.argument)?.[1];
         if (name === undefined) throw new SyntaxError('an argument expected');
         args[name] = expression(level + 1);
-        if (!take('\\s*,')) take('\\s*');
+        if (!take(TOKENS.comma)) take(TOKENS.space);
       }
       at += 1;
       // Text inside text would fill in what a value of the model says, which can double at every step.

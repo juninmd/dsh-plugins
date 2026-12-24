@@ -16,6 +16,7 @@
     "host-kit.js",
     "charts.js",
     "expressions.js",
+    "pattern.js",
     "icons.js",
     "pointer.js",
     "protocol.js",

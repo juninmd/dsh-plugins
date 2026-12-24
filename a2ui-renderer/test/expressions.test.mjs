@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createExpressions, formatDatePattern, safeLength, toDate } from '../expressions.js';
+import { createExpressions, formatDatePattern, toDate } from '../expressions.js';
+import { matchesPattern } from '../pattern.js';
 import { getPointer } from '../pointer.js';
 
-const { evaluate, failingCheck } = createExpressions({ getPointer, localeOf: () => 'en-US' });
+const { evaluate, failingCheck } = createExpressions({ getPointer, matchesPattern, localeOf: () => 'en-US' });
 const model = { user: { name: 'Ana' }, count: 1284.5, one: 1, none: 0, when: '2026-12-24T18:05:00', items: [{ name: 'Tea', tags: ['hot'] }], empty: null };
 const value = (binding, scope) => evaluate(binding, { model, ...scope });
 const format = (text, scope) => value({ '@call': 'formatString', args: { value: text } }, scope);
@@ -69,15 +70,4 @@ test('text that brings itself back, or a huge value many times, stays small', ()
   assert.equal(fill({ path: '/a' }), 'x');
   assert.equal(fill('${/long}'.repeat(2000)).length, 100_000);
   assert.ok(performance.now() - from < 1000);
-});
-
-test('a pattern that could freeze the page is not run', () => {
-  for (const pattern of ['(a+)+$', '([a-z]*)*', '(a|aa)+', '((a+)b)*', '(a{2,}){3}', 'a+a+a+a+a+$', '(a)\\1', 'x'.repeat(300), 'a?'.repeat(30), '(a?){25}']) assert.equal(safeLength(pattern), 0, pattern);
-  for (const pattern of ['^\\d{5}-?\\d{3}$', '^[\\w.+-]+@[\\w-]+\\.[a-z]{2,}$', '^(?:\\+55)?\\d+$', '^(a|b)$', '[(*+]{1,3}']) assert.ok(safeLength(pattern) > 20, pattern);
-  // The worst each kind allows, on the text that makes it try everything.
-  for (const pattern of ['a*b', 'a*a*b', 'a*a*a*b', 'a*a*a*a*b', 'a{0,400}a{0,400}a{0,400}a{0,400}b', `${'a?'.repeat(8)}a*a*a*a*b`]) {
-    const from = performance.now();
-    new RegExp(pattern, 'u').test('a'.repeat(safeLength(pattern)));
-    assert.ok(performance.now() - from < 1000, pattern);
-  }
 });
