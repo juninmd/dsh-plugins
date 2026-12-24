@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 /** Context with in-memory services. `sessions` mounts a session controller; `rejection` emulates harnesses before 0.2.2. */
-export function createHost({ sessions, rejection } = {}) {
+export function createHost({ sessions, rejection, llm } = {}) {
   const env = {
     records: new Map(), routes: new Map(), tools: new Map(), sections: new Map(),
     contexts: new Map(), commands: new Map(), listeners: new Map(), warnings: [],
@@ -31,6 +31,8 @@ export function createHost({ sessions, rejection } = {}) {
       async unset(ref) { env.refs.delete(ref); },
     },
     mcpManager: createMcpManager(env.mcpServers),
+    llm,
+    agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-v4-pro' }) },
     skills: {
       registerProvider(create) { env.skillProviders.push(create({ invalidate() { env.skillChanges += 1; } })); },
     },

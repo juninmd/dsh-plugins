@@ -1,0 +1,3 @@
+- insert:
+    - id: google-chat-digest
+      name: '@local/google-chat-digest'

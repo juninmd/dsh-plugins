@@ -68,6 +68,22 @@ function createRenderer() {
   return { React, render, unmount };
 }
 
+/** The harness's main panel selection. */
+function createLayout() {
+  let info = { activePanelId: null };
+  const listeners = new Set();
+  return {
+    panelInfo: {
+      getSnapshot: () => info,
+      subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    },
+    selectPanel(activePanelId) {
+      info = { activePanelId };
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
 export async function loadClient(plugin) {
   let definition;
   globalThis.window = { __ModuleLoader__: { load(value) { definition = value; } } };
@@ -77,10 +93,13 @@ export async function loadClient(plugin) {
   const slots = [];
   const bundle = definition.factory((name) => {
     if (name === 'react') return React;
+    if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return { MarkdownText: ({ text }) => text };
     throw new Error(`unexpected module ${name}`);
   });
   const disposers = [];
+  const layout = createLayout();
   bundle.apply({
+    layout,
     effect(callback) { disposers.push(callback()); },
     locale: {
       register(ns, locale, dictionary) {
@@ -107,7 +126,9 @@ export async function loadClient(plugin) {
     id: definition.id,
     dictionaries,
     slots,
+    layout,
     renderPanel: (locale = 'en') => render(React.createElement(Panel, { t: translate(locale) })),
+    renderSlot: (name, locale = 'en') => render(React.createElement(slots.find((slot) => slot.name === name).component, { t: translate(locale) })),
     dispose() {
       unmount();
       for (const dispose of disposers) dispose?.();

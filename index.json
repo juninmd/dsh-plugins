@@ -5,8 +5,8 @@
     "pt": "dsh-plugins"
   },
   "description": {
-    "en": "Grok-style agents, pull requests, A2UI surfaces, MCP servers, and Agent Plugins for DeepSeek Harness.",
-    "pt": "Agentes no estilo Grok, pull requests, superfícies A2UI, servidores MCP e Agent Plugins para o DeepSeek Harness."
+    "en": "Grok-style agents, Google Chat digests, pull requests, A2UI surfaces, MCP servers, and Agent Plugins for DeepSeek Harness.",
+    "pt": "Agentes no estilo Grok, resumos do Google Chat, pull requests, superfícies A2UI, servidores MCP e Agent Plugins para o DeepSeek Harness."
   },
   "plugins": [
     {
@@ -94,6 +94,39 @@
             "url": "https://github.com/juninmd/dsh-plugins",
             "commit": "fad4c957c7049a7fb363da64335430af1f66532b",
             "path": "agent-plugins"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/google-chat-digest",
+      "title": {
+        "en": "Google Chat digest",
+        "pt": "Resumo do Google Chat"
+      },
+      "description": {
+        "en": "Summarizes your Google Chat conversations three times a day, by subject, in its own sidebar, through Google's Chat MCP server.",
+        "pt": "Resume suas conversas do Google Chat três vezes ao dia, por assunto, em uma sidebar própria, usando o servidor MCP do Google Chat."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNOCA4aDIwYTMgMyAwIDAgMSAzIDN2MTJhMyAzIDAgMCAxLTMgM0gxNmwtNiA1di01SDhhMyAzIDAgMCAxLTMtM1YxMWEzIDMgMCAwIDEgMy0zeiIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xMSAxNGgxNE0xMSAxOWg5IiBzdHJva2U9IiMyZjhhNzYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==",
+      "author": "juninmd",
+      "homepage": "https://github.com/juninmd/dsh-plugins/tree/main/google-chat-digest#readme",
+      "repository": {
+        "url": "https://github.com/juninmd/dsh-plugins",
+        "directory": "google-chat-digest"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1798112150,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "8a61d1dd79831a3727f18a5906440ba594503525",
+            "path": "google-chat-digest"
           },
           "engines": {
             "dsh": ">=0.3.0-rc.4"
