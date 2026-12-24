@@ -40,7 +40,7 @@ function createRenderer() {
     if (node === null || node === undefined || typeof node === 'boolean') return [];
     if (typeof node !== 'object') return [String(node)];
     if (typeof node.type === 'function') {
-      const id = `${path}:${node.type.name}`;
+      const id = `${path}:${node.type.name}#${node.props.key ?? ''}`; // another key is another instance
       if (!instances.has(id)) instances.set(id, { slots: [] });
       current = instances.get(id);
       current.cursor = 0;

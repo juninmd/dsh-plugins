@@ -196,3 +196,13 @@ test('one surface more than the limit replaces the one untouched for longest', (
   assert.equal(ids.length, MAX_SURFACES);
   assert.ok(ids.includes('s0') && ids.includes('new') && !ids.includes('s1'));
 });
+
+test('a batch that fails halfway changes nothing', () => {
+  const store = createA2UIStore();
+  store.applyBatch([{ createSurface: { surfaceId: 's' } }, { updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'kept' }] } }]);
+  const before = store.listSurfaces();
+  assert.throws(() => store.applyBatch([
+    { createSurface: { surfaceId: 'other' } }, { createSurface: { surfaceId: 's' } }, { updateComponents: { surfaceId: 's', components: 'bad' } },
+  ]));
+  assert.deepEqual(store.listSurfaces(), before);
+});

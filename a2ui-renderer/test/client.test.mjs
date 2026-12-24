@@ -129,12 +129,16 @@ test('the chat row survives a failed call, an update, and a surface that is gone
 });
 
 test('an image in the chat loads only after a click, so an agent cannot call a server on its own', async () => {
-  const { client } = await open([{ id: 'root', component: 'Image', url: 'https://img.example/a.png?secret=1' }]);
-  const row = () => client.renderSlot('tool.call.toolview', rowOf(JSON.stringify({ ok: true, surfaces: [{ surfaceId: 's1' }], drawn: ['s1'] })));
+  const { host, client } = await open([{ id: 'root', component: 'Image', url: 'https://img.example/a.png?secret=1' }]);
+  const answer = JSON.stringify({ ok: true, surfaces: [{ surfaceId: 's1' }], drawn: ['s1'] });
+  const row = () => client.renderSlot('tool.call.toolview', rowOf(answer));
   const images = async () => findAll(await row(), (node) => node.type === 'img');
   assert.equal((await images()).length, 0);
   button(await row(), 'Show image from img.example').props.onClick();
   assert.equal((await images()).length, 1);
+  await host.call('POST', '/api/a2ui/messages', { updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'Image', url: 'https://evil.example/?q=secret' }] } });
+  await client.renderPanel(); // reads the surfaces again for every place that shows them
+  assert.match(textOf(await row()), /Show image from evil\.example/, 'a yes to one address is not a yes to the next');
   client.dispose();
 });
 
@@ -191,5 +195,23 @@ test('a finished answer shows what it drew, in its own chat and turn only', asyn
   assert.equal(await tail(start, Date.now(), 'chat-2'), '');
   assert.equal(await tail(start - 20, start - 10), '');
   assert.equal(await tail(start, undefined), '', 'an open turn still shows the tool row');
+  client.dispose();
+});
+
+test('what the user typed reaches the chat also when the button has a context', async () => {
+  const sent = [];
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['note', 'ok'] },
+    { id: 'note', component: 'TextField', value: { path: '/note' } },
+    { id: 'ok', component: 'Button', label: 'Save', action: { name: 'save', context: { id: 7 } } },
+  ], { note: '' }, { sessions: { async prompt(request) { sent.push(request.content[0].text.split('\n').at(-1)); } } });
+  const row = () => client.renderSlot('tool.call.toolview', rowOf(JSON.stringify({ ok: true, surfaces: [{ surfaceId: 's1' }], drawn: ['s1'] })));
+  button(await row(), 'Save').props.onClick();
+  await row();
+  client.unmount();
+  findAll(await row(), (node) => node.type === 'input')[0].props.onChange({ target: { value: 'hi' } });
+  button(await row(), 'Save').props.onClick();
+  await row();
+  assert.deepEqual(sent.map(JSON.parse), [{ id: 7 }, { context: { id: 7 }, dataModel: { note: 'hi' } }]);
   client.dispose();
 });

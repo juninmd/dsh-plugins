@@ -394,11 +394,15 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
 
   function applyBatch(input) {
     const messages = parseMessages(input);
-    const results = [];
-    for (const message of messages) {
-      results.push(applyMessage(message));
+    // All or nothing: a bad message must not leave a surface that was already drawn half replaced.
+    const before = [...surfaces].map(([id, surface]) => [id, { ...surface, components: { ...surface.components } }]);
+    try {
+      return messages.map(applyMessage);
+    } catch (error) {
+      surfaces.clear();
+      for (const [id, surface] of before) surfaces.set(id, surface);
+      throw error;
     }
-    return results;
   }
 
   function recordAction(rawAction) {

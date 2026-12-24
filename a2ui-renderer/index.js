@@ -78,8 +78,11 @@ export function apply(ctx, config = {}) {
   });
 
   /** Send a click as the user's message. Answers whether the chat took it. */
-  async function deliver(sessionId, action, label) {
-    const payload = JSON.stringify(Object.keys(action.context).length > 0 ? action.context : action.dataModel ?? {});
+  async function deliver(sessionId, action, label, isEdited) {
+    const { context, dataModel } = action;
+    // The agent wrote the data itself, so next to a context it only needs what the user changed.
+    const hasContext = Object.keys(context).length > 0;
+    const payload = JSON.stringify(hasContext ? (isEdited ? { context, dataModel } : context) : dataModel ?? {});
     if (!sessions || payload.length > MAX_MESSAGE_CHARS) return false;
     const text = `${label}\n\n[A2UI action "${action.name}" on "${action.surfaceId}"]\n${payload}`;
     try {
@@ -94,10 +97,11 @@ export function apply(ctx, config = {}) {
   async function act(body) {
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
     // It waits for `a2ui_actions` unless a chat takes it.
+    const before = JSON.stringify(store.listSurfaces().find(({ surfaceId }) => surfaceId === body.surfaceId)?.dataModel);
     const action = store.recordAction(body);
     changed();
     const label = typeof body.label === 'string' && body.label.trim() !== '' ? body.label.trim().slice(0, 200) : action.name;
-    const delivered = sessionId !== '' && await deliver(sessionId, action, label);
+    const delivered = sessionId !== '' && await deliver(sessionId, action, label, before !== JSON.stringify(action.dataModel));
     if (delivered) store.settleAction(action.id);
     return { ok: true, delivered, action };
   }

@@ -956,7 +956,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
       });
     }
 
-    /** An image that asks first: loading one tells its server that this chat was opened. */
+    /** An image that asks first: loading one tells its server that this chat was opened. Key it by address, as the yes is for that one only. */
     function GuardedImage({ url, alt, t }) {
       const [isShown, setShown] = useState(false);
       return isShown
@@ -964,12 +964,12 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         : h('button', { type: 'button', className: 'a2ui-btn', onClick: () => setShown(true) }, t('showImage', { host: new URL(url).host || url }));
     }
 
-    function SurfaceTabs({ tabs, t, renderChild }) {
+    function SurfaceTabs({ tabs, t, renderChild, onSelect }) {
       const [selected, setSelected] = useState('0');
       const id = useId();
       const value = tabs[Number(selected)] ? selected : '0';
       return h('div', null,
-        h(kit.Tabs, { id, label: t('title'), value, onChange: setSelected, items: tabs.map(({ label }, i) => ({ id: String(i), label })) }),
+        h(kit.Tabs, { id, label: t('title'), value, onChange: (next) => { onSelect(); setSelected(next); }, items: tabs.map(({ label }, i) => ({ id: String(i), label })) }),
         h('div', kit.tabPanelProps(id, value), renderChild(tabs[Number(value)])));
     }
 
@@ -1056,7 +1056,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         },
         Image(comp) {
           const url = sanitizeUrl(resolveBinding(localModel, comp.url, ''));
-          if (url && inline) return h(GuardedImage, { key: comp.id, url, alt: text(comp.alt), t });
+          if (url && inline) return h(GuardedImage, { key: `${comp.id} ${url}`, url, alt: text(comp.alt), t });
           return url
             ? h('img', { key: comp.id, className: 'a2ui-image', src: url, alt: text(comp.alt) })
             : h('span', { key: comp.id, className: 'a2ui-badge', 'data-tone': 'error' }, t('blockedUrl'));
@@ -1087,7 +1087,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         },
         Tabs(comp, ancestors) {
           const tabs = (Array.isArray(comp.tabs) ? comp.tabs : []).filter(isPlainObject).map(({ label, title, child }) => ({ label: text(label ?? title), child }));
-          return tabs.length === 0 ? null : h(SurfaceTabs, { key: comp.id, t, tabs, renderChild: ({ child }) => renderNode(child, ancestors) });
+          return tabs.length === 0 ? null : h(SurfaceTabs, { key: comp.id, t, tabs, onSelect: () => { budget = MAX_RENDERED_NODES; }, renderChild: ({ child }) => renderNode(child, ancestors) });
         },
         TextField: (comp) => textControl(comp, { type: 'text', placeholder: comp.placeholder ? String(comp.placeholder) : undefined }),
         DateTimeInput: (comp) => textControl(comp, { type: comp.enableTime ? 'datetime-local' : 'date' }),
