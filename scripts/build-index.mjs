@@ -52,8 +52,8 @@ function buildIndex(previous) {
     format: 1,
     title: { en: 'dsh-plugins', pt: 'dsh-plugins' },
     description: {
-      en: 'Grok-style agents, pull requests, A2UI surfaces, MCP servers, and Agent Plugins for DeepSeek Harness.',
-      pt: 'Agentes no estilo Grok, pull requests, superfícies A2UI, servidores MCP e Agent Plugins para o DeepSeek Harness.',
+      en: 'Grok-style agents, Google Chat digests, pull requests, A2UI surfaces, MCP servers, and Agent Plugins for DeepSeek Harness.',
+      pt: 'Agentes no estilo Grok, resumos do Google Chat, pull requests, superfícies A2UI, servidores MCP e Agent Plugins para o DeepSeek Harness.',
     },
     plugins: PLUGINS.map((plugin) => {
       const card = describePlugin(plugin);

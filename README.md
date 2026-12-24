@@ -18,6 +18,16 @@ A Grok-style experience: your own agents with personality, avatar, voice, and ro
 - Custom instructions ("what to know about you" and "how to respond"), editable memory with export, and **private mode**.
 - Commands `/grok`, `/style`, `/private`, `/remember`, `/forget`, `/memories`, `/agent`; tools `grok_mode`, `memory_remember`/`search`/`update`/`forget`, `agent_routine_create`, `agent_routine_update`, and `agent_message`.
 
+### [Google Chat digest](google-chat-digest/README.md)
+
+Your Google Chat conversations summarized three times a day, by subject, in a sidebar of its own.
+
+![A digest open beside the chat](docs/evidence/google-chat-digest/digest-pt.png)
+
+- One button in the main sidebar, with a dot when there is a new digest.
+- Rich text, emojis, pending items, media previews, and links back to each conversation.
+- Reads through Google's Chat MCP server with read-only access; the times are yours to choose.
+
 ### [Pull request dashboard](pr-dashboard/README.md)
 
 A sidebar panel that lists open pull requests you created and pull requests where your review is requested, across GitHub, GitLab, and self-managed servers (custom domains supported).
@@ -108,6 +118,7 @@ Tested on DeepSeek Harness 0.3.0-rc.4, the oldest version MCP Connect and Agent 
 grok-mode/               Grok-style personality, memory, and DeepSearch plugin package
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
+google-chat-digest/      Google Chat summaries by subject, three times a day
 agent-plugins/           Installs skills, MCP servers, and hooks from Agent Plugins packages
 mcp-connect/             Connects MCP servers from pasted text, a catalog, or other apps
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
@@ -138,6 +149,7 @@ npm --prefix mcp-client test
 npm --prefix mcp-connect test
 npm --prefix agent-plugins test
 npm --prefix grok-mode test
+npm --prefix google-chat-digest test
 ```
 
 To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
