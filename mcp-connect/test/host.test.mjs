@@ -286,3 +286,12 @@ test('a damaged list of servers does not stop the plugin, and connecting keeps t
   assert.match(readFileSync(file, 'utf8'), /"old"/);
   assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).servers[0].name, 'db');
 });
+
+test('a list with one broken server counts as damaged', async () => {
+  for (const entry of ['null', '{"name":"x"}', '{"name":"x","fields":[],"template":{"transport":"http","url":"https://a.dev"}}', '{"name":"x","fields":[null],"template":{"transport":"stdio","command":"a"}}']) {
+    const stateFile = join(mkdtempSync(join(tmpdir(), 'mcp-connect-')), 'servers.json');
+    writeFileSync(stateFile, `{"version":1,"servers":[${entry}]}`);
+    const { servers, unreadable } = (await start({ stateFile }).host.call('GET', SERVERS)).json();
+    assert.deepEqual([servers, unreadable?.file], [[], stateFile], entry);
+  }
+});

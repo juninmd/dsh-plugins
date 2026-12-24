@@ -311,6 +311,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'The address now has another plugin in place of this one.',
       errorReviewExpired: 'This review expired. Enter the address again.',
       errorNameTaken: 'Another plugin with this name is installed. Remove it first.',
+      errorNameKept: 'The list of plugins that could not be read may have one with this name, and its files are still here. Repair that list, or delete it to install this one.',
       errorConfirmCommands: 'Confirm the commands before they run.',
       errorUnsupportedVersion: 'This plugin uses a version of the format that is not supported yet.',
       errorNoSignin: 'This server does not use a browser sign-in.',
@@ -401,6 +402,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'O endereço agora tem outro plugin no lugar deste.',
       errorReviewExpired: 'Esta revisão expirou. Informe o endereço de novo.',
       errorNameTaken: 'Já existe outro plugin instalado com este nome. Remova-o antes.',
+      errorNameKept: 'A lista de plugins que não pôde ser lida pode ter um com este nome, e os arquivos dele ainda estão aqui. Conserte essa lista, ou apague para instalar este.',
       errorConfirmCommands: 'Confirme os comandos antes que eles rodem.',
       errorUnsupportedVersion: 'Este plugin usa uma versão do formato que ainda não é suportada.',
       errorNoSignin: 'Este servidor não usa login no navegador.',
@@ -481,6 +483,7 @@ window.__ModuleLoader__.load({
       async function send(body) {
         const result = await requestJson(API, { body });
         setPlugins(result.plugins);
+        setUnreadable(result.unreadable);
         return result;
       }
       async function refresh() {

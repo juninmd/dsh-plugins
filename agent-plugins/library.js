@@ -16,7 +16,8 @@ import { cloneRepository, isSameSource, nameOfSource, parseSource } from './sour
 const REVIEW_TTL_MS = 30 * 60 * 1000;
 
 function parseRecords({ version, plugins }) {
-  if (version !== 1 || !Array.isArray(plugins)) throw new Error('unknown format');
+  const isRecord = (item) => typeof item?.name === 'string' && typeof (item.source?.kind === 'folder' ? item.source.folder : item.source?.url) === 'string';
+  if (version !== 1 || !Array.isArray(plugins) || !plugins.every(isRecord)) throw new Error('unknown format');
   return plugins;
 }
 
@@ -145,6 +146,10 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
     const { name } = plugin;
     const previous = records.find((record) => record.name === name);
     if (previous && !isSameSource(previous.source, origin)) throw new AgentPluginError('name_taken', `Another plugin called "${name}" is installed.`);
+    // The list that could not be read may have a plugin of this name, whose files and data are still here.
+    if (!previous && stored.unreadable && (existsSync(join(folders.packages, name)) || existsSync(dataOf(name)))) {
+      throw new AgentPluginError('name_kept', `Files of a plugin called "${name}" are still here. Repair the list of plugins, or delete the damaged one.`);
+    }
     if (runsCommands(plugin) && allowCommands !== true) throw new AgentPluginError('confirm_commands', 'Confirm the commands before they run on this computer.');
 
     const record = { name, source: origin, enabled: previous?.enabled ?? true };

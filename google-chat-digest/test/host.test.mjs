@@ -429,3 +429,12 @@ test('a damaged file of digests does not stop the plugin, and changing the times
   assert.match(readFileSync((await get()).unreadable.file, 'utf8'), /"old"/);
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).times, ['07:00', '12:00', '19:00']);
 });
+
+test('digests without times or with a broken entry count as damaged', async (t) => {
+  for (const [times, digests] of [[undefined, []], [['9h'], []], [DEFAULT_TIMES, [null]], [DEFAULT_TIMES, [{ id: 'a', to: 'b', topics: [{}] }]]]) {
+    const file = newFile();
+    writeFileSync(file, JSON.stringify({ version: 1, times, digests }));
+    const state = await (await setup(t, { file })).get();
+    assert.deepEqual([state.times, state.digests, state.unreadable?.original], [DEFAULT_TIMES, [], 'digests.json']);
+  }
+});

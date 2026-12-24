@@ -230,3 +230,24 @@ test('a damaged list of plugins does not stop the others in the harness, and ins
   assert.match(readFileSync((await state()).unreadable.file, 'utf8'), /"old"/);
   assert.equal((await start({ stateFile }).list())[0].name, 'demo');
 });
+
+test('a list with one broken entry counts as damaged', async () => {
+  for (const entry of ['null', '{"name":"x"}', '{"name":"x","source":{"kind":"git"}}']) {
+    const stateFile = join(temp(), 'plugins.json');
+    writeFileSync(stateFile, `{"version":1,"plugins":[${entry}]}`);
+    const { plugins, unreadable } = (await start({ stateFile }).host.call('GET', '/api/agent-plugins/packages')).json();
+    assert.deepEqual([plugins, unreadable?.file], [[], stateFile], entry);
+  }
+});
+
+test('a plugin the damaged list may have keeps its files until the user decides', async () => {
+  const stateFile = join(temp(), 'plugins.json');
+  const home = dirname(stateFile);
+  writeFileSync(stateFile, '{');
+  writeFiles(home, { 'packages/demo/mine.txt': 'mine', 'plugin-data/other/notes.txt': 'mine' });
+  const app = start({ stateFile });
+  for (const name of ['demo', 'other']) assert.equal((await app.install(writePlugin({ manifest: { name } }))).error.code, 'name_kept');
+  assert.equal(readFileSync(join(home, 'packages/demo/mine.txt'), 'utf8'), 'mine');
+  rmSync(stateFile);
+  assert.equal((await app.install(writePlugin())).unreadable, null, 'deleting the damaged list frees the name');
+});

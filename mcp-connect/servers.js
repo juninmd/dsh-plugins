@@ -21,6 +21,12 @@ const oauthKey = (name) => `mcp-client/connect-${slug(name)}`;
 
 function parseServers({ version, servers }) {
   if (version !== 1 || !Array.isArray(servers)) throw new Error('unknown format');
+  for (const { name, fields, template } of servers) {
+    const isWhole = typeof name === 'string' && Array.isArray(fields) && fields.every((field) => typeof field?.key === 'string')
+      && (template.transport === 'stdio' ? typeof template.command === 'string' : typeof template.url === 'string' && typeof template.headers === 'object');
+    if (!isWhole) throw new Error('a server is incomplete');
+    describeTarget(template);
+  }
   return servers;
 }
 

@@ -39,11 +39,13 @@ const actionsOf = (digests) => digests.flatMap(({ id, to, topics }) => topics.fl
   id: `${id}:${at}:${index}`, text, to, topic: topic.title, emoji: topic.emoji, priority: topic.priority, sources: topic.sources,
 }))));
 
-function parseState(saved) {
-  if (saved?.version !== 1 || !Array.isArray(saved.digests)) throw new Error('unknown format');
-  return saved;
-}
 const emptyState = () => ({ version: 1, times: DEFAULT_TIMES, locale: 'en', coveredUntil: null, seenId: null, digests: [] });
+
+function parseState(saved) {
+  const isDigest = (item) => typeof item?.id === 'string' && typeof item.to === 'string' && Array.isArray(item.topics) && item.topics.every((topic) => Array.isArray(topic?.actions));
+  if (saved?.version !== 1 || !Array.isArray(saved.digests) || !saved.digests.every(isDigest)) throw new Error('unknown format');
+  return { ...emptyState(), ...saved, times: parseTimes(saved.times) };
+}
 
 export function createDigests({ file, chat, summarize, isConnected, logger, now = Date.now }) {
   const stored = openStateFile(file, { plugin: 'google-chat-digest', parse: parseState, logger });
