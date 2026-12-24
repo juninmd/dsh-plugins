@@ -55,7 +55,11 @@ const A2UI_TAG_PATTERN = /<a2ui-json>\s*([\s\S]*?)\s*<\/a2ui-json>/gi;
  */
 export function parseMessages(input) {
   if (Array.isArray(input)) {
-    return input.filter(isPlainObject);
+    // Models often send each message as JSON text, and may add a sentence or an empty item between them.
+    return input.flatMap((item) => {
+      if (typeof item === 'string') return /^\s*(?:[{[]|<a2ui-json>)/i.test(item) ? parseMessages(item) : [];
+      return isPlainObject(item) ? item : [];
+    });
   }
   if (isPlainObject(input)) {
     return [input];
@@ -108,17 +112,19 @@ function parseJsonChunk(text) {
   return items;
 }
 
+/** In the order that makes sense when one object holds several: a surface is cleared before it is drawn again. */
+const MESSAGE_TYPES = ['deleteSurface', 'createSurface', 'updateComponents', 'updateDataModel', 'callRendererFunction', 'agentFunctionResponse'];
+
+/** One message per known key: models put createSurface and updateComponents in the same object. */
+function splitEnvelope(envelope) {
+  const types = isPlainObject(envelope) ? MESSAGE_TYPES.filter((type) => isPlainObject(envelope[type]) && Object.keys(envelope[type]).length > 0) : [];
+  if (types.length === 1) return [{ version: envelope.version, [types[0]]: envelope[types[0]] }];
+  return types.length < 2 ? [envelope] : types.map((type) => ({ version: envelope.version, [type]: envelope[type] }));
+}
+
 function detectMessageType(envelope) {
-  if (isPlainObject(envelope.createSurface)) return { type: 'createSurface', payload: envelope.createSurface };
-  if (isPlainObject(envelope.updateComponents)) return { type: 'updateComponents', payload: envelope.updateComponents };
-  if (isPlainObject(envelope.updateDataModel)) return { type: 'updateDataModel', payload: envelope.updateDataModel };
-  if (isPlainObject(envelope.deleteSurface)) return { type: 'deleteSurface', payload: envelope.deleteSurface };
-  if (isPlainObject(envelope.callRendererFunction)) {
-    return { type: 'callRendererFunction', payload: envelope.callRendererFunction };
-  }
-  if (isPlainObject(envelope.agentFunctionResponse)) {
-    return { type: 'agentFunctionResponse', payload: envelope.agentFunctionResponse };
-  }
+  const type = MESSAGE_TYPES.find((key) => isPlainObject(envelope[key]));
+  if (type) return { type, payload: envelope[type] };
   return null;
 }
 
@@ -219,13 +225,16 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       catalogId: surface.catalogId,
       title: surface.title,
       theme: surface.theme,
-      rootId: surface.rootId,
+      // Until the root arrives, the first component stands in for it.
+      rootId: surface.components[surface.rootId] ? surface.rootId : Object.keys(surface.components)[0] ?? surface.rootId,
+      declaredRoot: surface.rootId,
       components: Object.values(surface.components),
       dataModel: structuredClone(surface.dataModel),
       createdAt: surface.createdAt,
       updatedAt: surface.updatedAt,
       resetAt: surface.resetAt,
       drawnIn: surface.drawnIn,
+      askedId: surface.askedId,
     };
   }
 
@@ -233,7 +242,8 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     if (!isPlainObject(envelope)) {
       throw new A2UIProtocolError('invalid_message', 'A2UI message must be a JSON object.');
     }
-    const version = envelope.version === undefined ? DEFAULT_VERSION : String(envelope.version);
+    // The specification writes "1.0" from v1 on, and "v0.9" before it.
+    const version = envelope.version === undefined ? DEFAULT_VERSION : String(envelope.version).replace(/^(?=\d)/, 'v');
     if (!SUPPORTED_VERSIONS.includes(version)) {
       throw new A2UIProtocolError('unsupported_version', `Unsupported A2UI version "${version}". Supported: ${SUPPORTED_VERSIONS.join(', ')}.`);
     }
@@ -241,7 +251,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     if (!detected) {
       throw new A2UIProtocolError(
         'unknown_message',
-        'Message must contain one of: createSurface, updateComponents, updateDataModel, deleteSurface, callRendererFunction, agentFunctionResponse.',
+        `Message must contain one of: ${MESSAGE_TYPES.join(', ')}.`,
       );
     }
 
@@ -267,6 +277,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         updatedAt: timestamp,
         resetAt: timestamp, // what the user typed before it belongs to another form
         drawnIn: existing?.drawnIn,
+        askedId: existing?.askedId,
       };
       surfaces.set(surfaceId, surface);
       return { type, surfaceId, surface: serializeSurface(surface) };
@@ -302,12 +313,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         surfaces.set(surfaceId, surface);
       }
       for (const comp of incoming) surface.components[comp.id] = comp;
-      if (typeof payload.rootId === 'string' && payload.rootId.trim() !== '') {
-        surface.rootId = payload.rootId.trim();
-      } else if (!surface.components[surface.rootId]) {
-        const firstId = Object.keys(surface.components)[0];
-        if (firstId) surface.rootId = firstId;
-      }
+      if (typeof payload.rootId === 'string' && payload.rootId.trim() !== '') surface.rootId = payload.rootId.trim();
       surface.version = version;
       surface.updatedAt = timestamp;
       return { type, surfaceId, count: payload.components.length, surface: serializeSurface(surface) };
@@ -394,12 +400,46 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     throw new A2UIProtocolError('unknown_message', `Unhandled message type: ${type}`);
   }
 
-  function applyBatch(input) {
-    const messages = parseMessages(input);
+  /**
+   * The surface `surfaceId` means in this chat. Agents reuse names such as "dashboard", and
+   * drawing one here must not replace what another chat shows.
+   */
+  function idInChat(surfaceId, sessionId) {
+    const isElsewhere = (surface) => surface?.drawnIn && surface.drawnIn.sessionId !== sessionId;
+    // Its own copy first: the name may be free again because the other chat deleted its surface.
+    const own = [...surfaces.values()].find((surface) => surface.askedId === surfaceId && !isElsewhere(surface));
+    if (own) return own.surfaceId;
+    if (!isElsewhere(surfaces.get(surfaceId))) return surfaceId;
+    for (let n = 2; ; n += 1) {
+      const suffix = `-${n}`;
+      const id = surfaceId.slice(0, 128 - suffix.length) + suffix;
+      if (!surfaces.has(id)) return id;
+    }
+  }
+
+  /** Apply one message of a chat; `renamed` keeps the ids that this batch already gave out. */
+  function applyInChat(envelope, sessionId, renamed) {
+    const { type, payload } = (isPlainObject(envelope) && detectMessageType(envelope)) || {};
+    if (typeof payload?.surfaceId !== 'string') return applyMessage(envelope);
+    const askedId = payload.surfaceId.trim();
+    if (!renamed.has(askedId)) renamed.set(askedId, idInChat(askedId, sessionId));
+    const surfaceId = renamed.get(askedId);
+    if (surfaceId === askedId) return applyMessage(envelope);
+    const title = surfaces.has(surfaceId) ? {} : { title: askedId };
+    const result = applyMessage({ ...envelope, [type]: { ...title, ...payload, surfaceId } });
+    if (surfaces.has(surfaceId)) surfaces.get(surfaceId).askedId = askedId;
+    return result;
+  }
+
+  /** @param options.sessionId - the chat that sent the messages; without it, ids are taken as they are. */
+  function applyBatch(input, { sessionId } = {}) {
+    const messages = parseMessages(input).flatMap(splitEnvelope);
+    if (messages.length === 0) throw new A2UIProtocolError('invalid_payload', 'There is no A2UI message in the payload.');
+    const renamed = new Map();
     // All or nothing: a bad message must not leave a surface that was already drawn half replaced.
     const before = [...surfaces].map(([id, surface]) => [id, { ...surface, components: { ...surface.components } }]);
     try {
-      return messages.map(applyMessage);
+      return messages.map((message) => (sessionId ? applyInChat(message, sessionId, renamed) : applyMessage(message)));
     } catch (error) {
       surfaces.clear();
       for (const [id, surface] of before) surfaces.set(id, surface);
@@ -469,13 +509,14 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
   }
 
   /** Surfaces saved by an earlier run; a malformed one is left out. */
-  function restore(saved) {
-    for (const raw of (Array.isArray(saved) ? saved : []).slice(-MAX_SURFACES)) {
+  function restore(surfacesSaved) {
+    for (const raw of (Array.isArray(surfacesSaved) ? surfacesSaved : []).slice(-MAX_SURFACES)) {
       try {
-        const { surfaceId, version, components, createdAt, updatedAt, resetAt, drawnIn, ...rest } = raw;
+        const { surfaceId, version, components, createdAt, updatedAt, resetAt, drawnIn, askedId, declaredRoot, ...saved } = raw;
+        const rest = { ...saved, rootId: declaredRoot ?? saved.rootId };
         applyMessage({ version, createSurface: { surfaceId, ...rest } });
         applyMessage({ version, updateComponents: { surfaceId, components, rootId: rest.rootId } });
-        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt, resetAt, drawnIn });
+        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt, resetAt, drawnIn, askedId });
       } catch (error) {
         if (!(error instanceof A2UIProtocolError || error instanceof TypeError)) throw error;
       }
