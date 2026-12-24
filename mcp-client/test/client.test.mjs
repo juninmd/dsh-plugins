@@ -174,6 +174,8 @@ test('nothing is sent while a field is missing or wrong, and each one says why',
   const text = textOf(await tool.run());
   for (const message of ['Fill in this field.', 'Enter a whole number.', 'Enter a number.', 'Enter valid JSON.']) assert.ok(text.includes(message), message);
   assert.deepEqual([tool.posts, focused], [[], [(await tool.field('item')).props.id]]);
+  button(await tool.render(), 'Edit as JSON').props.onClick();
+  assert.equal((await tool.field('tags')).props.value, '[', 'what does not read stays in the form');
   tool.client.dispose();
 });
 
@@ -188,7 +190,13 @@ test('the same arguments can be edited as JSON and brought back to the form', as
     assert.match(textOf(await tool.run()), /must be a valid JSON object/, wrong);
   }
   assert.deepEqual(tool.posts, []);
-  (await area()).props.onChange({ target: { value: '{"item":"coffee","size":"small","constructor":1}' } });
+  for (const wrong of ['{"item":"a","constructor":1}', '{"item":"a","price":null}', '{"item":"a","count":"2"}', '{"item":"a","size":"huge"}']) {
+    (await area()).props.onChange({ target: { value: wrong } });
+    button(await tool.render(), 'Back to the form').props.onClick();
+    assert.match(textOf(await tool.render()), /The form cannot hold all of these values/, wrong);
+    assert.equal((await area()).props.value, wrong);
+  }
+  (await area()).props.onChange({ target: { value: '{"item":"coffee","size":"small"}' } });
   button(await tool.render(), 'Back to the form').props.onClick();
   assert.deepEqual([(await tool.field('item')).props.value, (await tool.field('size')).props.value, (await tool.field('count')).props.value], ['coffee', '"small"', '']);
   tool.client.dispose();
@@ -199,6 +207,30 @@ test('a tool that asks for nothing runs at once, and its error reads as one', as
   assert.match(textOf(await tool.render()), /não pede nada/);
   assert.match(textOf(await tool.run()), /respondeu com um erro\s+mês aberto/);
   assert.deepEqual(tool.posts[0].arguments, {});
+  tool.client.dispose();
+});
+
+test('odd schemas still open, and nothing is sent that the form does not show', async () => {
+  const tool = await use({
+    name: 'odd',
+    inputSchema: {
+      required: ['maybe'], $defs: { Loop: { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'null' }] } },
+      properties: { loop: { $ref: '#/$defs/Loop' }, broken: { anyOf: {} }, always: true, env: { enum: ['dev', 'prod'], default: 'staging' }, maybe: { type: ['string', 'null'] } },
+    },
+  });
+  await tool.run();
+  assert.deepEqual(tool.posts[0].arguments, { maybe: null });
+  tool.client.dispose();
+});
+
+test('what was typed survives a search and another tab', async () => {
+  const tool = await use(ORDER);
+  await tool.fill({ item: 'tea' });
+  tab(await tool.render(), 'servers').props.onClick();
+  await tool.render();
+  tab(await tool.render(), 'tools').props.onClick();
+  await tool.render();
+  assert.equal((await tool.field('item')).props.value, 'tea');
   tool.client.dispose();
 });
 
@@ -217,6 +249,9 @@ test('a long list of tools can be searched', async () => {
   assert.match(found, /tool_7/);
   assert.doesNotMatch(found, /tool_8/);
   assert.match(await search('zzz'), /No tool with these words/);
+  await search('');
+  labelled(await client.renderPanel(), 'Use: tool_8').props.onClick();
+  assert.match(await search('zzz'), /tool_8.*Run tool/s, 'the open tool stays');
   client.dispose();
 });
 

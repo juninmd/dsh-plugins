@@ -270,6 +270,7 @@ window.__ModuleLoader__.load({
       kindJson: 'JSON',
       editJson: 'Edit as JSON',
       editForm: 'Back to the form',
+      argsJsonOnly: 'The form cannot hold all of these values, such as a name it does not have or null. Run them from here.',
       fieldMissing: 'Fill in this field.',
       fieldNumber: 'Enter a number.',
       fieldInteger: 'Enter a whole number.',
@@ -359,6 +360,7 @@ window.__ModuleLoader__.load({
       kindJson: 'JSON',
       editJson: 'Editar como JSON',
       editForm: 'Voltar ao formulário',
+      argsJsonOnly: 'O formulário não consegue guardar todos estes valores, como um nome que ele não tem ou null. Execute por aqui.',
       fieldMissing: 'Preencha este campo.',
       fieldNumber: 'Informe um número.',
       fieldInteger: 'Informe um número inteiro.',
@@ -422,6 +424,7 @@ window.__ModuleLoader__.load({
 `;
 
     const KINDS = { number: 'kindNumber', integer: 'kindInteger', json: 'kindJson' };
+    const MAX_SCHEMA_DEPTH = 10;
     /** A shorter list is faster to read than to search. */
     const SEARCH_FROM = 8;
 
@@ -480,15 +483,17 @@ window.__ModuleLoader__.load({
     }
 
     /** What `schema` says once references and the "or null" of optional values are out of the way. */
-    function plainSchema(schema, root) {
+    function plainSchema(schema, root, depth = 0) {
+      if (depth > MAX_SCHEMA_DEPTH) return {};
       let found = schema;
       if (typeof schema?.$ref === 'string' && schema.$ref.startsWith('#/')) {
         found = { ...schema.$ref.slice(2).split('/').reduce((at, key) => at?.[key], root), ...schema };
       }
-      const options = (found?.anyOf ?? found?.oneOf ?? []).filter((option) => option?.type !== 'null');
+      const branches = found?.anyOf ?? found?.oneOf;
+      const options = Array.isArray(branches) ? branches.filter((option) => option?.type !== 'null') : [];
       if (options.length !== 1) return found ?? {};
       const { anyOf, oneOf, $ref, ...outside } = found;
-      return { ...plainSchema(options[0], root), ...outside };
+      return { ...plainSchema(options[0], root, depth + 1), ...outside, ...(options.length < branches.length ? { takesNull: true } : {}) };
     }
 
     /** The parameters of a tool as form fields, the required ones first. */
@@ -498,12 +503,16 @@ window.__ModuleLoader__.load({
         const schema = plainSchema(property, inputSchema);
         const types = [schema.type ?? []].flat().filter((type) => type !== 'null');
         const choices = Array.isArray(schema.enum) ? schema.enum.filter((choice) => choice !== null) : null;
+        const isOneOf = (value) => (choices ?? [true, false]).some((choice) => JSON.stringify(choice) === JSON.stringify(value));
         const simple = types.length === 1 && ['string', 'number', 'integer', 'boolean'].includes(types[0]) ? types[0] : 'json';
+        const kind = choices || simple === 'boolean' ? 'choice' : simple;
         return {
           name,
-          kind: choices || simple === 'boolean' ? 'choice' : simple,
+          kind,
           choices: choices ?? [true, false],
-          initial: schema.default,
+          // A default the menu does not have would be sent while the menu shows nothing chosen.
+          initial: kind === 'choice' && !isOneOf(schema.default) ? undefined : schema.default,
+          isNullable: schema.takesNull === true || [schema.type].flat().includes('null'),
           about: typeof schema.description === 'string' ? schema.description : '',
           isRequired: required.includes(name),
         };
@@ -518,8 +527,8 @@ window.__ModuleLoader__.load({
     }
 
     /** @returns `{ value }`, where undefined leaves the parameter out, or `{ problem }` with the message key. */
-    function fromText({ kind, isRequired }, text) {
-      if ((kind === 'string' ? text : text.trim()) === '') return isRequired ? { problem: 'fieldMissing' } : {};
+    function fromText({ kind, isRequired, isNullable }, text) {
+      if ((kind === 'string' ? text : text.trim()) === '') return isRequired ? (isNullable ? { value: null } : { problem: 'fieldMissing' }) : {};
       if (kind === 'string') return { value: text };
       if (kind === 'number' || kind === 'integer') {
         const value = Number(text);
@@ -542,13 +551,26 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** The form of one tool, made from what the server says it takes. */
-    function ToolForm({ t, tool, busy, isRunning, onRun, onCancel }) {
+    /** Whether the form can hold `values` and give the same ones back: no unknown name, no null, no other type. */
+    const fitsForm = (fields, values) => Object.entries(values).every(([name, value]) => {
+      const field = fields.find((item) => item.name === name);
+      if (!field || (field.kind === 'choice' && !field.choices.some((choice) => JSON.stringify(choice) === JSON.stringify(value)))) return false;
+      return JSON.stringify(fromText(field, toText(field, value)).value) === JSON.stringify(value);
+    });
+
+    /**
+     * The form of one tool, made from what the server says it takes. Key it by the schema too, as the fields come from it.
+     *
+     * @param draft - what the user had typed before the form left the screen; `onDraft` keeps it.
+     */
+    function ToolForm({ t, tool, busy, isRunning, draft, onDraft, onRun, onCancel }) {
       const id = useId();
       const [fields] = useState(() => fieldsOf(tool.inputSchema));
-      const [texts, setTexts] = useState(() => fields.map((field) => toText(field, field.initial)));
+      const [texts, setTexts] = useState(() => draft?.texts ?? fields.map((field) => toText(field, field.initial)));
       /** The arguments as JSON text while the user edits them that way. */
-      const [raw, setRaw] = useState(null);
+      const [raw, setRaw] = useState(draft?.raw ?? null);
+      const [isJsonOnly, setIsJsonOnly] = useState(false);
+      useEffect(() => onDraft({ texts, raw }), [texts, raw]);
       const [isChecked, setIsChecked] = useState(false);
       const answers = fields.map((field, i) => fromText(field, texts[i]));
       const args = () => Object.fromEntries(fields.flatMap(({ name }, i) => (answers[i].value === undefined ? [] : [[name, answers[i].value]])));
@@ -557,17 +579,31 @@ window.__ModuleLoader__.load({
         setIsChecked(true);
         const ready = raw === null ? (answers.some(({ problem }) => problem) ? null : args()) : parseArguments(raw);
         if (ready) onRun(ready, asTask);
-        else if (raw === null) document.getElementById(`${id}-${answers.findIndex(({ problem }) => problem)}`)?.focus();
+        else if (raw === null) focusFirst(({ problem }) => problem);
       }
 
+      const focusFirst = (isWanted) => document.getElementById(`${id}-${answers.findIndex(isWanted)}`)?.focus();
+
       function switchView() {
+        setIsJsonOnly(false);
         if (raw === null) {
+          // What does not read as a value would be lost on the way; an empty field has nothing to lose.
+          const isUnread = ({ problem }) => problem && problem !== 'fieldMissing';
+          if (answers.some(isUnread)) {
+            setIsChecked(true);
+            focusFirst(isUnread);
+            return;
+          }
           setRaw(JSON.stringify(args(), null, 2));
           return;
         }
         const values = parseArguments(raw);
         setIsChecked(!values);
         if (!values) return;
+        if (!fitsForm(fields, values)) {
+          setIsJsonOnly(true);
+          return;
+        }
         setTexts(fields.map((field) => toText(field, Object.hasOwn(values, field.name) ? values[field.name] : undefined)));
         setRaw(null);
       }
@@ -604,7 +640,8 @@ window.__ModuleLoader__.load({
           : h('label', { className: 'mcp-field' },
             h('span', { className: 'mcp-label' }, t('toolArgs')),
             h('textarea', { className: 'mcp-input mcp-textarea', spellCheck: false, disabled: busy, value: raw, onChange: (event) => setRaw(event.target.value) }),
-            isChecked && !parseArguments(raw) ? h('span', { className: 'mcp-problem', role: 'alert' }, t('argsInvalid')) : null),
+            isChecked && !parseArguments(raw) ? h('span', { className: 'mcp-problem', role: 'alert' }, t('argsInvalid')) : null,
+            isJsonOnly ? h('span', { className: 'mcp-problem', role: 'alert' }, t('argsJsonOnly')) : null),
         h('div', { className: 'mcp-actions' },
           h('button', { type: 'submit', className: 'mcp-btn mcp-btnPrimary', disabled: busy }, isRunning ? t('running') : t('runTool')),
           // Stays on while everything else waits.
@@ -640,6 +677,8 @@ window.__ModuleLoader__.load({
       const [confirmingId, setConfirmingId] = useState('');
       const [busy, setBusy] = useState('');
       const callRef = useRef(null);
+      /** Tool and schema -> what was typed in its form, which leaves the screen with the tab. */
+      const drafts = useRef(new Map());
       const [notice, setNotice] = useState('');
       const [error, setError] = useState('');
 
@@ -676,6 +715,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         setTools([]);
         setOpenTool('');
+        drafts.current.clear();
         setSearch('');
         setCallResult(null);
         setLoadedApp(null);
@@ -796,6 +836,7 @@ window.__ModuleLoader__.load({
           task.result ? h('pre', { className: 'mcp-pre' }, JSON.stringify(task.result, null, 2)) : null);
       }
 
+      const formKey = (tool) => `${tool.name} ${JSON.stringify(tool.inputSchema)}`;
       const renderTool = (tool) => h('div', { key: tool.name, className: 'mcp-card' },
         h('div', { className: 'mcp-line mcp-spread' },
           h('div', { className: 'mcp-line' },
@@ -808,13 +849,14 @@ window.__ModuleLoader__.load({
             }))),
         tool.description ? h('div', { className: 'mcp-about', 'data-clipped': openTool === tool.name ? undefined : '' }, tool.description) : null,
         openTool === tool.name ? h(ToolForm, {
-          t, tool, busy: working, isRunning: busy === `call:${tool.name}`,
+          key: formKey(tool), draft: drafts.current.get(formKey(tool)), onDraft: (draft) => { drafts.current.set(formKey(tool), draft); }, t, tool, busy: working, isRunning: busy === `call:${tool.name}`,
           onRun: (args, asTask) => { void runTool(tool.name, args, asTask); }, onCancel: () => callRef.current?.abort(),
         }) : null,
         openTool === tool.name && callResult && !callResult.isTask ? h(ToolResult, { t, result: callResult.result }) : null);
 
       const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-      const foundTools = tools.filter(({ name, description = '' }) => words.every((word) => `${name} ${description}`.toLowerCase().includes(word)));
+      // The open one stays, with what was typed and the way to cancel it.
+      const foundTools = tools.filter(({ name, description = '' }) => name === openTool || words.every((word) => `${name} ${description}`.toLowerCase().includes(word)));
 
       const views = {
         servers: () => [
