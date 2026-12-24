@@ -40,7 +40,7 @@ function createRenderer() {
     if (node === null || node === undefined || typeof node === 'boolean') return [];
     if (typeof node !== 'object') return [String(node)];
     if (typeof node.type === 'function') {
-      const id = `${path}:${node.type.name}`;
+      const id = `${path}:${node.type.name}#${node.props.key ?? ''}`; // another key is another instance
       if (!instances.has(id)) instances.set(id, { slots: [] });
       current = instances.get(id);
       current.cursor = 0;
@@ -127,8 +127,10 @@ export async function loadClient(plugin) {
     dictionaries,
     slots,
     layout,
+    /** Render what a plugin put in another slot, with the props its owner would pass. */
+    renderSlot: (slot, props = {}, locale = 'en') => render(React.createElement(slots.find(({ name }) => name === slot).component, { ...props, t: translate(locale) })),
+    unmount,
     renderPanel: (locale = 'en') => render(React.createElement(Panel, { t: translate(locale) })),
-    renderSlot: (name, locale = 'en') => render(React.createElement(slots.find((slot) => slot.name === name).component, { t: translate(locale) })),
     dispose() {
       unmount();
       for (const dispose of disposers) dispose?.();

@@ -1,41 +1,14 @@
 /** Loads one Agent Plugin from its folder: the manifest, then each component it can run. */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, relative, isAbsolute, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { appOf, readAppPlugin } from './app-formats.js';
 import { AgentPluginError } from './errors.js';
+import { exists, inside, isInside, readPackageFile } from './files.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { expand, isAgentPlugin, isObject, parseHooks, parseManifest, parseMcp } from './manifest.js';
 
-const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FOUND = 100;
-
-function isInside(root, path) {
-  const rest = relative(root, path);
-  return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
-}
-
-/** The real path of a package file, or an error when it leaves the package. */
-export function inside(root, path) {
-  const real = realpathSync(resolve(root, path));
-  if (!isInside(root, real)) throw new AgentPluginError('outside_package', `${path} points outside the plugin folder.`);
-  return real;
-}
-
-export function readPackageFile(root, path) {
-  const real = inside(root, path);
-  const stats = statSync(real);
-  if (!stats.isFile()) throw new AgentPluginError('invalid_file', `${path} is not a file.`);
-  if (stats.size > MAX_FILE_BYTES) throw new AgentPluginError('invalid_file', `${path} is larger than 1 MB.`);
-  return readFileSync(real, 'utf8');
-}
-
-const exists = (root, path) => {
-  try {
-    return readdirSync(root).includes(path);
-  } catch {
-    return false;
-  }
-};
 
 /** What a failure means for the user; anything unexpected keeps its own text. */
 const problem = (code, name, error) => ({ code, name, detail: error.message });
@@ -49,6 +22,13 @@ const problem = (code, name, error) => ({ code, name, detail: error.message });
 export function loadPackage(folder, data) {
   if (!existsSync(folder)) throw new AgentPluginError('folder_missing', `There is no folder ${folder}.`);
   const root = realpathSync(folder);
+  const isOpen = exists(root, 'plugin.json') && isAgentPlugin(readPackageFile(root, 'plugin.json'));
+  const app = isOpen ? undefined : appOf(root);
+  if (app) {
+    const plugin = readAppPlugin(root, app);
+    const servers = settleServers(plugin.servers, { root, data }, plugin.problems);
+    return { ...plugin, root, data, servers, hooks: [] };
+  }
   if (!exists(root, 'plugin.json')) throw new AgentPluginError('no_plugin', 'There is no plugin.json in this folder.');
   const manifest = parseManifest(readPackageFile(root, 'plugin.json'));
   const problems = manifest.unknownFields.map((name) => ({ code: 'unknown_field', name, detail: '' }));
@@ -78,34 +58,37 @@ export function loadPackage(folder, data) {
     });
   });
 
-  /** Resolve what only the file system can answer; a failure skips the entry. */
-  function settle(entries, code, nameOf, change) {
-    return entries.flatMap((entry) => {
-      try {
-        return [change(entry)];
-      } catch (error) {
-        problems.push(problem(code, nameOf(entry), error));
-        return [];
-      }
-    });
-  }
-
   const servers = component('mcp.json', () => {
     const parsed = parseMcp(readPackageFile(root, 'mcp.json'), manifest.formatVersion);
     problems.push(...parsed.problems);
-    return settle(parsed.servers, 'server_skipped', ({ key }) => key, (server) => (server.type === 'stdio' ? settleStdio(server, context) : server));
+    return settleServers(parsed.servers, context, problems);
   });
 
   const hooks = component('hooks.json', () => {
     const parsed = parseHooks(readPackageFile(root, 'hooks.json'), manifest.formatVersion);
     problems.push(...parsed.problems);
-    return settle(parsed.handlers, 'hook_skipped', ({ event }) => event, (handler) => ({
+    return settle(parsed.handlers, 'hook_skipped', ({ event }) => event, problems, (handler) => ({
       ...handler, program: programOf(handler.command, root), args: handler.args.map((arg) => expand(arg, context)),
     }));
   });
 
   return { ...manifest, root, data, skills, servers, hooks, problems };
 }
+
+/** Resolve what only the file system can answer; a failure skips the entry. */
+function settle(entries, code, nameOf, problems, change) {
+  return entries.flatMap((entry) => {
+    try {
+      return [change(entry)];
+    } catch (error) {
+      problems.push(problem(code, nameOf(entry), error));
+      return [];
+    }
+  });
+}
+
+const settleServers = (servers, context, problems) => settle(servers, 'server_skipped', ({ key }) => key, problems,
+  (server) => (server.type === 'stdio' ? settleStdio(server, context) : server));
 
 function programOf(command, root) {
   if (!command.startsWith('./')) return command;
@@ -139,10 +122,12 @@ function settleStdio(server, context) {
 }
 
 /** The variables every process of a plugin gets, and the folders they promise. */
-export function processContext({ root, data }, cwd) {
+export function processContext({ root, data, app }, cwd) {
   mkdirSync(data, { recursive: true, mode: 0o700 });
   if (cwd && isInside(data, cwd)) mkdirSync(cwd, { recursive: true, mode: 0o700 });
-  return { PLUGIN_ROOT: root, PLUGIN_DATA: data };
+  const names = { PLUGIN_ROOT: root, PLUGIN_DATA: data };
+  if (!app) return names;
+  return { ...names, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CURSOR_PLUGIN_ROOT: root };
 }
 
 /** Checks of the Agent Skills specification (https://agentskills.io/specification). */
@@ -165,7 +150,7 @@ function describeSkill(text, folder) {
   };
 }
 
-/** Folders with an Agent Plugin, relative to `folder`: itself, or the ones inside a repository of plugins. */
+/** Folders with a plugin this can read, relative to `folder`: itself, or the ones inside a repository of plugins. */
 export function findPackages(folder) {
   const root = realpathSync(folder);
   const found = [];
@@ -184,6 +169,11 @@ export function findPackages(folder) {
       }
       hasOtherFormat = true;
     }
+    if (appOf(join(root, path))) {
+      found.push(path);
+      return;
+    }
+    // A list of plugins that live in other repositories.
     hasOtherFormat ||= entries.some(({ name }) => /^\.(claude|codex|cursor)-plugin$/.test(name));
     if (depth === 0) return;
     for (const entry of entries) {

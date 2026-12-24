@@ -22,12 +22,12 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 | Plugin | Host files | What they own |
 |---|---|---|
 | `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js` | A2UI message engine and surfaces; `pointer.js` is also inlined into `client.js` |
-| `agent-plugins` | `index.js`, `sources.js`, `library.js`, `package.js`, `manifest.js`, `frontmatter.js`, `components.js`, `hooks.js`, `hook-runner.js`, `tool-profiles.js` | packages of the open Agent Plugins format: download and review, validation, and registration of their skills, MCP servers, and hooks in the harness ([ADR 0003](docs/adr/0003-agent-plugins.md)) |
+| `agent-plugins` | `index.js`, `sources.js`, `library.js`, `package.js`, `manifest.js`, `app-formats.js`, `files.js`, `frontmatter.js`, `components.js`, `hooks.js`, `hook-runner.js`, `tool-profiles.js` | packages of the open Agent Plugins format and of Claude Code, Codex, and Cursor (`app-formats.js`): download and review, validation, and registration of their skills, MCP servers, and hooks in the harness ([ADR 0003](docs/adr/0003-agent-plugins.md)) |
 | `google-chat-digest` | `index.js`, `google-auth.js`, `chat.js`, `summary.js`, `media.js`, `digests.js` | Google sign-in, reads from Google's Chat MCP server, one model request without tools, and the three daily digests ([ADR 0004](docs/adr/0004-google-chat-digest.md)) |
-| `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents" |
+| `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew-base.js`, `crew.js`, `groups.js`, `models.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents", group chats, model per agent |
 | `mcp-client` | `index.js`, `protocol.js`, `task-store.js` | MCP servers as credential records, stateless MCP calls, tracked Tasks file |
-| `mcp-connect` | `index.js`, `command.js`, `parse.js`, `draft.js`, `detect.js`, `catalog.js`, `sources.js`, `servers.js` | pasted text to a draft without secrets, sign-in detection, and registrations in the harness's `mcpManager` ([ADR 0002](docs/adr/0002-mcp-connect.md)) |
-| `pr-dashboard` | `index.js`, `providers.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |
+| `mcp-connect` | `index.js`, `command.js`, `parse.js`, `draft.js`, `detect.js`, `catalog.js`, `registry.js`, `sources.js`, `servers.js` | pasted text to a draft without secrets, sign-in detection, and registrations in the harness's `mcpManager` ([ADR 0002](docs/adr/0002-mcp-connect.md)) |
+| `pr-dashboard` | `index.js`, `providers.js`, `changes.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |
 
 Routes: `/api/a2ui/*`, `/api/agent-plugins/packages`, `/api/google-chat-digest/{state,digest}`, `/api/grok-mode/state`, `/api/mcp/{servers,tools,call,tasks,resources}`, `/api/mcp-connect/{servers,drafts}`, `/api/pr-dashboard/{hosts,overview}`.
 

@@ -258,6 +258,14 @@ export function mapGitLabStatus(draft, raw) {
   }
 }
 
+const GITHUB_CHECKS = { SUCCESS: 'passing', FAILURE: 'failing', ERROR: 'failing', PENDING: 'running', EXPECTED: 'running' };
+const GITLAB_CHECKS = {
+  SUCCESS: 'passing', FAILED: 'failing', RUNNING: 'running', PENDING: 'running', CREATED: 'running', PREPARING: 'running',
+  WAITING_FOR_RESOURCE: 'running', WAITING_FOR_CALLBACK: 'running',
+};
+/** The result of CI, or null without one; a cancelled or manual pipeline says nothing about the code. */
+const checksOf = (table, raw) => (typeof raw === 'string' && Object.hasOwn(table, raw) ? table[raw] : null);
+
 function gitlabRepo(mr) {
   const references = mr && typeof mr === 'object' && mr.references && typeof mr.references === 'object'
     ? mr.references : undefined;
@@ -292,12 +300,13 @@ function toGitHubItem(node, host, kind, viewerLogin) {
     reviewDecision: mapGitHubReviewDecision(rawReview),
     status: mapGitHubStatus(isDraft, rawMerge, rawReview),
     statusRaw: rawMerge,
+    checks: checksOf(GITHUB_CHECKS, node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state),
     updatedAt: typeof node.updatedAt === 'string' ? node.updatedAt : null,
     createdAt: typeof node.createdAt === 'string' ? node.createdAt : null,
   };
 }
 
-function toGitLabItem(mr, host) {
+function toGitLabItem(mr, host, pipelines) {
   if (!mr || typeof mr !== 'object') return null;
   const iid = typeof mr.iid === 'number' ? mr.iid : null;
   if (iid === null) return null;
@@ -321,6 +330,7 @@ function toGitLabItem(mr, host) {
     reviewDecision: null,
     status: mapGitLabStatus(isDraft, raw),
     statusRaw: raw,
+    checks: checksOf(GITLAB_CHECKS, pipelines.get(String(mr.id))),
     updatedAt: typeof mr.updated_at === 'string' ? mr.updated_at : null,
     createdAt: typeof mr.created_at === 'string' ? mr.created_at : null,
   };
@@ -342,6 +352,7 @@ const GITHUB_SEARCH_FIELDS = `
       createdAt
       author { login }
       repository { nameWithOwner }
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
     }
   }
 `;
@@ -495,9 +506,36 @@ async function collectGitLab(host, token, baseParams, fetchImpl, signal) {
   return { items, truncated };
 }
 
+const GITLAB_PIPELINES_FIELDS = '(state: opened, first: 100, sort: UPDATED_DESC) { nodes { id headPipeline { status } } }';
+const GITLAB_PIPELINES_QUERY = `query { currentUser {
+  authoredMergeRequests${GITLAB_PIPELINES_FIELDS}
+  reviewRequestedMergeRequests${GITLAB_PIPELINES_FIELDS}
+} }`;
+
+/**
+ * Merge request id -> status of its pipeline. The REST lists do not have it, and asking
+ * once per merge request would cost hundreds of calls. The lists work without it.
+ */
+async function gitlabPipelines(host, fetchImpl, signal) {
+  try {
+    const body = await requestJson(`${host.baseUrl}/api/graphql`, {
+      method: 'POST',
+      headers: { ...gitlabHeaders(host.token), 'content-type': 'application/json' },
+      body: JSON.stringify({ query: GITLAB_PIPELINES_QUERY }),
+    }, fetchImpl, signal, 'GitLab');
+    const { authoredMergeRequests, reviewRequestedMergeRequests } = body?.data?.currentUser ?? {};
+    return new Map([authoredMergeRequests, reviewRequestedMergeRequests].flatMap((list) => list?.nodes ?? [])
+      .filter((node) => typeof node?.id === 'string')
+      .map((node) => [node.id.split('/').at(-1), node.headPipeline?.status]));
+  } catch (error) {
+    if (error.code === 'aborted') throw error;
+    return new Map();
+  }
+}
+
 async function fetchGitLabHost(host, fetchImpl, signal) {
   const username = await gitlabUser(host, host.token, fetchImpl, signal);
-  const [authored, requested] = await Promise.all([
+  const [authored, requested, pipelines] = await Promise.all([
     collectGitLab(host, host.token, {
       scope: 'created_by_me',
       state: 'opened',
@@ -511,9 +549,10 @@ async function fetchGitLabHost(host, fetchImpl, signal) {
       order_by: 'updated_at',
       sort: 'desc',
     }, fetchImpl, signal),
+    gitlabPipelines(host, fetchImpl, signal),
   ]);
-  const authoredItems = authored.items.map(mr => toGitLabItem(mr, host)).filter(item => item !== null);
-  const requestedItems = requested.items.map(mr => toGitLabItem(mr, host)).filter(item => item !== null);
+  const authoredItems = authored.items.map(mr => toGitLabItem(mr, host, pipelines)).filter(item => item !== null);
+  const requestedItems = requested.items.map(mr => toGitLabItem(mr, host, pipelines)).filter(item => item !== null);
   return {
     account: username,
     authored: authoredItems,

@@ -43,16 +43,16 @@ async function setup(t, state) {
 test('the button opens and closes the sidebar and leaves the center as it was', async (t) => {
   const { client, press, posts } = await setup(t, hostState());
   client.layout.selectPanel('plugins');
-  assert.deepEqual(await client.renderSlot('shell.overlay', 'pt'), []);
+  assert.deepEqual(await client.renderSlot('shell.overlay', {}, 'pt'), []);
   await press();
   assert.equal(client.layout.panelInfo.getSnapshot().activePanelId, 'plugins');
-  const tree = await client.renderSlot('shell.overlay', 'pt');
+  const tree = await client.renderSlot('shell.overlay', {}, 'pt');
   const text = textOf(tree);
   for (const part of ['Deploy adiado', '🚨', 'Fila', 'Pede atenção', '**Bruno** achou', 'aprovar', 'a.png', 'Direta: Ana']) assert.ok(text.includes(part), part);
   assert.deepEqual(posts, [{ action: 'seen', id: 'd1' }]);
   for (const link of findAll(tree, (node) => node.type === 'a')) assert.equal(link.props.rel, 'noopener noreferrer');
   await press();
-  assert.deepEqual(await client.renderSlot('shell.overlay', 'pt'), []);
+  assert.deepEqual(await client.renderSlot('shell.overlay', {}, 'pt'), []);
 });
 
 test('Escape closes the sidebar, also when the focus was lost with a screen, but not from the chat', async (t) => {
@@ -67,7 +67,7 @@ test('Escape closes the sidebar, also when the focus was lost with a screen, but
 
 test('the row shows a dot only for a digest that was not opened', async (t) => {
   const { client } = await setup(t, hostState());
-  const [dot] = await client.renderSlot('sidebar.panellist.trailing', 'pt');
+  const [dot] = await client.renderSlot('sidebar.panellist.trailing', {}, 'pt');
   assert.equal(dot.props['aria-label'], 'Resumo novo');
   const seen = await setup(t, hostState({ unread: false }));
   assert.deepEqual(await seen.client.renderSlot('sidebar.panellist.trailing'), []);

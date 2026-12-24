@@ -79,6 +79,15 @@ export function script(payload) {
     const answer = [{ type: 'text', text: `${opener}\n\n[modelo simulado da homologação · recebeu: ${checks}${memories}]` }];
     return /SLOW/.test(asked) ? { delayMs: 25000, blocks: answer } : answer;
   }
+  const group = system.match(/# Group chat "(.+?)" \(grok-mode\)/);
+  if (group) {
+    const roster = system.slice(group.index, system.indexOf('Who speaks:', group.index));
+    const members = [...roster.matchAll(/^## (.+?)(?: \((.+?)\))?$/gm)];
+    const asked = pending.filter((part) => part.type === 'text' && !part.text.startsWith('<system')).map((part) => part.text).join(' ');
+    const named = members.filter(([, name]) => asked.includes(name));
+    const lines = (named.length > 0 ? named : members.slice(0, 1)).map(([, name, role]) => `**${name}:** oi, aqui é ${name}${role ? ` (${role})` : ''}.`);
+    return [{ type: 'text', text: `${lines.join('\n\n')}\n\n[modelo simulado da homologação · grupo ${group[1]} com ${members.map(([, name]) => name).join(', ')}]` }];
+  }
   const tools = (payload.tools || []).map((tool) => tool.name);
   return [{ type: 'text', text: `Mock online. Tools visible: ${tools.join(', ')}` }];
 }

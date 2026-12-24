@@ -1,6 +1,6 @@
 # Agent Plugins (`@local/agent-plugins`)
 
-Installs packages of the open [Agent Plugins](https://agent-plugins.org) format in DeepSeek Harness. One package brings skills, MCP servers, and hooks, and the same package works in every agent that follows the format.
+Installs agent plugins in DeepSeek Harness, in the open [Agent Plugins](https://agent-plugins.org) format or made for Claude Code, Codex, or Cursor. One package brings skills, commands, MCP servers, and hooks.
 
 ![Three plugins installed, two of them from the AWS repository](../docs/evidence/agent-plugins/installed-pt.png)
 
@@ -36,6 +36,19 @@ An update from a repository opens the same review when its commit changed. A fol
 
 Versions 1.0.0 and 1.1.0 of the format are supported. A part that cannot be used is listed under **Left out** with the reason, and the rest of the plugin still works.
 
+### Plugins made for one app
+
+| Part | Claude Code | Codex | Cursor |
+|---|---|---|---|
+| Skills | yes | yes | yes |
+| Commands, as skills | yes | yes | yes |
+| MCP servers | yes | yes | yes |
+| Hooks, agents, rules, and the rest | left out | left out | left out |
+
+![A plugin made for Claude Code in the review](../docs/evidence/rivals-2026-12-24/agent-plugins-claude.png)
+
+The panel names every part it left out. Hooks of these formats expect the tools and events of their app, so running them here would only look like protection. A repository that lists plugins kept in other repositories is not followed: enter the address of the plugin you want.
+
 ## Safety
 
 - Commands run on your computer, outside the sandbox, with your permissions, the same as in other agents. Install only from people you trust.
@@ -47,12 +60,12 @@ Versions 1.0.0 and 1.1.0 of the format are supported. A part that cannot be used
 ## Limits
 
 - Needs DeepSeek Harness 0.3.0-rc.4 or newer, and `git` to install from a repository.
-- Formats of a single app (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`) are not read.
-- Servers that only speak the old HTTP+SSE transport are left out. A server that needs a token can be added with [MCP Connect](../mcp-connect/README.md).
+- A server that needs a value of yours, such as `${API_TOKEN}`, is left out with that reason. Add it with [MCP Connect](../mcp-connect/README.md).
+- Servers that only speak the old HTTP+SSE transport are left out.
 - Private repositories work when `git` already has access to them without asking for a password.
 - Tested on Linux only.
 
-The design is in [ADR 0003](../docs/adr/0003-agent-plugins.md).
+The design is in [ADR 0003](../docs/adr/0003-agent-plugins.md) and [ADR 0005](../docs/adr/0005-app-plugin-formats.md).
 
 ## Testing
 

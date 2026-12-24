@@ -28,6 +28,19 @@
       },
       "versions": [
         {
+          "version": "1.3.0",
+          "publishTimestamp": 1798112236,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "e4c8e9a5cb43b00e55b86bc482a40600c9b9aced",
+            "path": "a2ui-renderer"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
+        {
           "version": "1.2.0",
           "publishTimestamp": 1797904917,
           "source": {
@@ -62,8 +75,8 @@
         "pt": "Plugins de agente"
       },
       "description": {
-        "en": "Installs packages of the open Agent Plugins format from a repository or a folder, and gives their skills, MCP servers, and hooks to every agent.",
-        "pt": "Instala pacotes do formato aberto Agent Plugins de um repositório ou de uma pasta e entrega as skills, os servidores MCP e os hooks deles a todos os agentes."
+        "en": "Installs plugins of the open Agent Plugins format, Claude Code, Codex, and Cursor from a repository or a folder, and gives their skills, commands, MCP servers, and hooks to every agent.",
+        "pt": "Instala plugins do formato aberto Agent Plugins, do Claude Code, do Codex e do Cursor a partir de um repositório ou de uma pasta e entrega as skills, os comandos, os servidores MCP e os hooks deles a todos os agentes."
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMzAgMTIuNUwxOCA2IDYgMTIuNXYxMUwxOCAzMGwxMi02LjV2LTExeiIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02IDEyLjVsMTIgNi41IDEyLTYuNU0xOCAxOXYxMSIgc3Ryb2tlPSIjNGI2YjhjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTkiIHI9IjIuOCIgZmlsbD0iIzJmOGE3NiIvPgo8L3N2Zz4K",
       "author": "juninmd",
@@ -73,6 +86,19 @@
         "directory": "agent-plugins"
       },
       "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1798111103,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "c50db433fd0b7515ebb457ed3625fed2a3746a36",
+            "path": "agent-plugins"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        },
         {
           "version": "1.0.1",
           "publishTimestamp": 1797906910,
@@ -152,6 +178,19 @@
         "directory": "grok-mode"
       },
       "versions": [
+        {
+          "version": "1.4.0",
+          "publishTimestamp": 1798112237,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "526ba395d2acdd8caa338eac3f2b3de656f3b682",
+            "path": "grok-mode"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
         {
           "version": "1.3.0",
           "publishTimestamp": 1797935532,
@@ -258,6 +297,19 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "publishTimestamp": 1798112236,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "a4d39365bbaa476eaba5fb74ead8a7c551936a62",
+            "path": "mcp-connect"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        },
+        {
           "version": "1.0.0",
           "publishTimestamp": 1797903439,
           "source": {
@@ -290,6 +342,19 @@
         "directory": "pr-dashboard"
       },
       "versions": [
+        {
+          "version": "1.3.0",
+          "publishTimestamp": 1798112236,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "966b238a30d45f198723c7945e05a049f8a523f8",
+            "path": "pr-dashboard"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
         {
           "version": "1.2.0",
           "publishTimestamp": 1797904917,

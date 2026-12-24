@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
-/** Context with in-memory services. `sessions` mounts a session controller; `rejection` emulates harnesses before 0.2.2. */
-export function createHost({ sessions, rejection, llm } = {}) {
+/** Context with in-memory services. `sessions` mounts a session controller, `llm` a model catalog; `rejection` emulates harnesses before 0.2.2. */
+export function createHost({ sessions, llm, rejection } = {}) {
   const env = {
     records: new Map(), routes: new Map(), tools: new Map(), sections: new Map(),
     contexts: new Map(), commands: new Map(), listeners: new Map(), warnings: [],
@@ -49,7 +49,7 @@ export function createHost({ sessions, rejection, llm } = {}) {
       return () => env.listeners.delete(name);
     },
     plugin(definition) {
-      const services = { commands, sessionController: sessions };
+      const services = { commands, sessionController: sessions, llm };
       const sub = { effect(callback) { callback(); } };
       for (const service of definition.inject ?? []) {
         if (service === 'sessionController' && !sessions) return;

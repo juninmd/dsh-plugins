@@ -64,6 +64,7 @@ export function apply(ctx, config = {}) {
       version: plugin.version,
       description: plugin.description,
       author: plugin.author,
+      app: plugin.app,
       runsCommands: runsCommands(plugin),
       skills: plugin.skills.map(({ name: skill, description }) => ({ name: skill, description })),
       servers: plugin.servers.map((server) => ({ name: server.key, type: server.type, target: server.type === 'stdio' ? commandLine(plugin, server) : addressOf(server), ...servers.view(plugin, server) })),

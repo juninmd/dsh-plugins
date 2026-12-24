@@ -257,3 +257,42 @@ test('moving a saved host to another origin needs a new token, so the old one ne
     globalThis.fetch = originalFetch;
   }
 });
+
+test('an answer that a later one overtook does not make known changes news again', async () => {
+  const { ctx, records, routes } = createHost();
+  records.set('pr-dashboard/github-ghe-acme-com', {
+    kind: 'grant',
+    payload: { v: 1, provider: 'github', baseUrl: 'https://ghe.acme.com', label: 'GHE', account: 'octo', token: 'secret-token' },
+  });
+  apply(ctx);
+  const withChecks = (state) => {
+    const fixture = overviewFixture();
+    fixture.data.authored.nodes[0].commits = { nodes: [{ commit: { statusCheckRollup: { state } } }] };
+    return jsonResponse(fixture);
+  };
+  const waiting = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => { waiting.push(resolve); });
+  const read = async () => {
+    const count = waiting.length;
+    const response = callRoute(routes.get('/api/pr-dashboard/overview'), makeRequest('GET', '/api/pr-dashboard/overview?refresh=1'));
+    while (waiting.length === count) await new Promise((resolve) => setImmediate(resolve));
+    return { answer: waiting.at(-1), events: async () => JSON.parse((await response).body).events.map(({ kind }) => kind) };
+  };
+  try {
+    const first = await read();
+    first.answer(withChecks('SUCCESS'));
+    assert.deepEqual(await first.events(), []);
+    const slow = await read();
+    const quick = await read();
+    quick.answer(withChecks('FAILURE'));
+    assert.deepEqual(await quick.events(), ['checks_failed']);
+    slow.answer(withChecks('SUCCESS'));
+    await slow.events();
+    const last = await read();
+    last.answer(withChecks('FAILURE'));
+    assert.deepEqual(await last.events(), ['checks_failed']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

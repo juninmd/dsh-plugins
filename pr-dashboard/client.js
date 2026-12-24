@@ -261,6 +261,21 @@ window.__ModuleLoader__.load({
       statusDiscussions: 'Unresolved discussions',
       statusChecking: 'Checking',
       statusUnknown: 'Status unknown',
+      checksPassing: 'CI passing',
+      checksFailing: 'CI failing',
+      checksRunning: 'CI running',
+      newsTitle: 'New since your last visit',
+      newsReviewRequested: '{author} asked for your review',
+      newsChecksFailed: 'CI failed',
+      newsChangesRequested: 'Changes requested',
+      newsApproved: 'Approved',
+      newsUnseen: 'There is news',
+      newsMore: 'and {n} more',
+      someone: 'Someone',
+      notifyLabel: 'Notify me in the browser',
+      notifyHelp: 'When someone asks for your review, reviews your pull request, or its CI fails. The lists are checked every 5 minutes while DeepSeek Harness is open in the browser.',
+      notifyDenied: 'The browser blocks notifications for this page. Allow them in the site settings to use this.',
+      notifyUnsupported: 'This browser has no notifications.',
       hostsHelp: 'One account per server. Tokens stay on the Host and are used only to poll the provider API. Leave the token empty when editing to keep the saved one.',
       hostsTokenSaved: 'Token saved',
       hostsAccount: 'Signed in as {account}',
@@ -279,7 +294,7 @@ window.__ModuleLoader__.load({
       formUrl: 'Server URL',
       formUrlHelp: 'Use the web address of github.com, gitlab.com, GitHub Enterprise, or a self-managed GitLab, including a path prefix when the installation uses one.',
       formToken: 'Personal access token',
-      formTokenHelpGithub: 'Fine-grained token with Pull requests and Metadata read access, or a classic token with the repo scope.',
+      formTokenHelpGithub: 'Fine-grained token with Pull requests and Metadata read access, plus Commit statuses to see CI, or a classic token with the repo scope.',
       formTokenHelpGitlab: 'Token with the read_api scope.',
       formTokenKeep: 'Leave empty to keep the saved token. A new server address needs a new token.',
       formSave: 'Save server',
@@ -347,6 +362,21 @@ window.__ModuleLoader__.load({
       statusDiscussions: 'Discussões não resolvidas',
       statusChecking: 'Verificando',
       statusUnknown: 'Status desconhecido',
+      checksPassing: 'CI passou',
+      checksFailing: 'CI falhou',
+      checksRunning: 'CI rodando',
+      newsTitle: 'Novidades desde a sua última visita',
+      newsReviewRequested: '{author} pediu a sua revisão',
+      newsChecksFailed: 'O CI falhou',
+      newsChangesRequested: 'Pediram mudanças',
+      newsApproved: 'Aprovado',
+      newsUnseen: 'Há novidades',
+      newsMore: 'e mais {n}',
+      someone: 'Alguém',
+      notifyLabel: 'Avisar no navegador',
+      notifyHelp: 'Quando alguém pedir a sua revisão, revisar o seu pull request ou o CI dele falhar. As listas são verificadas a cada 5 minutos enquanto o DeepSeek Harness estiver aberto no navegador.',
+      notifyDenied: 'O navegador bloqueia as notificações desta página. Libere nas configurações do site para usar.',
+      notifyUnsupported: 'Este navegador não tem notificações.',
       hostsHelp: 'Uma conta por servidor. Os tokens ficam no Host e são usados apenas para consultar a API do provedor. Ao editar, deixe o token em branco para manter o salvo.',
       hostsTokenSaved: 'Token salvo',
       hostsAccount: 'Conectado como {account}',
@@ -365,7 +395,7 @@ window.__ModuleLoader__.load({
       formUrl: 'URL do servidor',
       formUrlHelp: 'Use o endereço web do github.com, gitlab.com, GitHub Enterprise ou de um GitLab auto-hospedado, incluindo um prefixo de caminho quando a instalação usar um.',
       formToken: 'Token de acesso pessoal',
-      formTokenHelpGithub: 'Token refinado com leitura de Pull requests e Metadata, ou token clássico com escopo repo.',
+      formTokenHelpGithub: 'Token refinado com leitura de Pull requests e Metadata, mais Commit statuses para ver o CI, ou token clássico com escopo repo.',
       formTokenHelpGitlab: 'Token com escopo read_api.',
       formTokenKeep: 'Deixe em branco para manter o token salvo. Um novo endereço de servidor precisa de um novo token.',
       formSave: 'Salvar servidor',
@@ -412,7 +442,27 @@ window.__ModuleLoader__.load({
       unknown: { key: 'statusUnknown', tone: 'idle' },
     };
 
+    const CHECKS_META = {
+      passing: { key: 'checksPassing', tone: 'success' },
+      failing: { key: 'checksFailing', tone: 'error' },
+      running: { key: 'checksRunning', tone: 'idle' },
+    };
+    /** Merge states that only repeat what the CI badge says. */
+    const SAME_AS_CHECKS = { checks_failing: 'failing', checks_running: 'running' };
+
+    const NEWS_META = {
+      review_requested: { key: 'newsReviewRequested', tone: 'idle' },
+      checks_failed: { key: 'newsChecksFailed', tone: 'error' },
+      changes_requested: { key: 'newsChangesRequested', tone: 'error' },
+      approved: { key: 'newsApproved', tone: 'success' },
+    };
+    const MAX_NEWS = 5;
+
     const STYLES = `${kitStyles('prd')}
+.prd-news { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--dsw-alias-brand-primary); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
+.prd-newsTitle { margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 500; }
+.prd-newsItem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 20px; }
+.prd-check { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; cursor: pointer; }
 @media (hover: hover) {
   .prd-tab:hover { color: var(--dsw-alias-label-primary); }
   .prd-rowTitle:hover { color: var(--dsw-alias-brand-primary); text-decoration: underline; text-underline-offset: 3px; }
@@ -489,6 +539,93 @@ window.__ModuleLoader__.load({
       return payload;
     }
 
+    const POLL_MS = 5 * 60 * 1000;
+    const storage = {
+      get(key) { try { return localStorage.getItem(`${PANEL_ID}:${key}`); } catch { return null; } },
+      set(key, value) { try { localStorage.setItem(`${PANEL_ID}:${key}`, value); } catch { /* private window */ } },
+    };
+    /** The last lists read, shared by the open panel, the sidebar icon, and the notifications. */
+    const news = { overview: null, listeners: new Set(), translate: (key) => key };
+    const eventsAfter = (at) => (at === null ? [] : (news.overview?.events ?? []).filter((event) => event.at > at));
+    const hasUnseen = () => eventsAfter(storage.get('opened')).length > 0;
+
+    function newsText(event, t) {
+      return NEWS_META[event.kind] ? t(NEWS_META[event.kind].key, { author: event.author || t('someone') }) : event.kind;
+    }
+
+    function markSeen(key) {
+      storage.set(key, news.overview?.events?.[0]?.at ?? storage.get(key) ?? new Date(0).toISOString());
+      for (const listener of [...news.listeners]) listener();
+    }
+
+    function notify(event) {
+      try {
+        // The tag keeps several open tabs from showing the same one twice.
+        const note = new Notification(newsText(event, news.translate), { body: `${event.title}\n${event.repo} ${event.number}`, tag: `${PANEL_ID}:${event.at}` });
+        note.onclick = () => { window.open(event.url, '_blank', 'noopener'); note.close(); };
+      } catch { /* some browsers only allow notifications from a service worker */ }
+    }
+
+    function publish(overview) {
+      news.overview = overview;
+      // The first reading of a browser is where its news starts.
+      for (const key of ['opened', 'notified']) if (storage.get(key) === null) markSeen(key);
+      const fresh = eventsAfter(storage.get('notified'));
+      if (fresh.length > 0) {
+        markSeen('notified');
+        const wants = storage.get('notify') === 'on' && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+        if (wants) for (const event of fresh.slice(0, MAX_NEWS)) notify(event);
+      }
+      for (const listener of [...news.listeners]) listener();
+    }
+
+    /** Read the lists while no panel is open; a failure waits for the next turn, and the panel shows its own. */
+    function watch() {
+      const controller = new AbortController();
+      const poll = () => loadOverview(false, controller.signal).then(publish, () => {});
+      void poll();
+      const timer = setInterval(poll, POLL_MS);
+      return () => { clearInterval(timer); controller.abort(); };
+    }
+
+    function useNews(onChange) {
+      useEffect(() => {
+        news.listeners.add(onChange);
+        onChange();
+        return () => { news.listeners.delete(onChange); };
+      }, []);
+    }
+
+    function News({ events, t }) {
+      if (events.length === 0) return null;
+      const hidden = events.length - MAX_NEWS;
+      return h('section', { className: 'prd-news', 'aria-labelledby': 'prd-news' },
+        h('h2', { id: 'prd-news', className: 'prd-newsTitle' }, t('newsTitle')),
+        h('ul', { className: 'prd-list' }, events.slice(0, MAX_NEWS).map((event) => h('li', { key: event.at, className: 'prd-newsItem' },
+          h(StatusBadge, { label: newsText(event, t), tone: NEWS_META[event.kind]?.tone ?? 'idle' }),
+          h('a', { className: 'prd-rowTitle', href: event.url, target: '_blank', rel: 'noopener noreferrer' }, event.title),
+          h('span', { className: 'prd-repo' }, `${event.repo} ${event.provider === 'gitlab' ? '!' : '#'}${event.number}`)))),
+        hidden > 0 ? h('p', { className: 'prd-help' }, t('newsMore', { n: hidden })) : null);
+    }
+
+    function NotifySetting({ t }) {
+      const isSupported = typeof Notification !== 'undefined';
+      const [permission, setPermission] = useState(isSupported ? Notification.permission : 'unsupported');
+      const [isOn, setIsOn] = useState(storage.get('notify') === 'on');
+      async function change(event) {
+        const wants = event.target.checked;
+        const answer = wants && permission === 'default' ? await Notification.requestPermission() : permission;
+        setPermission(answer);
+        setIsOn(wants && answer === 'granted');
+        storage.set('notify', wants && answer === 'granted' ? 'on' : 'off');
+      }
+      return h('div', null,
+        h('label', { className: 'prd-check' },
+          h('input', { type: 'checkbox', checked: isOn && permission === 'granted', disabled: !isSupported || permission === 'denied', 'aria-describedby': 'prd-notifyHelp', onChange: (event) => { void change(event); } }),
+          t('notifyLabel')),
+        h('p', { id: 'prd-notifyHelp', className: 'prd-help' }, t(permission === 'denied' ? 'notifyDenied' : isSupported ? 'notifyHelp' : 'notifyUnsupported')));
+    }
+
     function MergeGlyph({ size }) {
       return h('svg', {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true,
@@ -501,8 +638,15 @@ window.__ModuleLoader__.load({
       h('circle', { cx: 8, cy: 18.5, r: 2, fill: 'currentColor' }));
     }
 
-    function PanelIcon({ size }) {
-      return h(MergeGlyph, { size: size || 16 });
+    function PanelIcon({ size, t }) {
+      const [isNew, setIsNew] = useState(false);
+      useNews(() => setIsNew(hasUnseen()));
+      return h('span', { style: { position: 'relative', display: 'inline-flex' } },
+        h(MergeGlyph, { size: size || 16 }),
+        isNew ? h('span', {
+          role: 'img', 'aria-label': (t ?? news.translate)('newsUnseen'),
+          style: { position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: 'var(--dsw-alias-state-error-primary)' },
+        }) : null);
     }
 
     function RefreshGlyph() {
@@ -542,12 +686,14 @@ window.__ModuleLoader__.load({
       const merge = item.status ? MERGE_META[item.status] : null;
       const review = item.reviewDecision ? REVIEW_META[item.reviewDecision] : null;
       const drafted = item.isDraft === true || item.status === 'draft';
-      const showMerge = item.status && item.status !== 'draft';
+      const checks = CHECKS_META[item.checks];
+      const showMerge = item.status && item.status !== 'draft' && !(checks && SAME_AS_CHECKS[item.status] === item.checks);
       const showReview = review
         && !(item.status === 'awaiting_approval' && item.reviewDecision === 'review_required');
       const badges = [];
       if (drafted) badges.push(h(StatusBadge, { key: 'draft', label: t('statusDraft'), tone: 'idle' }));
       if (showReview) badges.push(h(StatusBadge, { key: 'review', label: t(review.key), tone: review.tone }));
+      if (checks) badges.push(h(StatusBadge, { key: 'checks', label: t(checks.key), tone: checks.tone }));
       if (showMerge) {
         badges.push(h(StatusBadge, {
           key: 'merge',
@@ -726,6 +872,7 @@ window.__ModuleLoader__.load({
       const [removingId, setRemovingId] = useState(null);
       const [actionError, setActionError] = useState(null);
       const [now, setNow] = useState(() => Date.now());
+      const [openedAt] = useState(() => storage.get('opened'));
       const mountedRef = useRef(true);
       const busyRef = useRef(false);
       const requestRef = useRef(null);
@@ -737,7 +884,7 @@ window.__ModuleLoader__.load({
         requestRef.current = controller;
         loadOverview(false, controller.signal).then((data) => {
           if (controller.signal.aborted || !mountedRef.current) return;
-          setOverview(data);
+          publish(data);
           setPhase('ready');
         }).catch((error) => {
           if (controller.signal.aborted || !mountedRef.current) return;
@@ -750,6 +897,13 @@ window.__ModuleLoader__.load({
           if (requestRef.current !== null) requestRef.current.abort();
         };
       }, []);
+
+      useNews(() => {
+        if (news.overview === null) return;
+        setOverview(news.overview);
+        // What is on the screen has been seen; the strip keeps showing it until the panel closes.
+        if (hasUnseen()) markSeen('opened');
+      });
 
       useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -773,7 +927,7 @@ window.__ModuleLoader__.load({
         try {
           const data = await loadOverview(true, controller.signal);
           if (controller.signal.aborted || !mountedRef.current) return false;
-          setOverview(data);
+          publish(data);
           setPhase('ready');
           setLoadError(null);
           return true;
@@ -943,7 +1097,8 @@ window.__ModuleLoader__.load({
                 className: 'prd-btn',
                 ref: addButtonRef,
                 onClick: startAddHost,
-              }, h(PlusGlyph), t('hostsAdd'))));
+              }, h(PlusGlyph), t('hostsAdd'))),
+          hosts.length > 0 ? h(NotifySetting, { t }) : null);
       }
 
       function renderErrors() {
@@ -1022,7 +1177,7 @@ window.__ModuleLoader__.load({
           ? h('p', { className: 'prd-help prd-fetched' },
             t('fetchedAt', { time: timeLabel(overview.fetchedAt, now, t) }))
           : null;
-        content = h('div', null, renderErrors(), fetchedLine, renderTabs(),
+        content = h('div', null, renderErrors(), h(News, { events: eventsAfter(openedAt), t }), fetchedLine, renderTabs(),
           renderTabPanel('authored', authored, truncatedAuthored, 'emptyAuthored'),
           renderTabPanel('review', reviewRequested, truncatedReview, 'emptyReview'));
       }
@@ -1093,7 +1248,8 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        kit.register(ctx, { order: 20, Panel, PanelIcon });
+        news.translate = kit.register(ctx, { order: 20, Panel, PanelIcon });
+        ctx.effect(watch, `${PANEL_ID}: news`);
       },
     };
   },

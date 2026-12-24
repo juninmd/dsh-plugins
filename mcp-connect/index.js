@@ -8,10 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import { CATALOG } from './catalog.js';
 import { detectServer, isInsecure } from './detect.js';
-import { createDraft, describeTarget, fillTokens, mapTemplate, revealed, token, withoutScheme } from './draft.js';
+import { createDraft, describeTarget, fillTokens, mapTemplate, omitEmpty, revealed, token, withoutScheme } from './draft.js';
 import { McpConnectError } from './errors.js';
 import { createHostKit, pluginDataFile } from './host-kit.js';
 import { parseText, suggestName } from './parse.js';
+import { readRegistry, searchRegistry } from './registry.js';
 import { createServers } from './servers.js';
 import { scanApps } from './sources.js';
 
@@ -33,7 +34,7 @@ export function apply(ctx, config = {}) {
   const kit = createHostKit(ctx, {
     plugin: name,
     knownErrors: [McpConnectError],
-    statuses: { not_found: 404, draft_expired: 410, name_taken: 409, unauthorized: 422, timeout: 502, network: 502, server_error: 502, not_mcp: 502 },
+    statuses: { not_found: 404, draft_expired: 410, name_taken: 409, unauthorized: 422, timeout: 502, network: 502, server_error: 502, not_mcp: 502, registry_unavailable: 502 },
     maxBodyBytes: 256 * 1024,
   });
 
@@ -51,6 +52,7 @@ export function apply(ctx, config = {}) {
         label: field.label,
         secret: field.secret,
         required: field.required,
+        hint: field.hint,
         hasValue: field.value !== '',
         ...(field.secret ? { revealed: revealed(template, field) } : { value: field.value }),
       })),
@@ -62,7 +64,8 @@ export function apply(ctx, config = {}) {
     for (const [id, draft] of drafts) if (draft.expires < now || drafts.size >= MAX_DRAFTS) drafts.delete(id);
     const id = randomUUID();
     const suggested = servers.freeName(suggestName(entry));
-    drafts.set(id, { ...createDraft(entry), name: suggested, title: title ?? entry.name ?? suggested, catalogId, expires: now + DRAFT_TTL_MS });
+    const { template, fields } = createDraft(entry);
+    drafts.set(id, { template, fields: fields.map((field) => ({ ...field, hint: entry.hints?.[field.label] })), name: suggested, title: title ?? entry.name ?? suggested, catalogId, expires: now + DRAFT_TTL_MS });
     return draftView(id);
   }
 
@@ -117,7 +120,9 @@ export function apply(ctx, config = {}) {
     const remote = draft.template.transport !== 'stdio';
     // An optional value left empty has no secret to store.
     const literal = (key) => (filled.get(key).secret && filled.get(key).value !== '' ? undefined : filled.get(key).value);
-    let template = mapTemplate(draft.template, (text) => fillTokens(text, literal));
+    // The user never wrote these optional values, and an empty one could replace the server's default.
+    const kept = draft.catalogId ? omitEmpty(draft.template, (key) => filled.get(key).value === '') : draft.template;
+    let template = mapTemplate(kept, (text) => fillTokens(text, literal));
 
     if (remote) {
       const valueOf = (key) => filled.get(key).value;
@@ -174,6 +179,11 @@ export function apply(ctx, config = {}) {
       const item = CATALOG.find((candidate) => candidate.id === id);
       if (!item) throw new McpConnectError('not_found', 'This server is not in the catalog.');
       return { ok: true, drafts: [openDraft(item.entry, { title: item.name, catalogId: id })] };
+    },
+    search: async ({ query }) => ({ ok: true, results: await searchRegistry(query) }),
+    async registry({ id, version }) {
+      const { entry, title } = await readRegistry(id, version);
+      return { ok: true, drafts: [openDraft(entry, { title, catalogId: `registry:${id}` })] };
     },
     scan: async () => ({ ok: true, apps: await scan() }),
   };

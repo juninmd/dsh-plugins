@@ -15,7 +15,7 @@ Click an agent to open its profile:
 - **Conversation** shows the agent's latest reply as a chat bubble, with **Listen** to hear it in the agent's voice, a rounded composer, and suggestion cards.
 - **Routines** run a prompt in the agent's chat at a local time. A routine repeats weekly on chosen weekdays, monthly on one day (short months use their last day), or once on a date and then pauses. Each one has an on/off switch, **Run now**, delete, and the result of its last run (running, done, or failed). The agent can also create and manage routines when you ask in the chat (`agent_routine_create`, `agent_routine_update`).
 - **Voice** picks one of the browser's speech-synthesis voices for the agent.
-- **Edit** changes the name, role, personality text, mode, response style, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
+- **Edit** changes the name, role, personality text, mode, response style, the model, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
 
 Inside an agent's chat, the title bar shows the agent's avatar with an "online" chip, and the chat's side panel gets an **Agent** card: avatar, role, two suggestions that go straight into that chat, routine switches, a link to the profile, and **Listen to the last reply**.
 
@@ -44,12 +44,27 @@ The replies in these screenshots come from the homologation's scripted model. It
 
 ![Profile in English](../docs/evidence/grok-mode/agents-profile-en.png)
 
+## Group chats and a model per agent
+
+New in 1.4.0.
+
+- **Group chats.** **Agents > New group** puts 2 to 6 agents in one chat (up to 12 groups). Name who should answer ("Radar and Byte, what is missing?"), speak to everyone, or let the agent who fits best reply. Each answer starts with the agent's name.
+- **One turn, one model.** A single reply plays every agent that speaks, so a group costs about the same as an ordinary chat and runs on that chat's model. Group chats see only the shared memories, not each agent's own.
+- **A model per agent.** Each agent can use any model the harness offers, for example a cheap one for routines and a strong one for code. It applies to that agent's current and new chats (going back to the default applies to its new chats), and your default model for other chats stays as it is. If the model goes away, the agent's new chats use the default model. Exported profiles leave the model out, because it depends on each harness.
+- Deleting an agent takes it out of its groups; a group left with one agent is deleted. The chats stay.
+
+| New group | The group's chat |
+|---|---|
+| ![New group](../docs/evidence/rivals-2026-12-24/grok-group-new.png) | ![Group chat](../docs/evidence/rivals-2026-12-24/grok-group-chat.png) |
+
+![Model of an agent](../docs/evidence/rivals-2026-12-24/grok-model.png)
+
 ## Working like Grok Bot
 
 Version 1.3.0 brings the agents closer to xAI's Grok Bot ([how it works](https://docs.grok.com/grok-bot/how-grok-bot-works)):
 
 - **Each agent has its own memory.** In an agent's chat, `memory_remember` saves to that agent by default. Facts every agent should know, such as your name and time zone, are saved with `scope: "shared"`. A plain chat sees only shared memories. The Memory tab shows who sees each memory and can move it. Deleting an agent deletes its own memories.
-- **Live status in the sidebar.** Each agent row shows **working…**, **needs your OK**, **new reply**, or **stopped with an error**. The status comes from the harness's own session status table (`uiSession.sessionStatus`).
+- **Live status in the sidebar.** Each agent row shows **working…**, **needs your OK**, **new reply**, or **stopped with an error**. The status comes from the harness's own session status table (`uiSession:sessionStatus`).
 - **Notifications.** **Appearance > Notifications** sends a browser notification when an agent finishes, fails, or needs your OK while you are in another tab or window. The notification quotes the reply.
 - **Primary agent and hand-offs.** One agent is the primary (⭐): your first contact, told that it coordinates the team. Any agent can hand a task to a teammate with `agent_message`; the teammate works on it in its own chat, which starts with `↪ Name: …`. A guard allows 8 hand-offs every 10 minutes, so agents cannot pass work back and forth forever.
 - **Pin and hide.** Pinned agents sit at the top of the sidebar, after the primary. Hidden agents leave the sidebar but keep working; show them again from the Agents tab.
@@ -128,6 +143,7 @@ All taken inside DeepSeek Harness 0.3.0-rc.4 (see [homolog](../homolog/README.md
 | Piece | Where |
 |---|---|
 | Agent persona (bound sessions) | Same section `grok-mode:personality`: "You are <name>", role, personality text, then the agent's own mode and style rules |
+| Group chat | Same section: the members with their role and personality text, and the rules for who answers |
 | Mode, style, memory rules, follow-ups | System-prompt section `grok-mode:personality` at order 10100, after first-party guidance and before the deployment persona suffix |
 | Custom instructions | Section `grok-mode:custom-instructions` at order 10110, marked as user preferences that never override safety or permission rules |
 | Memories | Runtime context `grok-mode:memories` (newest 40, at most 4,000 characters), marked as background rather than instructions; empty in private mode |
@@ -171,7 +187,7 @@ Commands register only where the composition mounts `@deepseek-ai/dsh-commands` 
 
 State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
 
-Agents, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, once per day each) and sends the prompt through the harness's session controller. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
+Agents, groups, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, once per day each) and sends the prompt through the harness's session controller. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
 
 HTTP route: `GET`/`POST /api/grok-mode/state` with `auth: 'required'`, so only authenticated owner connections reach it.
 

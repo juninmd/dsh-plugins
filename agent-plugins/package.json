@@ -1,10 +1,10 @@
 {
   "name": "@local/agent-plugins",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.3", "dsh": ">=0.3.0-rc.4" },
-  "description": "Installs packages of the open Agent Plugins format in DeepSeek Harness: skills, MCP servers, and hooks.",
+  "description": "Installs plugins of the open Agent Plugins format, Claude Code, Codex, and Cursor in DeepSeek Harness: skills, commands, MCP servers, and hooks.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -16,7 +16,9 @@
     "host-kit.js",
     "errors.js",
     "frontmatter.js",
+    "files.js",
     "manifest.js",
+    "app-formats.js",
     "package.js",
     "sources.js",
     "library.js",

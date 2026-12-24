@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useId, useState } = React;
+    const { useEffect, useId, useRef, useState } = React;
 
     const NS = 'mcpConnect';
     const PANEL_ID = 'mcp-connect';
@@ -255,6 +255,19 @@ window.__ModuleLoader__.load({
       yourServers: 'Your servers',
       noServers: 'No server connected yet. Paste one above or pick one from the catalog.',
       catalog: 'Catalog',
+      searchTitle: 'Search the MCP Registry',
+      searchLabel: 'Name of a service or tool',
+      searchHint: 'The official public list, with thousands of servers. Anyone can publish there: check who published it and what will run before you connect. Your search is sent to registry.modelcontextprotocol.io.',
+      search: 'Search',
+      searching: 'Searching…',
+      searchNone: 'No server with this name can be connected here.',
+      searchCount: '{n} result(s)',
+      kindRemote: 'Remote',
+      kindNpm: 'Runs here (Node.js)',
+      kindPypi: 'Runs here (uv)',
+      kindOci: 'Runs here (Docker)',
+      errorShortQuery: 'Type at least 3 letters.',
+      errorRegistryUnavailable: 'The MCP Registry did not answer. Try again in a moment.',
       aboutGithub: 'Repositories, issues, and pull requests. Needs a personal access token.',
       aboutNotion: 'Search, read, and write pages.',
       aboutLinear: 'Issues, projects, and cycles.',
@@ -350,6 +363,19 @@ window.__ModuleLoader__.load({
       yourServers: 'Seus servidores',
       noServers: 'Nenhum servidor conectado ainda. Cole um acima ou escolha no catálogo.',
       catalog: 'Catálogo',
+      searchTitle: 'Buscar no Registro MCP',
+      searchLabel: 'Nome de um serviço ou ferramenta',
+      searchHint: 'A lista pública oficial, com milhares de servidores. Qualquer pessoa pode publicar nela: confira quem publicou e o que vai rodar antes de conectar. A sua busca é enviada para registry.modelcontextprotocol.io.',
+      search: 'Buscar',
+      searching: 'Buscando…',
+      searchNone: 'Nenhum servidor com este nome pode ser conectado aqui.',
+      searchCount: '{n} resultado(s)',
+      kindRemote: 'Remoto',
+      kindNpm: 'Roda aqui (Node.js)',
+      kindPypi: 'Roda aqui (uv)',
+      kindOci: 'Roda aqui (Docker)',
+      errorShortQuery: 'Digite pelo menos 3 letras.',
+      errorRegistryUnavailable: 'O Registro MCP não respondeu. Tente de novo em instantes.',
       aboutGithub: 'Repositórios, issues e pull requests. Precisa de um token de acesso pessoal.',
       aboutNotion: 'Busca, leitura e escrita de páginas.',
       aboutLinear: 'Issues, projetos e ciclos.',
@@ -428,6 +454,9 @@ window.__ModuleLoader__.load({
 .mcc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .mcc-grid > .mcc-card { justify-content: space-between; }
 .mcc-banner { position: sticky; top: 8px; z-index: 1; }
+.mcc-search { flex: 1 1 200px; width: auto; min-width: 0; }
+.mcc-found { margin: 12px 0; }
+.mcc-results { margin: 0; padding: 0; list-style: none; }
 .mcc-warn { color: var(--dsw-alias-state-warn-primary); }
 .mcc-error { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
 .mcc-details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
@@ -463,7 +492,7 @@ window.__ModuleLoader__.load({
         h('strong', null, draft.title),
         h('div', { className: 'mcc-target' }, draft.target),
         draft.insecure ? h('p', { className: 'mcc-hint mcc-warn' }, t('insecure')) : null,
-        draft.fields.map((field) => h(Field, { key: field.key, label: field.label, hint: field.secret && field.hasValue ? t('valueSaved') : field.required ? null : t('optional') },
+        draft.fields.map((field) => h(Field, { key: field.key, label: field.label, hint: field.secret && field.hasValue ? t('valueSaved') : [field.required ? '' : t('optional'), field.hint ?? ''].filter(Boolean).join(' ') || null },
           field.revealed ? h('pre', { className: 'mcc-pre' }, field.revealed) : null,
           field.revealed ? h('span', { className: 'mcc-hint mcc-warn' }, t('revealed')) : null,
           h(ValueInput, {
@@ -508,11 +537,22 @@ window.__ModuleLoader__.load({
       const [text, setText] = useState('');
       const [drafts, setDrafts] = useState([]);
       const [apps, setApps] = useState(null);
+      const [query, setQuery] = useState('');
+      const [results, setResults] = useState(null);
       const [editing, setEditing] = useState('');
       const [confirming, setConfirming] = useState('');
       const [busy, setBusy] = useState('');
       const [notice, setNotice] = useState('');
       const [error, setError] = useState('');
+      const reviewTitle = useRef(null);
+      const [isReviewDue, setIsReviewDue] = useState(false);
+      // The review opens far above the results, so take the user, and the keyboard, there.
+      useEffect(() => {
+        if (!isReviewDue || !reviewTitle.current) return;
+        setIsReviewDue(false);
+        reviewTitle.current.scrollIntoView?.({ block: 'center' });
+        reviewTitle.current.focus?.();
+      }, [isReviewDue, drafts]);
 
       async function refresh() {
         const state = await requestJson(SERVERS_API);
@@ -591,6 +631,13 @@ window.__ModuleLoader__.load({
         if (skipped.length > 0) setNotice(t('importSkipped', { names: skipped.join(', ') }));
       });
       const pick = (item) => run(`catalog:${item.id}`, async () => open((await post(DRAFTS_API, { action: 'catalog', id: item.id })).drafts));
+      const search = () => run('search', async () => setResults((await post(DRAFTS_API, { action: 'search', query })).results));
+      /** Always reviewed first: unlike the catalog, nobody here checked these. */
+      const pickFound = (item) => run(`registry:${item.id}`, async () => {
+        const { drafts: found } = await post(DRAFTS_API, { action: 'registry', id: item.id, version: item.version });
+        setDrafts((list) => [...found, ...list]);
+        setIsReviewDue(true);
+      });
       const scan = () => run('scan', async () => setApps((await post(DRAFTS_API, { action: 'scan' })).apps));
       const review = (draft) => {
         setApps((list) => {
@@ -663,8 +710,20 @@ window.__ModuleLoader__.load({
           button(t('review'), () => review(draft), { 'aria-label': `${t('review')}: ${draft.title}` }))),
         app.skipped.length > 0 ? h('p', { className: 'mcc-hint' }, t('importSkipped', { names: app.skipped.join(', ') })) : null);
 
+      const isAdded = (catalogId) => servers.some((server) => server.catalogId === catalogId);
+
+      function renderFound(item) {
+        const added = isAdded(`registry:${item.id}`);
+        return h('li', { key: item.id, className: 'mcc-card' },
+          h('div', { className: 'mcc-stack' },
+            h('div', { className: 'mcc-line mcc-spread' }, h('strong', null, item.title), h('span', { className: 'mcc-badge' }, t(`kind${pascal(item.kind)}`))),
+            h('div', { className: 'mcc-target' }, `${item.id} ${item.version}`),
+            h('p', { className: 'mcc-hint' }, item.about)),
+          h('div', null, button(added ? t('added') : t('review'), () => pickFound(item), { disabled: added, 'aria-label': `${added ? t('added') : t('review')}: ${item.title}, ${item.id}` })));
+      }
+
       function renderCatalog(item) {
-        const added = servers.some((server) => server.catalogId === item.id);
+        const added = isAdded(item.id);
         return h('div', { key: item.id, className: 'mcc-card' },
           h('div', { className: 'mcc-stack' },
             h('div', { className: 'mcc-line mcc-spread' }, h('strong', null, item.name), h('span', { className: 'mcc-badge' }, t(`auth${pascal(item.auth)}`))),
@@ -704,7 +763,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcc-actions' },
               h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || text.trim() === '' }, busy === 'paste' ? t('connecting') : t('connect')),
               button(busy === 'scan' ? t('importing') : t('importApps'), scan))),
-          drafts.length > 0 ? h('h2', { className: 'mcc-section' }, t('reviewTitle')) : null,
+          drafts.length > 0 ? h('h2', { ref: reviewTitle, tabIndex: -1, className: 'mcc-section' }, t('reviewTitle')) : null,
           h('div', { className: 'mcc-stack' }, drafts.map((draft) => h(DraftForm, {
             key: draft.id, t, draft, busy: working, onConnect: (request) => run(`draft:${draft.id}`, () => connect(request)), onDiscard: () => discard(draft.id),
           }))),
@@ -713,7 +772,19 @@ window.__ModuleLoader__.load({
           h('h2', { className: 'mcc-section' }, t('yourServers')),
           h('div', { className: 'mcc-stack' }, servers.length === 0 ? h('div', { className: 'mcc-empty' }, t('noServers')) : servers.map(renderServer)),
           h('h2', { className: 'mcc-section' }, t('catalog')),
-          h('div', { className: 'mcc-grid' }, catalog.map(renderCatalog))));
+          h('div', { className: 'mcc-grid' }, catalog.map(renderCatalog)),
+          h('h2', { className: 'mcc-section' }, t('searchTitle')),
+          h('form', { role: 'search', className: 'mcc-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void search(); } },
+            h('label', { className: 'mcc-label', htmlFor: `${id}-search` }, t('searchLabel')),
+            h('div', { className: 'mcc-line' },
+              h('input', {
+                id: `${id}-search`, type: 'search', className: 'mcc-input mcc-search', value: query, spellCheck: false, autoComplete: 'off',
+                'aria-describedby': `${id}-searchHint`, placeholder: 'postgres', onChange: (event) => setQuery(event.target.value),
+              }),
+              h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || query.trim().length < 3 }, busy === 'search' ? t('searching') : t('search'))),
+            h('p', { id: `${id}-searchHint`, className: 'mcc-hint' }, t('searchHint'))),
+          h('p', { className: 'mcc-hint mcc-found', role: 'status' }, results === null ? '' : results.length === 0 ? t('searchNone') : t('searchCount', { n: results.length })),
+          results === null ? null : h('ul', { className: 'mcc-grid mcc-results' }, results.map(renderFound))));
     }
 
     return {
