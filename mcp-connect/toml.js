@@ -192,7 +192,7 @@ export function parseToml(text) {
     let node = target;
     for (const key of path.slice(0, -1)) {
       if (!hasOwn(node, key)) put(node, key, makeTable());
-      node = node[key];
+      node = Reflect.get(node, key);
       if (!isObject(node)) fail(`"${key}" is not a table.`);
     }
     put(node, path.at(-1), value);
@@ -237,7 +237,7 @@ export function parseToml(text) {
     let node = root;
     for (const key of path) {
       if (!hasOwn(node, key)) put(node, key, makeTable());
-      node = node[key];
+      node = Reflect.get(node, key);
       if (!isObject(node)) fail(`"${key}" is not a table.`);
     }
     return node;
