@@ -23,9 +23,9 @@ const CATALOG = [
   'Layout: Column, Row, Card, Modal (children); Tabs (tabs: [{ label, child }]); Divider.',
   'Content: Heading, Text, Badge (text, variant success|warn|error); Image (url, alt); List (items);',
   'Metric (label, value, delta, tone success|error, hint); ProgressBar (label, value, max; without max, up to 1 is a fraction and larger is a percentage);',
-  'Table (columns: [{ key, label, type: text|number }], rows: [{...}], caption; the user can sort it);',
+  'Table (columns: [{ key, label, type: text|number }], rows: [{...}], caption; the user can sort it; text shows a number as it is, such as a year or an id);',
   'Chart (kind bar|line|area|pie|donut, title, unit, labels: [...], series: [{ name, values: [...] }], stacked; or data: [{ label, value }]).',
-  'Input: TextField, TextArea, CheckBox, DateTimeInput (label, value: { path }); Select (+ options: [{ label, value }]); Button (label, variant primary|danger, action: { name, context }).',
+  'Input: TextField, TextArea, CheckBox, DateTimeInput (label, value: { path }); Select (+ options: [{ label, value }] or a list of texts); Button (label, variant primary|danger, action: { name, context }).',
 ].join(' ');
 
 function readSaved(file, logger) {

@@ -216,6 +216,96 @@ test('what the user typed reaches the chat also when the button has a context', 
   client.dispose();
 });
 
+test('numbers keep small values, and years and ids have no thousands separator', async () => {
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['table', 'metric'] },
+    { id: 'table', component: 'Table', columns: [{ key: 'year', label: 'Founded', type: 'text' }, { key: 'pr', label: 'PR' }, { key: 'lines', label: 'Lines' }], rows: [{ year: 2024, pr: 1313, lines: 1500 }] },
+    { id: 'metric', component: 'Metric', label: 'Cost', value: 0.0042 },
+  ]);
+  assert.match(textOf(await client.renderPanel()), /2024\s*1313\s*1,500/);
+  assert.match(textOf(await client.renderPanel()), /0\.0042/);
+  client.dispose();
+});
+
+test('only whole numbers under the name of a year or an id go without separators', async () => {
+  const cells = async (key, label, ...values) => {
+    const { client } = await open([{ id: 'root', component: 'Table', columns: [{ key, label }], rows: values.map((value) => ({ [key]: value })) }]);
+    const found = findAll(await client.renderPanel(), (node) => node.type === 'td').map((node) => textOf(node.children).trim());
+    client.dispose();
+    return found;
+  };
+  for (const [key, label] of [['userId', undefined], ['prNumber', undefined], ['order_id', 'Pedido'], ['x', 'Ano'], ['x', '#']]) assert.deepEqual(await cells(key, label, 12345), ['12345'], key + label);
+  assert.deepEqual(await cells('x', 'Receita por ano', 1234567.891), ['1,234,567.89']);
+  assert.deepEqual(await cells('x', '# of sales', 1234567), ['1,234,567']);
+  assert.deepEqual(await cells('cost', 'Cost per year', 0.1 + 0.2), ['0.3']);
+  assert.deepEqual(await cells('total', undefined, 1234567.891, 'n/a'), ['1,234,567.89', 'n/a']);
+  const { client } = await open([{ id: 'root', component: 'Metric', label: 'Ano', value: 2026 }]);
+  assert.match(textOf(await client.renderPanel()), /Ano\s+2026/);
+  client.dispose();
+});
+
+test('a form drawn again under the same name starts without what was typed in the old one', async () => {
+  const { host, client } = await open([{ id: 'root', component: 'TextField', label: 'Name', value: { path: '/value' } }], { value: '' });
+  const input = async () => findAll(await client.renderPanel(), (node) => node.type === 'input')[0];
+  (await input()).props.onChange({ target: { value: 'Ana' } });
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  await host.call('POST', '/api/a2ui/messages', { messages: [
+    { createSurface: { surfaceId: 's1', dataModel: { value: '10' } } },
+    { updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'TextField', label: 'Price', value: { path: '/value' } }] } },
+  ] });
+  button(await client.renderPanel(), 'Refresh').props.onClick();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  await input();
+  assert.equal((await input()).props.value, '10');
+  client.dispose();
+});
+
+test('an empty cell does not turn a column of numbers into text', async () => {
+  const { client } = await open([{ id: 'root', component: 'Table', columns: [{ key: 'total', label: 'Total' }], rows: [{ total: 1200 }, { total: null }, { total: -10 }, { total: 900 }, { total: -5 }] }]);
+  byClass(await client.renderPanel(), 'a2ui-sort')[0].props.onClick();
+  const cells = findAll(await client.renderPanel(), (node) => node.type === 'td').map((node) => textOf(node.children).trim());
+  assert.deepEqual(cells, ['-10', '-5', '900', '1,200', '']);
+  client.dispose();
+});
+
+test('a select asks for a choice, takes plain texts and bound options, and sends the value as declared', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['size', 'port', 'ok'] },
+    { id: 'size', component: 'Select', value: { path: '/size' }, options: ['small', 'large'] },
+    { id: 'port', component: 'Select', value: { path: '/port' }, options: { path: '/ports' } },
+    { id: 'ok', component: 'Button', label: 'Go', action: { name: 'go' } },
+  ], { ports: [{ label: 'Web', value: 80 }] });
+  const selects = async () => findAll(await client.renderPanel(), (node) => node.type === 'select');
+  const [size, port] = await selects();
+  assert.match(textOf(size.children), /^\s*Choose….*small.*large/);
+  size.props.onChange({ target: { value: 'large' } });
+  port.props.onChange({ target: { value: '80' } });
+  assert.doesNotMatch(textOf((await selects())[1].children), /Choose/);
+  button(await client.renderPanel(), 'Go').props.onClick();
+  await client.renderPanel();
+  const [{ dataModel }] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([dataModel.size, dataModel.port], ['large', 80]);
+  client.dispose();
+});
+
+test('an update by the agent keeps what the user is typing', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['note', 'build'] },
+    { id: 'note', component: 'TextField', value: { path: '/note' } },
+    { id: 'build', component: 'ProgressBar', label: 'Build', value: { path: '/done' }, max: { path: '/total' } },
+  ], { note: '', done: 1, total: 4 });
+  const row = () => client.renderSlot('tool.call.toolview', rowOf(JSON.stringify({ ok: true, surfaces: [{ surfaceId: 's1' }], drawn: ['s1'] })));
+  const input = async () => findAll(await row(), (node) => node.type === 'input')[0];
+  await row();
+  (await input()).props.onChange({ target: { value: 'half written' } });
+  await new Promise((resolve) => { setTimeout(resolve, 5); }); // another updatedAt
+  await host.tools.get('a2ui_render').execute({ messages: [{ updateDataModel: { surfaceId: 's1', path: '/done', value: 3 } }] });
+  await client.renderSlot('tool.call.toolview', { phase: 'preparing', block: {} });
+  assert.match(textOf(await row()), /Build \(75%\)/);
+  assert.equal((await input()).props.value, 'half written');
+  client.dispose();
+});
+
 test('an action whose event is only a word keeps its name and context', async () => {
   const { host, client } = await open([{ id: 'root', component: 'Button', label: 'Go', action: { name: 'approve', event: 'click', context: { id: 7 } } }]);
   button(await client.renderPanel(), 'Go').props.onClick();

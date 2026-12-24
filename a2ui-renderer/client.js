@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useId, useState } = React;
+    const { useEffect, useId, useRef, useState } = React;
 
     const NS = 'a2uiRenderer';
     const PANEL_ID = 'a2ui-renderer';
@@ -601,6 +601,9 @@ window.__ModuleLoader__.load({
           });
         }
 
+        /** Between two gaps a line has no length, so only a dot shows the value. */
+        const isAlone = (values, at) => (values[at - 1] ?? null) === null && (values[at + 1] ?? null) === null;
+
         function lines() {
           return series.map(({ values }, i) => {
             const runs = [];
@@ -613,7 +616,7 @@ window.__ModuleLoader__.load({
             return h('g', { key: i },
               kind === 'area' ? runs.map((run, r) => h('polygon', { key: `a${r}`, points: `${run[0][0]},${y(0)} ${points(run)} ${run[run.length - 1][0]},${y(0)}`, fill: color(i), fillOpacity: 0.1 })) : null,
               runs.map((run, r) => h('polyline', { key: r, points: points(run), fill: 'none', stroke: color(i), strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' })),
-              values.map((value, at) => (value !== null && (at === active || at === lastAt || labels.length === 1)
+              values.map((value, at) => (value !== null && (at === active || at === lastAt || isAlone(values, at))
                 ? h('circle', { key: at, cx: x(at), cy: y(value), r: 4, fill: color(i), stroke: 'var(--dsw-alias-bg-layer-1)', strokeWidth: 2 }) : null)));
           });
         }
@@ -693,6 +696,7 @@ window.__ModuleLoader__.load({
       showImage: 'Show image from {host}',
       chart: 'Chart',
       chartLabel: '{title}: chart with {n} points. Use the arrow keys to read them.',
+      choose: 'Choose…',
       chartEmpty: 'No numbers to draw.',
       chartOther: 'Others',
       chartTable: 'View as table',
@@ -734,6 +738,7 @@ window.__ModuleLoader__.load({
       showImage: 'Mostrar imagem de {host}',
       chart: 'Gráfico',
       chartLabel: '{title}: gráfico com {n} pontos. Use as setas do teclado para ler cada um.',
+      choose: 'Escolha…',
       chartEmpty: 'Nenhum número para desenhar.',
       chartOther: 'Outros',
       chartTable: 'Ver como tabela',
@@ -906,26 +911,34 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
     }
 
     const isNumeric = (value) => typeof value === 'number' && Number.isFinite(value);
-    /** Numbers in the language of the page; anything else as it came. */
-    const formatNumber = (value) => new Intl.NumberFormat(activeLocale || undefined, { maximumFractionDigits: 2 }).format(value);
+    /** Numbers in the language of the page. Two decimals would turn a cost of 0.0042 into 0, so small ones keep their digits. */
+    const formatNumber = (value) => new Intl.NumberFormat(activeLocale || undefined,
+      value !== 0 && Math.abs(value) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 }).format(value);
     const { Chart } = createCharts({ React, format: formatNumber });
 
-    function cellText(value) {
+    const wordsOf = (name) => String(name ?? '').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_\s.-]+/g, ' ').trim().toLowerCase();
+    const NAMES_THING = /^(#|n[oº°]|year|ano|port|porta|sku|cep|zip( code)?|postal code|code|c[oó]digo|((pr|mr|issue|order|pedido|ticket)( (id|number|n[oº°]?|n[uú]mero))?))$|^ids?\b|\bids?$/;
+    /** A year, a port, or an id is a whole number nobody counts with, and `2,024` is wrong for it. */
+    const isName = (values, ...labels) => values.every(Number.isInteger) && labels.some((label) => NAMES_THING.test(wordsOf(label)));
+
+    function cellText(value, isPlain = false) {
       if (value === null || value === undefined) return '';
-      if (isNumeric(value)) return formatNumber(value);
+      if (isNumeric(value) && !isPlain) return formatNumber(value);
       return typeof value === 'object' ? JSON.stringify(value) : String(value);
     }
+
+    const isBlank = (value) => value === null || value === undefined || value === '';
 
     /** Rows as sent, or by one column. Empty cells stay last in both directions. */
     function sortRows(rows, { key, type, direction }) {
       if (!key) return rows;
       const collator = new Intl.Collator(activeLocale || undefined, { numeric: true, sensitivity: 'base' });
-      const isEmpty = (value) => value === null || value === undefined || value === '' || (type === 'number' && !Number.isFinite(Number(value)));
+      const isEmpty = (value) => isBlank(value) || (type === 'number' && !Number.isFinite(Number(value)));
       const factor = direction === 'descending' ? -1 : 1;
       return [...rows].sort((left, right) => {
         const [a, b] = [left[key], right[key]];
         if (isEmpty(a) || isEmpty(b)) return Number(isEmpty(a)) - Number(isEmpty(b));
-        return factor * (type === 'number' ? Number(a) - Number(b) : collator.compare(cellText(a), cellText(b)));
+        return factor * (type === 'number' ? Number(a) - Number(b) : collator.compare(cellText(a, true), cellText(b, true)));
       });
     }
 
@@ -943,16 +956,18 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
             h('svg', { viewBox: '0 0 10 10', 'aria-hidden': 'true' }, h('path', { d: 'M5 1 9 8H1z', fill: 'currentColor' }))))))),
           h('tbody', null, sortRows(rows, sort).map((row, at) => h('tr', { key: at }, columns.map((column) => h('td', {
             key: column.key, 'data-number': column.type === 'number' ? true : undefined,
-          }, cellText(row[column.key]))))))));
+          }, cellText(row[column.key], column.isPlain))))))));
     }
 
-    /** Columns as declared, or one for each key of the first row. A column is numeric when it says so or every value is. */
+    /** Columns as declared, or one for each key of the first row. A column is numeric when it says so or every value it has is. */
     function tableColumns(declared, rows) {
       const list = Array.isArray(declared) && declared.length > 0 ? declared : Object.keys(rows[0] ?? {});
       return list.slice(0, 20).map((column) => {
         const { key, label, type } = isPlainObject(column) ? column : { key: column };
-        const isNumber = type === 'number' || (type === undefined && rows.length > 0 && rows.every((row) => isNumeric(row[key])));
-        return { key: String(key), label: String(label ?? key), type: isNumber ? 'number' : 'text' };
+        const values = rows.map((row) => row[key]).filter((value) => !isBlank(value));
+        const isNumber = type === 'number' || (type === undefined && values.length > 0 && values.every(isNumeric));
+        const isPlain = type === 'text' || (type === undefined && isNumber && isName(values, key, label));
+        return { key: String(key), label: String(label ?? key), type: isNumber ? 'number' : 'text', isPlain };
       });
     }
 
@@ -995,8 +1010,23 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
       const [localModel, setLocalModel] = useState(surface.dataModel || {});
       const [showJson, setShowJson] = useState(false);
 
+      /** Path -> value of what the user changed and has not sent, so an update by the agent does not erase it. */
+      const edits = useRef(new Map());
+      const resetAt = useRef(surface.resetAt);
+
+      const write = (model, path, value) => {
+        try {
+          return setPointer(model, path, value);
+        } catch (error) {
+          if (error instanceof A2UIProtocolError) return model; // an unwritable path makes the field read-only
+          throw error;
+        }
+      };
+
       useEffect(() => {
-        setLocalModel(surface.dataModel || {});
+        if (resetAt.current !== surface.resetAt) edits.current.clear();
+        resetAt.current = surface.resetAt;
+        setLocalModel([...edits.current].reduce((model, [path, value]) => write(model, path, value), surface.dataModel || {}));
       }, [surface.updatedAt]);
 
       const byId = new Map((surface.components || []).map((comp) => [comp.id, comp]));
@@ -1005,14 +1035,8 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
 
       function updateField(binding, nextValue) {
         if (!binding || typeof binding !== 'object' || typeof binding.path !== 'string') return;
-        setLocalModel((prev) => {
-          try {
-            return setPointer(prev, binding.path, nextValue);
-          } catch (error) {
-            if (error instanceof A2UIProtocolError) return prev; // an unwritable path makes the field read-only
-            throw error;
-          }
-        });
+        edits.current.set(binding.path, nextValue);
+        setLocalModel((prev) => write(prev, binding.path, nextValue));
       }
 
       function field(comp, control) {
@@ -1051,7 +1075,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         Badge: (comp) => h('span', { key: comp.id, className: 'a2ui-badge', 'data-tone': BADGE_TONES[comp.variant] }, text(comp.text)),
         Divider: (comp) => h('hr', { key: comp.id, className: 'a2ui-divider' }),
         ProgressBar(comp) {
-          const { max, now, percent } = progressOf(resolveBinding(localModel, comp.value, 0), comp.max);
+          const { max, now, percent } = progressOf(resolveBinding(localModel, comp.value, 0), resolveBinding(localModel, comp.max));
           const label = comp.label ? text(comp.label) : '';
           return h('div', { key: comp.id, className: 'a2ui-field' },
             label ? h('span', { className: 'a2ui-label' }, `${label} (${percent}%)`) : null,
@@ -1077,7 +1101,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
           const value = resolveBinding(localModel, comp.value, '');
           return h('div', { key: comp.id, className: 'a2ui-metric' },
             h('span', { className: 'a2ui-hint' }, text(comp.label)),
-            h('strong', null, cellText(value)),
+            h('strong', null, cellText(value, isName([value], comp.label))),
             comp.delta === undefined ? null : h('span', { className: 'a2ui-delta', 'data-tone': BADGE_TONES[comp.tone] }, text(comp.delta)),
             comp.hint === undefined ? null : h('span', { className: 'a2ui-hint' }, text(comp.hint)));
         },
@@ -1095,7 +1119,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
           const tabs = (Array.isArray(comp.tabs) ? comp.tabs : []).filter(isPlainObject).map(({ label, title, child }) => ({ label: text(label ?? title), child }));
           return tabs.length === 0 ? null : h(SurfaceTabs, { key: comp.id, t, tabs, onSelect: () => { budget = MAX_RENDERED_NODES; }, renderChild: ({ child }) => renderNode(child, ancestors) });
         },
-        TextField: (comp) => textControl(comp, { type: 'text', placeholder: comp.placeholder ? String(comp.placeholder) : undefined }),
+        TextField: (comp) => textControl(comp, { type: 'text', placeholder: comp.placeholder ? text(comp.placeholder) : undefined }),
         DateTimeInput: (comp) => textControl(comp, { type: comp.enableTime ? 'datetime-local' : 'date' }),
         TextArea: (comp) => field(comp, h('textarea', {
           className: 'a2ui-input a2ui-textarea',
@@ -1109,12 +1133,20 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
             onChange: (event) => updateField(comp.value, event.target.checked),
           }),
           h('span', null, text(comp.label))),
-        Select: (comp) => field(comp, h('select', {
-          className: 'a2ui-input',
-          value: text(comp.value),
-          onChange: (event) => updateField(comp.value, event.target.value),
-        }, (Array.isArray(comp.options) ? comp.options : []).map((option, index) => h('option', { key: index, value: String(option.value) },
-          String(option.label ?? option.value))))),
+        Select(comp) {
+          const found = resolveBinding(localModel, comp.options, []);
+          const options = (Array.isArray(found) ? found : []).map((option) => (isPlainObject(option) ? { ...option, value: option.value ?? option.label } : { value: option }));
+          const value = text(comp.value);
+          const isChosen = options.some((option) => String(option.value) === value);
+          return field(comp, h('select', {
+            className: 'a2ui-input',
+            value: isChosen ? value : '',
+            onChange: (event) => updateField(comp.value, options.find((option) => String(option.value) === event.target.value)?.value),
+          },
+          // Without it the browser shows the first option as chosen while the form holds nothing.
+          isChosen ? null : h('option', { value: '', disabled: true }, t('choose')),
+          options.map((option, index) => h('option', { key: index, value: String(option.value) }, String(option.label ?? option.value)))));
+        },
         Button(comp) {
           const action = (isPlainObject(comp.action?.event) ? comp.action.event : comp.action) ?? {};
           const label = text(comp.label ?? comp.text ?? byId.get(comp.child)?.text, 'Action');
@@ -1124,14 +1156,17 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
             type: 'button',
             className: `a2ui-btn${variant}`,
             disabled: busy,
-            onClick: () => onAction({
-              label,
-              surfaceId: surface.surfaceId,
-              name: action.name || 'click',
-              sourceComponentId: comp.id,
-              context: resolveContext(localModel, action.context),
-              dataModel: localModel,
-            }),
+            onClick: () => {
+              edits.current.clear();
+              onAction({
+                label,
+                surfaceId: surface.surfaceId,
+                name: action.name || 'click',
+                sourceComponentId: comp.id,
+                context: resolveContext(localModel, action.context),
+                dataModel: localModel,
+              });
+            },
           }, label);
         },
       };
