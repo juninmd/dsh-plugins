@@ -16,6 +16,8 @@ A new plugin, `mcp-connect`, owns only the path from pasted text to a registrati
 - A local command needs an explicit confirmation, checked on the Host.
 - Pasted secrets stay on the Host in a draft that expires in 30 minutes; the panel only learns that a value exists.
 
+- **The MCP Registry is searched, not mirrored** (2026-12-24, version 1.1.0). The catalog holds the few servers we checked; the registry has the rest. Its entries become the same drafts as pasted text, so secrets, `${credential:…}` tokens, and commands follow the same rules. They never connect without a review, and only exact versions are offered.
+
 ## Alternatives
 
 | Option | Why not |

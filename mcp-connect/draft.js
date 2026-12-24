@@ -128,6 +128,16 @@ export function mapTemplate(template, rewrite) {
 /** Replace `${credential:KEY}` tokens; `replace` returns undefined to keep one. */
 export const fillTokens = (text, replace) => text.replace(/\$\{credential:(\w+)\}/g, (match, key) => replace(key) ?? match);
 
+/** A template without the headers and variables that are only a value `isEmpty(key)` says was left blank. */
+export function omitEmpty(template, isEmpty) {
+  const field = template.transport === 'stdio' ? 'env' : 'headers';
+  const isKept = ([, value]) => {
+    const [, key] = /^(?:(?:Bearer|Basic|Token) )?\$\{credential:(\w+)\}$/i.exec(value) ?? [];
+    return key === undefined || !isEmpty(key);
+  };
+  return { ...template, [field]: Object.fromEntries(Object.entries(template[field]).filter(isKept)) };
+}
+
 /** The exact command or address, with every hidden value shown as dots. */
 export function describeTarget(template) {
   const hide = (text) => fillTokens(text, () => '••••');

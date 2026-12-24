@@ -1,10 +1,10 @@
 {
   "name": "@local/mcp-connect",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.3", "dsh": ">=0.3.0-rc.4" },
-  "description": "Connects MCP servers to DeepSeek Harness from a pasted address, command, or JSON, a catalog, or the settings of other apps.",
+  "description": "Connects MCP servers to DeepSeek Harness from a pasted address, command, or JSON, a catalog, the MCP Registry, or the settings of other apps.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -20,6 +20,7 @@
     "draft.js",
     "detect.js",
     "catalog.js",
+    "registry.js",
     "sources.js",
     "servers.js",
     "client.js",
