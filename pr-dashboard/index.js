@@ -9,6 +9,7 @@
 import {
   RECORD_ID_PATTERN, createHostKit, describeError, grantPayload, readGrants, sameOrigin,
 } from './host-kit.js';
+import { createChanges } from './changes.js';
 import {
   MAX_ITEMS_PER_LIST, ProviderError, SCOPE, fetchHostPullRequests,
   hostIdFor, normalizeProvider, normalizeServerUrl, serverHostLabel,
@@ -25,6 +26,7 @@ export function apply(ctx) {
 
   let cache = null;
   let revision = 0;
+  const changes = createChanges();
 
   function parseHost(payload) {
     if (payload === null) return null;
@@ -101,6 +103,7 @@ export function apply(ctx) {
         continue;
       }
       const result = entry.result;
+      if (revision === startedRevision) changes.read(base.id, `${base.baseUrl} ${result.account}`, result);
       publicHosts.push({ ...base, account: result.account ?? base.account, error: null });
       authored.push(...result.authored);
       reviewRequested.push(...result.reviewRequested);
@@ -114,6 +117,7 @@ export function apply(ctx) {
       authored,
       reviewRequested,
       errors,
+      events: changes.recent(),
       truncated,
       limit: MAX_ITEMS_PER_LIST,
       fetchedAt: new Date().toISOString(),
@@ -167,6 +171,7 @@ export function apply(ctx) {
     await credentials.modifyRecord(targetKey, async () => ({ kind: 'grant', payload }));
     if (sourceKey !== null && sourceKey !== targetKey) {
       await credentials.deleteRecord(sourceKey);
+      changes.forget(requestedId);
     }
     revision += 1;
     cache = null;
@@ -176,6 +181,7 @@ export function apply(ctx) {
   async function deleteHost(body) {
     const id = hostIdOrThrow(body.id);
     await credentials.deleteRecord(`${SCOPE}/${id}`);
+    changes.forget(id);
     revision += 1;
     cache = null;
     return { ok: true };
@@ -214,7 +220,8 @@ export function apply(ctx) {
     name: 'pr_dashboard',
     description: 'List open pull requests the user created and open pull requests whose review the user was asked for, '
       + 'across the hosts configured in the Pull requests panel. Returns a JSON string with hosts, authored, '
-      + 'reviewRequested, errors, truncated, limit, fetchedAt, and cached. Provider tokens stay on the Host and are '
+      + 'reviewRequested, errors, events, truncated, limit, fetchedAt, and cached. checks is passing, failing, running, or null '
+      + 'when there is no CI. events has the latest changes: review_requested, checks_failed, changes_requested, approved. Provider tokens stay on the Host and are '
       + 'never included in the result. Pass refresh=true to bypass the short Host cache and query the provider APIs again.',
     properties: {
       refresh: {

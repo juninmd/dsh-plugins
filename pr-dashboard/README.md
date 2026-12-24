@@ -10,29 +10,35 @@ Both GitHub and GitLab are supported, including self-managed servers on custom d
 - GitHub: `github.com`, GitHub Enterprise Server (for example `https://ghe.example.com`), and GitHub Enterprise Cloud with data residency (for example `https://octocorp.ghe.com`, whose API is `api.octocorp.ghe.com`). The API is derived from the server URL.
 - GitLab: `gitlab.com` or a self-managed GitLab, with an optional path prefix (for example `https://example.com/gitlab`).
 
+![The panel with CI results and what is new](../docs/evidence/rivals-2026-12-24/pr-dashboard-news.png)
+
+Each row shows the result of CI. A strip at the top lists what changed since you last opened the panel: a review was requested, CI failed, changes were requested, or it was approved. A dot marks the panel in the sidebar while there is news.
+
 ## Use
 
 1. Open **Pull requests** in the sidebar.
 2. Choose **Servers**, then **Add server**.
 3. Pick GitHub or GitLab, enter the server's web URL, and paste a personal access token. A display name is optional.
 4. Save the server. The panel immediately loads both lists.
+5. Under **Servers**, turn on **Notify me in the browser** to hear about news while you are somewhere else.
 
 Supported tokens:
 
-- GitHub: a fine-grained token with **Pull requests: read** and **Metadata: read**, or a classic token with the `repo` scope. GitHub Enterprise tokens work the same way.
+- GitHub: a fine-grained token with **Pull requests: read** and **Metadata: read**, plus **Commit statuses: read** to see CI, or a classic token with the `repo` scope. GitHub Enterprise tokens work the same way.
 - GitLab: a token with the `read_api` scope.
 
 Tokens are validated against the provider when a server is added or its token/URL changes. They are stored on the Host through the credentials store as records under the `pr-dashboard` scope. The browser never receives the token value; the panel only reports that a token is saved. Removing a server deletes its record.
 
 ## Behavior and limits
 
-- The Host queries the provider APIs on demand: when the panel loads, when you press **Refresh**, and when the agent calls the `pr_dashboard` tool. Results are cached for 60 seconds; **Refresh** bypasses the cache.
+- The Host queries the provider APIs every 5 minutes while DeepSeek Harness is open in a browser, when the panel loads, when you press **Refresh**, and when the agent calls the `pr_dashboard` tool. Results are cached for 60 seconds; **Refresh** bypasses the cache.
 - At most 300 items are fetched per server in each list (three pages of 100). A note appears when a server has more. With several servers, each list can therefore contain more than 300 rows in total.
 - One account is supported per server. Use **Edit** on the server to replace its token; changing the token may change the account. A saved token is reused only on the same server address (scheme, host, and port); moving a server to another address requires entering a token again, so a token is never sent to a server it was not issued for.
-- The panel does not push notifications or update by itself; it refreshes on open and on demand.
+- News is found by comparing two readings, so it needs DeepSeek Harness open in a browser. The Host forgets the last reading when it restarts, and what happened meanwhile is not reported.
+- CI of the first 100 merge requests of each GitLab list is read. A token that cannot read CI still lists everything, without the CI badge.
 - Provider calls go directly from the Host to the configured server URL. A server certificate that the Host cannot verify makes the connection fail; the error is reported beside the server name.
 - When the plugin is disabled, the panel disappears and the Host stops answering its routes. Saved server records remain in the credentials store until removed; the panel does not read them while disabled.
-- The read-only `pr_dashboard` agent tool returns the same overview as JSON. Managing servers (and entering tokens) is available only in the panel.
+- The read-only `pr_dashboard` agent tool returns the same overview as JSON, with the latest changes in `events`, so a routine can report them. Managing servers (and entering tokens) is available only in the panel.
 
 ## Troubleshooting
 

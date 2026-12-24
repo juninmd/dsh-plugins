@@ -350,6 +350,7 @@ test('GitLab authored and review lists are fetched in parallel', async () => {
   const fetchImpl = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/api/v4/user')) return jsonResponse({ username: 'me' });
+    if (url.pathname.endsWith('/graphql')) return jsonResponse({ data: { currentUser: null } });
     started.push(url.searchParams.get('scope'));
     if (started.length === 2) releaseBoth();
     await gate;
@@ -427,4 +428,41 @@ test('GitHub Enterprise Cloud with data residency (*.ghe.com) is called on its a
   assert.deepEqual(await validateCredential({ provider: 'github', baseUrl: 'https://octocorp.ghe.com', token: 't' }, fetchImpl), { account: 'octo' });
   await validateCredential({ provider: 'github', baseUrl: 'https://ghe.acme.com', token: 't' }, fetchImpl);
   assert.deepEqual(seen, ['https://api.octocorp.ghe.com/user', 'https://ghe.acme.com/api/v3/user']);
+});
+
+test('GitHub reports the result of CI, and nothing when there is none', async () => {
+  const states = ['SUCCESS', 'FAILURE', 'ERROR', 'PENDING', undefined, null];
+  const page = githubFirstPage();
+  const [node] = page.data.authored.nodes;
+  page.data.authored.nodes = states.map((state, index) => ({
+    ...node,
+    number: index + 1,
+    ...(state === undefined ? {} : { commits: { nodes: [{ commit: { statusCheckRollup: state && { state } } }] } }),
+  }));
+  // A token without access to CI gets the lists with an error beside them.
+  page.errors = [{ type: 'FORBIDDEN', message: 'Resource not accessible by personal access token' }];
+  const { authored } = await fetchHostPullRequests(githubHost, { fetchImpl: mockFetch(() => jsonResponse(page)) });
+  assert.deepEqual(authored.map(({ checks }) => checks), ['passing', 'failing', 'failing', 'running', null, null]);
+});
+
+test('GitLab reads the pipelines in one call, and the lists survive without them', async () => {
+  const mr = (id, iid) => ({ id, iid, project_id: 1, title: 't', web_url: 'https://gitlab.acme.com/a', references: { full: 'a/b!1' } });
+  const lists = (graphql) => mockFetch((url, init) => {
+    if (url.pathname === '/api/graphql') {
+      assert.equal(init.headers['private-token'], 'secret-token');
+      return graphql();
+    }
+    if (url.pathname.endsWith('/user')) return jsonResponse({ username: 'me' });
+    return jsonResponse(url.searchParams.get('scope') === 'all' ? [mr(30, 3)] : [mr(10, 1), mr(20, 2)]);
+  });
+  const pipeline = (id, status) => ({ id: `gid://gitlab/MergeRequest/${id}`, headPipeline: status && { status } });
+  const fetchImpl = lists(() => jsonResponse({ data: { currentUser: {
+    authoredMergeRequests: { nodes: [pipeline(10, 'FAILED'), pipeline(20, 'CANCELED')] },
+    reviewRequestedMergeRequests: { nodes: [pipeline(30, 'RUNNING')] },
+  } } }));
+  const result = await fetchHostPullRequests(gitlabHost, { fetchImpl });
+  assert.deepEqual([...result.authored, ...result.reviewRequested].map(({ checks }) => checks), ['failing', null, 'running']);
+  assert.equal(fetchImpl.calls.filter(({ url }) => url.pathname === '/api/graphql').length, 1);
+  const without = await fetchHostPullRequests(gitlabHost, { fetchImpl: lists(() => jsonResponse({}, 403)) });
+  assert.deepEqual(without.authored.map(({ checks }) => checks), [null, null]);
 });

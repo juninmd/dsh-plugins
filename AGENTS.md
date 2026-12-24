@@ -26,7 +26,7 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 | `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents" |
 | `mcp-client` | `index.js`, `protocol.js`, `task-store.js` | MCP servers as credential records, stateless MCP calls, tracked Tasks file |
 | `mcp-connect` | `index.js`, `command.js`, `parse.js`, `draft.js`, `detect.js`, `catalog.js`, `sources.js`, `servers.js` | pasted text to a draft without secrets, sign-in detection, and registrations in the harness's `mcpManager` ([ADR 0002](docs/adr/0002-mcp-connect.md)) |
-| `pr-dashboard` | `index.js`, `providers.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |
+| `pr-dashboard` | `index.js`, `providers.js`, `changes.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |
 
 Routes: `/api/a2ui/*`, `/api/agent-plugins/packages`, `/api/grok-mode/state`, `/api/mcp/{servers,tools,call,tasks,resources}`, `/api/mcp-connect/{servers,drafts}`, `/api/pr-dashboard/{hosts,overview}`.
 
