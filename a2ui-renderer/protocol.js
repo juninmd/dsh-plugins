@@ -224,6 +224,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       dataModel: structuredClone(surface.dataModel),
       createdAt: surface.createdAt,
       updatedAt: surface.updatedAt,
+      resetAt: surface.resetAt,
       drawnIn: surface.drawnIn,
     };
   }
@@ -264,6 +265,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         dataModel: isPlainObject(payload.dataModel) ? structuredClone(payload.dataModel) : {},
         createdAt: existing?.createdAt ?? timestamp,
         updatedAt: timestamp,
+        resetAt: timestamp, // what the user typed before it belongs to another form
         drawnIn: existing?.drawnIn,
       };
       surfaces.set(surfaceId, surface);
@@ -470,10 +472,10 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
   function restore(saved) {
     for (const raw of (Array.isArray(saved) ? saved : []).slice(-MAX_SURFACES)) {
       try {
-        const { surfaceId, version, components, createdAt, updatedAt, drawnIn, ...rest } = raw;
+        const { surfaceId, version, components, createdAt, updatedAt, resetAt, drawnIn, ...rest } = raw;
         applyMessage({ version, createSurface: { surfaceId, ...rest } });
         applyMessage({ version, updateComponents: { surfaceId, components, rootId: rest.rootId } });
-        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt, drawnIn });
+        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt, resetAt, drawnIn });
       } catch (error) {
         if (!(error instanceof A2UIProtocolError || error instanceof TypeError)) throw error;
       }
