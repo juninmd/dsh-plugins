@@ -107,6 +107,9 @@ export async function loadClient(plugin) {
     id: definition.id,
     dictionaries,
     slots,
+    /** Render what a plugin put in another slot, with the props its owner would pass. */
+    renderSlot: (slot, props, locale = 'en') => render(React.createElement(slots.find(({ name }) => name === slot).component, { ...props, t: translate(locale) })),
+    unmount,
     renderPanel: (locale = 'en') => render(React.createElement(Panel, { t: translate(locale) })),
     dispose() {
       unmount();

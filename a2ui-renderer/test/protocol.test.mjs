@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   A2UIProtocolError,
+  MAX_SURFACES,
   createA2UIStore,
   deletePointer,
   getPointer,
@@ -149,7 +150,7 @@ test('component limit counts only new ids and summaries skip the data model', ()
     () => store.applyMessage({ updateComponents: { surfaceId: 's', components: comps(500, 501) } }),
     (error) => error.code === 'component_limit',
   );
-  assert.deepEqual(store.listSurfaceSummaries(), [{ surfaceId: 's', version: 'v1.0', title: 's', componentCount: 500 }]);
+  assert.deepEqual(store.summarize(['s', 's', 'gone']), [{ surfaceId: 's', version: 'v1.0', title: 's', componentCount: 500 }]);
 });
 
 test('updateComponents is all-or-nothing: one bad component leaves the surface untouched', () => {
@@ -183,4 +184,15 @@ test('actions get unique ids and carry the form values the user typed', () => {
   assert.notEqual(first.id, second.id);
   assert.deepEqual(first.dataModel, { notes: 'after 10pm' });
   assert.deepEqual(second.dataModel, { notes: 'after 10pm' });
+});
+
+test('one surface more than the limit replaces the one untouched for longest', () => {
+  let clock = 0;
+  const store = createA2UIStore({ now: () => String((clock += 1)).padStart(6, '0') });
+  for (let i = 0; i < MAX_SURFACES; i += 1) store.applyMessage({ createSurface: { surfaceId: `s${i}` } });
+  store.applyMessage({ updateDataModel: { surfaceId: 's0', path: '/a', value: 1 } });
+  store.applyMessage({ createSurface: { surfaceId: 'new' } });
+  const ids = store.listSurfaces().map(({ surfaceId }) => surfaceId);
+  assert.equal(ids.length, MAX_SURFACES);
+  assert.ok(ids.includes('s0') && ids.includes('new') && !ids.includes('s1'));
 });

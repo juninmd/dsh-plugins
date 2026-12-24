@@ -41,6 +41,10 @@ export const ALLOWED_COMPONENTS = new Set([
   'List',
   'Modal',
   'ProgressBar',
+  'Chart',
+  'Table',
+  'Tabs',
+  'Metric',
 ]);
 
 const A2UI_TAG_PATTERN = /<a2ui-json>\s*([\s\S]*?)\s*<\/a2ui-json>/gi;
@@ -200,6 +204,14 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
   const functionResponses = [];
   let actionSeq = 0;
 
+  /** Chats keep their surfaces, so a new one replaces the one untouched for longest instead of failing. */
+  function makeRoom() {
+    if (surfaces.size < MAX_SURFACES) return;
+    let oldest;
+    for (const surface of surfaces.values()) if (!oldest || surface.updatedAt < oldest.updatedAt) oldest = surface;
+    surfaces.delete(oldest.surfaceId);
+  }
+
   function serializeSurface(surface) {
     return {
       surfaceId: surface.surfaceId,
@@ -236,9 +248,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
 
     if (type === 'createSurface') {
       const surfaceId = requireSurfaceId(payload, type);
-      if (!surfaces.has(surfaceId) && surfaces.size >= MAX_SURFACES) {
-        throw new A2UIProtocolError('surface_limit', `Maximum of ${MAX_SURFACES} active surfaces reached.`);
-      }
+      if (!surfaces.has(surfaceId)) makeRoom();
       const existing = surfaces.get(surfaceId);
       const surface = {
         surfaceId,
@@ -272,9 +282,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
       }
       if (!surface) {
-        if (surfaces.size >= MAX_SURFACES) {
-          throw new A2UIProtocolError('surface_limit', `Maximum of ${MAX_SURFACES} active surfaces reached.`);
-        }
+        makeRoom();
         surface = {
           surfaceId,
           version,
@@ -421,13 +429,19 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     return action;
   }
 
+  /** Take an action out of the queue once it reached the agent another way. */
+  function settleAction(id) {
+    const index = actions.findIndex((action) => action.id === id);
+    if (index !== -1) actions.splice(index, 1);
+  }
+
   function listSurfaces() {
     return [...surfaces.values()].map(serializeSurface);
   }
 
-  /** Surface headers without components or data model, for callers that only need counts. */
-  function listSurfaceSummaries() {
-    return [...surfaces.values()].map((s) => ({
+  /** Headers of the named surfaces, without components or data model. */
+  function summarize(ids) {
+    return [...new Set(ids)].flatMap((id) => surfaces.get(id) ?? []).map((s) => ({
       surfaceId: s.surfaceId,
       version: s.version,
       title: s.title,
@@ -441,6 +455,20 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     return copy;
   }
 
+  /** Surfaces saved by an earlier run; a malformed one is left out. */
+  function restore(saved) {
+    for (const raw of (Array.isArray(saved) ? saved : []).slice(-MAX_SURFACES)) {
+      try {
+        const { surfaceId, version, components, createdAt, updatedAt, ...rest } = raw;
+        applyMessage({ version, createSurface: { surfaceId, ...rest } });
+        applyMessage({ version, updateComponents: { surfaceId, components, rootId: rest.rootId } });
+        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt });
+      } catch (error) {
+        if (!(error instanceof A2UIProtocolError || error instanceof TypeError)) throw error;
+      }
+    }
+  }
+
   function clear() {
     surfaces.clear();
     actions.length = 0;
@@ -451,8 +479,10 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     applyMessage,
     applyBatch,
     recordAction,
+    settleAction,
     listSurfaces,
-    listSurfaceSummaries,
+    summarize,
+    restore,
     getActions,
     clear,
   };
