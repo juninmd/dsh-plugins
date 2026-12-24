@@ -215,3 +215,26 @@ test('what the user typed reaches the chat also when the button has a context', 
   assert.deepEqual(sent.map(JSON.parse), [{ id: 7 }, { context: { id: 7 }, dataModel: { note: 'hi' } }]);
   client.dispose();
 });
+
+test('an action whose event is only a word keeps its name and context', async () => {
+  const { host, client } = await open([{ id: 'root', component: 'Button', label: 'Go', action: { name: 'approve', event: 'click', context: { id: 7 } } }]);
+  button(await client.renderPanel(), 'Go').props.onClick();
+  await client.renderPanel();
+  const [action] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([action.name, action.context], ['approve', { id: 7 }]);
+  client.dispose();
+});
+
+test('a card and a button may name one child, and an action may be an event, as in the specification', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Card', child: 'ok' },
+    { id: 'ok', component: 'Button', child: 'label', action: { event: { name: 'approve', context: { id: 7 } } } },
+    { id: 'label', component: 'Text', text: 'Approve' },
+  ]);
+  const tree = await client.renderPanel();
+  button(tree, 'Approve').props.onClick();
+  await client.renderPanel();
+  const [action] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([action.name, action.context], ['approve', { id: 7 }]);
+  client.dispose();
+});
