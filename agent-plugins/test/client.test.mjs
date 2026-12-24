@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { button, connect, findAll, loadClient, textOf } from '../../test/support/client.mjs';
-import { nodeHook, skill, start, writePlugin } from './support.mjs';
+import { nodeHook, skill, start, temp, writeFiles, writePlugin } from './support.mjs';
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 30); });
 const labelled = (tree, label) => findAll(tree, (node) => node.props['aria-label'] === label)[0];
@@ -61,5 +61,28 @@ test('an address that is not valid says what to type', async () => {
   const { client, review } = await open();
   const [alert] = findAll(await review('not a source'), (node) => node.props.role === 'alert');
   assert.match(textOf([alert]), /Enter owner\/repository/);
+  client.dispose();
+});
+
+test('a long list opens a page at a time and can be searched', async () => {
+  const { client, review } = await open();
+  const files = Object.fromEntries(Array.from({ length: 45 }, (_item, n) => [`plugins/p${n}/.claude-plugin/plugin.json`, { name: `plugin-${n}`, description: n === 44 ? 'Reads Invoices' : 'Other' }]));
+  const search = (tree) => findAll(tree, (node) => node.props.type === 'search')[0];
+  const tree = await review(writeFiles(temp(), files));
+  assert.match(textOf(tree), /45 plugin\(s\) found.*Showing 20 of 45\./s);
+  search(tree).props.onChange({ target: { value: 'invoices reads' } });
+  const found = textOf(await client.renderPanel());
+  assert.match(found, /Showing 1 of 1\./);
+  assert.match(found, /plugin-44/);
+  search(await client.renderPanel()).props.onChange({ target: { value: 'nothing-here' } });
+  assert.match(textOf(await client.renderPanel()), /No plugin with these words/);
+  client.dispose();
+});
+
+test('a folder of skills is called a collection', async () => {
+  const { client, review } = await open();
+  const text = textOf(await review(writeFiles(temp(), { 'skills/good/SKILL.md': skill('good') })));
+  assert.match(text, /Collection of skills/);
+  assert.doesNotMatch(text, /Made for/);
   client.dispose();
 });

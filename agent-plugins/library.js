@@ -10,7 +10,7 @@ import { AgentPluginError } from './errors.js';
 import { inside } from './files.js';
 import { writeJsonAtomic } from './host-kit.js';
 import { findPackages, loadPackage } from './package.js';
-import { cloneRepository, isSameSource, parseSource } from './sources.js';
+import { cloneRepository, isSameSource, nameOfSource, parseSource } from './sources.js';
 
 /** A review shows what a plugin runs, so it cannot be approved hours later. */
 const REVIEW_TTL_MS = 30 * 60 * 1000;
@@ -74,7 +74,7 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
         const folder = folderOf(record);
         // An update that was cut short left the previous version aside.
         if (record.source.kind === 'git' && !existsSync(folder) && existsSync(`${folder}~old`)) renameSync(`${folder}~old`, folder);
-        const plugin = loadPackage(folder, dataOf(name));
+        const plugin = loadPackage(folder, dataOf(name), name);
         if (plugin.name !== name) throw new AgentPluginError('renamed', `The folder now holds the plugin "${plugin.name}".`);
         after = record.enabled ? plugin : undefined;
         loaded.set(name, { plugin, running: after });
@@ -118,12 +118,14 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
           ? new AgentPluginError('other_format', 'Only a plugin in a format this cannot read, or a list of plugins kept elsewhere, was found here.')
           : new AgentPluginError('no_plugin', 'No plugin was found here.');
       }
-      const found = paths.map((path) => {
+      // An installed plugin is looked for where it was, also when the list no longer offers it as new.
+      const places = only && !paths.includes('.') ? ['.', ...paths] : paths;
+      const found = places.map((path) => {
         const folder = join(base, path);
         const { kind, url, ref } = source;
         const origin = kind === 'folder' ? { kind, folder } : { kind, url, ...(ref ? { ref } : {}), path: join(source.path ?? '.', path), commit };
         try {
-          const plugin = loadPackage(folder, join(folders.data, 'review'));
+          const plugin = loadPackage(folder, join(folders.data, 'review'), nameOfSource(origin));
           return { path, folder, origin, plugin };
         } catch (error) {
           if (!(error instanceof AgentPluginError)) throw error;

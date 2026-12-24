@@ -2,13 +2,14 @@
 
 import { existsSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { appOf, readAppPlugin } from './app-formats.js';
+import { appOf, listsPlugins, readAppPlugin, readSkillCollection, skillFolders } from './app-formats.js';
 import { AgentPluginError } from './errors.js';
 import { exists, inside, isInside, readPackageFile } from './files.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { expand, isAgentPlugin, isObject, parseHooks, parseManifest, parseMcp } from './manifest.js';
 
-const MAX_FOUND = 100;
+/** The largest public list has about 500. */
+const MAX_FOUND = 1000;
 
 /** What a failure means for the user; anything unexpected keeps its own text. */
 const problem = (code, name, error) => ({ code, name, detail: error.message });
@@ -16,10 +17,11 @@ const problem = (code, name, error) => ({ code, name, detail: error.message });
 /**
  * @param folder - the plugin folder.
  * @param data - its `PLUGIN_DATA` folder, which may not exist yet.
+ * @param collectionName - the name of a folder of skills, which has no manifest to say it.
  * @returns the manifest, `skills`, `servers`, `hooks`, and the `problems` that skipped a part.
  * @throws AgentPluginError when the manifest rejects the whole plugin.
  */
-export function loadPackage(folder, data) {
+export function loadPackage(folder, data, collectionName) {
   if (!existsSync(folder)) throw new AgentPluginError('folder_missing', `There is no folder ${folder}.`);
   const root = realpathSync(folder);
   const isOpen = exists(root, 'plugin.json') && isAgentPlugin(readPackageFile(root, 'plugin.json'));
@@ -28,6 +30,10 @@ export function loadPackage(folder, data) {
     const plugin = readAppPlugin(root, app);
     const servers = settleServers(plugin.servers, { root, data }, plugin.problems);
     return { ...plugin, root, data, servers, hooks: [] };
+  }
+  // A plugin.json of some other tool says nothing about the skills beside it.
+  if (!isOpen && collectionName && skillFolders(root).length > 0) {
+    return { ...readSkillCollection(root, collectionName), root, data, hooks: [] };
   }
   if (!exists(root, 'plugin.json')) throw new AgentPluginError('no_plugin', 'There is no plugin.json in this folder.');
   const manifest = parseManifest(readPackageFile(root, 'plugin.json'));
@@ -150,6 +156,16 @@ function describeSkill(text, folder) {
   };
 }
 
+function hasParts(folder) {
+  try {
+    const { skills, servers } = readAppPlugin(realpathSync(folder), appOf(folder));
+    return skills.length + servers.length > 0;
+  } catch (error) {
+    if (error instanceof AgentPluginError) return true; // the review explains what is wrong with it
+    throw error;
+  }
+}
+
 /** Folders with a plugin this can read, relative to `folder`: itself, or the ones inside a repository of plugins. */
 export function findPackages(folder) {
   const root = realpathSync(folder);
@@ -170,8 +186,12 @@ export function findPackages(folder) {
       hasOtherFormat = true;
     }
     if (appOf(join(root, path))) {
-      found.push(path);
-      return;
+      // Some repositories describe themselves as a plugin and hold the real ones in folders.
+      if (!listsPlugins(join(root, path))) {
+        found.push(path);
+        return;
+      }
+      if (hasParts(join(root, path))) found.push(path);
     }
     // A list of plugins that live in other repositories.
     hasOtherFormat ||= entries.some(({ name }) => /^\.(claude|codex|cursor)-plugin$/.test(name));
@@ -181,5 +201,6 @@ export function findPackages(folder) {
     }
   }
   visit('.', 3);
+  if (found.length === 0 && skillFolders(root).length > 0) found.push('.');
   return { paths: found.sort(), hasOtherFormat };
 }
