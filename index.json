@@ -28,6 +28,19 @@
       },
       "versions": [
         {
+          "version": "1.4.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "a2ui-renderer"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
+        {
           "version": "1.3.0",
           "publishTimestamp": 1798112236,
           "source": {
@@ -86,6 +99,19 @@
         "directory": "agent-plugins"
       },
       "versions": [
+        {
+          "version": "1.2.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "agent-plugins"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        },
         {
           "version": "1.1.0",
           "publishTimestamp": 1798111103,
@@ -146,6 +172,19 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "google-chat-digest"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4"
+          }
+        },
+        {
           "version": "1.0.0",
           "publishTimestamp": 1798112150,
           "source": {
@@ -178,6 +217,19 @@
         "directory": "grok-mode"
       },
       "versions": [
+        {
+          "version": "1.5.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "grok-mode"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
         {
           "version": "1.4.0",
           "publishTimestamp": 1798112237,
@@ -250,6 +302,19 @@
         "directory": "mcp-client"
       },
       "versions": [
+        {
+          "version": "1.3.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "mcp-client"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
         {
           "version": "1.2.0",
           "publishTimestamp": 1797904917,
@@ -342,6 +407,19 @@
         "directory": "pr-dashboard"
       },
       "versions": [
+        {
+          "version": "1.4.0",
+          "publishTimestamp": 1798128942,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "15cabc2669a2c57f2a98aa7674f2f60b58463a3e",
+            "path": "pr-dashboard"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
         {
           "version": "1.3.0",
           "publishTimestamp": 1798112236,
