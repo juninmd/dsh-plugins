@@ -1266,14 +1266,26 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
     }
 
     /** One copy of the surfaces for every chat row on the page, read again when a row settles. */
-    const shared = { surfaces: new Map(), listeners: new Set(), pending: null };
+    const shared = { surfaces: new Map(), loadedAt: 0, tails: new Set(), listeners: new Set(), pending: null };
+    const notifyShared = () => { for (const listener of shared.listeners) listener(); };
+
+    /** Redraw the calling component when the shared surfaces change. */
+    function useShared() {
+      const [, redraw] = useState(0);
+      useEffect(() => {
+        const listener = () => redraw((n) => n + 1);
+        shared.listeners.add(listener);
+        return () => { shared.listeners.delete(listener); };
+      }, []);
+    }
 
     function refreshShared() {
       shared.pending ??= requestJson(SURFACES_API).then((data) => {
         shared.surfaces = new Map(data.surfaces.map((surface) => [surface.surfaceId, surface]));
+        shared.loadedAt = data.now;
       }).finally(() => {
         shared.pending = null;
-        for (const listener of shared.listeners) listener();
+        notifyShared();
       });
       return shared.pending;
     }
@@ -1290,13 +1302,10 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
 
     /** One surface inside the chat; a click answers there as the user's message. */
     function InlineSurface({ surfaceId, title, sessionId, t }) {
-      const [, redraw] = useState(0);
+      useShared();
       const [state, setState] = useState({ phase: 'loading' });
       useEffect(() => {
-        const listener = () => redraw((n) => n + 1);
-        shared.listeners.add(listener);
         refreshShared().then(() => setState({ phase: 'ready' }), (error) => setState({ phase: 'ready', error }));
-        return () => { shared.listeners.delete(listener); };
       }, [surfaceId]);
 
       async function answer(action) {
@@ -1320,19 +1329,46 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         state.phase === 'sending' || state.note ? h('p', { className: 'a2ui-hint', role: 'status' }, state.phase === 'sending' ? t('sending') : state.note) : null);
     }
 
-    /** The row of one `a2ui_render` call. A call that only changed data points at the surface drawn above. */
+    /**
+     * The row of one `a2ui_render` call while the agent works. A call that only changed data,
+     * or one whose surface moved under the finished answer, is a single line.
+     */
     function ToolView({ phase, block, sessionId, inspect, t }) {
+      useShared();
       const answer = phase === 'result' ? resultOf(block) : null;
       useEffect(() => { if (answer) refreshShared().catch(() => {}); }, [phase]);
       const body = () => {
         if (phase !== 'result') return h('p', { className: 'a2ui-hint', role: 'status' }, t('drawing'));
         if (!answer) return h('p', { className: 'a2ui-hint' }, t('drawFailed'), ' ', inspect ? h('button', { type: 'button', className: 'a2ui-btn', onClick: inspect }, t('inspectJson')) : null);
         const drawn = new Set(answer.drawn);
-        return answer.surfaces.map(({ surfaceId, title }) => (drawn.has(surfaceId)
+        return answer.surfaces.map(({ surfaceId, title }) => (drawn.has(surfaceId) && !shared.tails.has(surfaceId)
           ? h(InlineSurface, { key: surfaceId, surfaceId, title, sessionId, t })
           : h('p', { key: surfaceId, className: 'a2ui-hint' }, t('updated', { title }))));
       };
       return h('div', { className: 'a2ui-inline a2ui-stack' }, h('style', null, STYLES), body());
+    }
+
+    /** Under a finished answer, the surfaces it drew: the harness folds the tool rows away once a turn ends. */
+    function TurnTail({ turn, sessionId, t }) {
+      useShared();
+      const [start, end] = [turn.start?.time, turn.end?.time];
+      const isKnown = start !== undefined && end !== undefined;
+      useEffect(() => {
+        if (isKnown && shared.loadedAt < end) refreshShared().catch(() => {});
+      }, [end]);
+      const drawn = isKnown
+        ? [...shared.surfaces.values()].filter(({ drawnIn }) => drawnIn?.sessionId === sessionId && drawnIn.at >= start && drawnIn.at <= end)
+        : [];
+      const ids = drawn.map(({ surfaceId }) => surfaceId);
+      useEffect(() => {
+        if (ids.length === 0) return undefined;
+        for (const id of ids) shared.tails.add(id);
+        notifyShared();
+        return () => { for (const id of ids) shared.tails.delete(id); };
+      }, [ids.join('\n')]);
+      if (drawn.length === 0) return null;
+      return h('div', { className: 'a2ui-inline a2ui-stack' }, h('style', null, STYLES),
+        drawn.map(({ surfaceId, title }) => h(InlineSurface, { key: surfaceId, surfaceId, title, sessionId, t })));
     }
 
     return {
@@ -1340,6 +1376,7 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
       apply(ctx) {
         kit.register(ctx, { order: 25, Panel, PanelIcon });
         ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({ name: 'tool.call.toolview', key: 'a2ui_render', locale: NS }, ToolView));
+        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({ name: 'conversation.chat.turnTail', id: PANEL_ID, order: 10, locale: NS }, TurnTail));
       },
     };
   },

@@ -178,3 +178,18 @@ test('a chart draws bound series, offers the numbers as a table, and says when t
   assert.equal(findAll(tree, (node) => node.type === 'path' && String(node.props.d).includes(' Q ')).length, 3, 'one column per number');
   client.dispose();
 });
+
+test('a finished answer shows what it drew, in its own chat and turn only', async () => {
+  const { host, client } = await open([]);
+  const start = Date.now();
+  await host.tools.get('a2ui_render').execute({ messages: [{ updateComponents: { surfaceId: 'mine', components: [{ id: 'root', component: 'Text', text: 'Body' }] } }] }, { agent: { id: 'chat-1' } });
+  const tail = async (from, to, sessionId = 'chat-1') => {
+    client.unmount();
+    return textOf(await client.renderSlot('conversation.chat.turnTail', { turn: { start: { time: from }, end: to && { time: to } }, sessionId }));
+  };
+  assert.match(await tail(start, Date.now()), /Body/);
+  assert.equal(await tail(start, Date.now(), 'chat-2'), '');
+  assert.equal(await tail(start - 20, start - 10), '');
+  assert.equal(await tail(start, undefined), '', 'an open turn still shows the tool row');
+  client.dispose();
+});

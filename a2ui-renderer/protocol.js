@@ -224,6 +224,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       dataModel: structuredClone(surface.dataModel),
       createdAt: surface.createdAt,
       updatedAt: surface.updatedAt,
+      drawnIn: surface.drawnIn,
     };
   }
 
@@ -263,6 +264,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
         dataModel: isPlainObject(payload.dataModel) ? structuredClone(payload.dataModel) : {},
         createdAt: existing?.createdAt ?? timestamp,
         updatedAt: timestamp,
+        drawnIn: existing?.drawnIn,
       };
       surfaces.set(surfaceId, surface);
       return { type, surfaceId, surface: serializeSurface(surface) };
@@ -455,14 +457,19 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     return copy;
   }
 
+  /** Remember the chat and the moment (epoch ms) that last drew these surfaces, so they show under that answer. */
+  function markDrawn(ids, drawnIn) {
+    for (const id of ids) if (surfaces.has(id)) surfaces.get(id).drawnIn = drawnIn;
+  }
+
   /** Surfaces saved by an earlier run; a malformed one is left out. */
   function restore(saved) {
     for (const raw of (Array.isArray(saved) ? saved : []).slice(-MAX_SURFACES)) {
       try {
-        const { surfaceId, version, components, createdAt, updatedAt, ...rest } = raw;
+        const { surfaceId, version, components, createdAt, updatedAt, drawnIn, ...rest } = raw;
         applyMessage({ version, createSurface: { surfaceId, ...rest } });
         applyMessage({ version, updateComponents: { surfaceId, components, rootId: rest.rootId } });
-        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt });
+        Object.assign(surfaces.get(surfaceId), { createdAt, updatedAt, drawnIn });
       } catch (error) {
         if (!(error instanceof A2UIProtocolError || error instanceof TypeError)) throw error;
       }
@@ -482,6 +489,7 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
     settleAction,
     listSurfaces,
     summarize,
+    markDrawn,
     restore,
     getActions,
     clear,

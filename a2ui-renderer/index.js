@@ -106,6 +106,7 @@ export function apply(ctx, config = {}) {
     GET: () => ({
       ok: true,
       versions: SUPPORTED_VERSIONS,
+      now: Date.now(),
       surfaces: store.listSurfaces(),
       pendingActions: store.getActions().length,
     }),
@@ -143,15 +144,17 @@ export function apply(ctx, config = {}) {
       },
     },
     required: ['messages'],
-    async execute(args) {
+    async execute(args, exec) {
       const results = store.applyBatch(args.messages);
+      const drawn = [...new Set(results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents').map(({ surfaceId }) => surfaceId))];
+      const sessionId = exec?.agent?.session?.id ?? exec?.agent?.id;
+      if (sessionId) store.markDrawn(drawn, { sessionId, at: Date.now() });
       changed();
-      const drawn = results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents');
       return {
         ok: true,
         applied: results.length,
         surfaces: store.summarize(results.flatMap(({ surfaceId }) => surfaceId ?? [])),
-        drawn: [...new Set(drawn.map(({ surfaceId }) => surfaceId))],
+        drawn,
         responses: results.filter((r) => r.type === 'callRendererFunction').map((r) => r.response),
       };
     },
