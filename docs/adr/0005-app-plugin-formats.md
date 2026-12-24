@@ -1,4 +1,4 @@
-# ADR 0004: Read the plugin formats of Claude Code, Codex, and Cursor
+# ADR 0005: Read the plugin formats of Claude Code, Codex, and Cursor
 
 - Status: accepted
 - Date: 2026-12-24

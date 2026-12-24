@@ -31,6 +31,8 @@ export function createHost({ sessions, llm, rejection } = {}) {
       async unset(ref) { env.refs.delete(ref); },
     },
     mcpManager: createMcpManager(env.mcpServers),
+    llm,
+    agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-v4-pro' }) },
     skills: {
       registerProvider(create) { env.skillProviders.push(create({ invalidate() { env.skillChanges += 1; } })); },
     },

@@ -65,7 +65,7 @@ The panel names every part it left out. Hooks of these formats expect the tools 
 - Private repositories work when `git` already has access to them without asking for a password.
 - Tested on Linux only.
 
-The design is in [ADR 0003](../docs/adr/0003-agent-plugins.md) and [ADR 0004](../docs/adr/0004-app-plugin-formats.md).
+The design is in [ADR 0003](../docs/adr/0003-agent-plugins.md) and [ADR 0005](../docs/adr/0005-app-plugin-formats.md).
 
 ## Testing
 

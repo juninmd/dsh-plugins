@@ -68,6 +68,22 @@ function createRenderer() {
   return { React, render, unmount };
 }
 
+/** The harness's main panel selection. */
+function createLayout() {
+  let info = { activePanelId: null };
+  const listeners = new Set();
+  return {
+    panelInfo: {
+      getSnapshot: () => info,
+      subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    },
+    selectPanel(activePanelId) {
+      info = { activePanelId };
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
 export async function loadClient(plugin) {
   let definition;
   globalThis.window = { __ModuleLoader__: { load(value) { definition = value; } } };
@@ -77,10 +93,13 @@ export async function loadClient(plugin) {
   const slots = [];
   const bundle = definition.factory((name) => {
     if (name === 'react') return React;
+    if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return { MarkdownText: ({ text }) => text };
     throw new Error(`unexpected module ${name}`);
   });
   const disposers = [];
+  const layout = createLayout();
   bundle.apply({
+    layout,
     effect(callback) { disposers.push(callback()); },
     locale: {
       register(ns, locale, dictionary) {
@@ -107,8 +126,9 @@ export async function loadClient(plugin) {
     id: definition.id,
     dictionaries,
     slots,
+    layout,
     /** Render what a plugin put in another slot, with the props its owner would pass. */
-    renderSlot: (slot, props, locale = 'en') => render(React.createElement(slots.find(({ name }) => name === slot).component, { ...props, t: translate(locale) })),
+    renderSlot: (slot, props = {}, locale = 'en') => render(React.createElement(slots.find(({ name }) => name === slot).component, { ...props, t: translate(locale) })),
     unmount,
     renderPanel: (locale = 'en') => render(React.createElement(Panel, { t: translate(locale) })),
     dispose() {

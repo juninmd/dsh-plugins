@@ -8,7 +8,7 @@ Unit tests mock the harness. This folder runs the plugins inside a **real** Deep
 # 1. Install the harness (any folder) and link the plugins into a profile.
 npm install @deepseek-ai/dsh@0.3.0-rc.4
 export DSH_HOME=$PWD/dsh-home
-for p in pr-dashboard a2ui-renderer mcp-client mcp-connect agent-plugins grok-mode; do
+for p in pr-dashboard a2ui-renderer mcp-client mcp-connect agent-plugins grok-mode google-chat-digest; do
   npx dsh plugin --profile web add link:/path/to/dsh-plugins/$p
 done
 
@@ -31,6 +31,19 @@ Open the printed URL, pick a workspace, and chat:
 | `/agent Mika`, then any message | The reply starts with "Oi, aqui é Mika": the agent persona reached the system prompt. |
 
 `/tmp/mock-llm.jsonl` holds each request the harness sent, including the assembled `system` prompt (look for `# Grok mode`) and the `<grok-mode-memories>` runtime context.
+
+### Google Chat digest
+
+Run `node homolog/fake-google.mjs` and point the plugin at it in `$DSH_HOME/profiles/web/cordis.patch.yml`:
+
+```yaml
+- id: google-chat-digest
+  config:
+    chatUrl: http://127.0.0.1:4950/mcp
+    google: { authorize: 'http://127.0.0.1:4950/auth', token: 'http://127.0.0.1:4950/token', revoke: 'http://127.0.0.1:4950/revoke' }
+```
+
+Connect with the client `123-abc.apps.googleusercontent.com` and the secret `fake-secret`.
 
 ## Last run (2026-12-20, DeepSeek Harness 0.3.0-rc.4)
 
@@ -75,5 +88,11 @@ Sixth run (2026-12-22, closer to Grok Bot):
 - `agent_message` handed a task to Radar. The mock waits 25 s on messages containing `SLOW`, so the sidebar showed Radar as "trabalhando…", then "resposta nova".
 - With notifications on and the window unfocused, the browser notification quoted Radar's reply.
 - Hiding Radar took it out of the sidebar, and showing it brought it back.
+
+Eleventh run (2026-12-24, Google Chat digest), pt-BR, light, dark, and at 390px, against `fake-google.mjs`:
+- Setup, a wrong secret explained, sign-in, and the first digest; the injected picture and link of the scripted answer did not reach the page.
+- A time set one minute ahead ran by itself. The button toggled the sidebar over a chat and over **Plugins** without changing either.
+- Cancelling a sign-in returned to the setup, and disconnecting and connecting again made a new digest.
+- Found and fixed: Escape stopped working after a screen change took the focused field away.
 
 Screenshots: [`docs/evidence`](../docs/evidence).
