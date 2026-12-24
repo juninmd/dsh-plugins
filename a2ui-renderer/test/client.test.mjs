@@ -298,7 +298,6 @@ test('an update by the agent keeps what the user is typing', async () => {
   const input = async () => findAll(await row(), (node) => node.type === 'input')[0];
   await row();
   (await input()).props.onChange({ target: { value: 'half written' } });
-  await new Promise((resolve) => { setTimeout(resolve, 5); }); // another updatedAt
   await host.tools.get('a2ui_render').execute({ messages: [{ updateDataModel: { surfaceId: 's1', path: '/done', value: 3 } }] });
   await client.renderSlot('tool.call.toolview', { phase: 'preparing', block: {} });
   assert.match(textOf(await row()), /Build \(75%\)/);

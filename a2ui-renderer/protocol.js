@@ -206,10 +206,19 @@ export function createDefaultFunctionRegistry() {
   return fns;
 }
 
+/** The time, never twice the same: panels redraw when `updatedAt` changes, and two updates can come in one millisecond. */
+function createClock() {
+  let last = 0;
+  return () => {
+    last = Math.max(Date.now(), last + 1);
+    return new Date(last).toISOString();
+  };
+}
+
 /**
  * Stateful in-memory store for A2UI surfaces, pending user actions, and function responses.
  */
-export function createA2UIStore({ functions = createDefaultFunctionRegistry(), now = () => new Date().toISOString() } = {}) {
+export function createA2UIStore({ functions = createDefaultFunctionRegistry(), now = createClock() } = {}) {
   const surfaces = new Map();
   const actions = [];
   const functionResponses = [];
