@@ -7,12 +7,12 @@ const event = (kind, second) => ({ kind, at: `2026-12-24T10:00:0${second}.000Z`,
 
 let client;
 /** A browser with its storage and notifications, over a Host that answers `state.events`. */
-async function open(state, stored = {}) {
+async function open(state, stored = {}, lists = {}) {
   const items = new Map(Object.entries(stored).map(([key, value]) => [`pr-dashboard:${key}`, value]));
   globalThis.localStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
   const shown = [];
   globalThis.Notification = class { static permission = 'granted'; constructor(title, options) { shown.push([title, options.tag]); } };
-  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, hosts: [{ id: 'h', provider: 'github', label: 'GH', error: null }], authored: [pull], reviewRequested: [], errors: [], truncated: {}, events: state.events, fetchedAt: '2026-12-24T10:00:00Z' }));
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, hosts: [{ id: 'h', provider: 'github', label: 'GH', error: null }], authored: [pull], reviewRequested: [], ...lists, errors: [], truncated: {}, events: state.events, fetchedAt: '2026-12-24T10:00:00Z' }));
   client = await loadClient('pr-dashboard');
   return { shown, items };
 }
@@ -56,4 +56,46 @@ test('the CI badge takes the place of the merge state that repeats it', async ()
   await open({ events: [] });
   const badges = findAll(await client.renderPanel('pt'), ({ props }) => props.className === 'prd-badge').map((badge) => textOf([badge]).trim());
   assert.deepEqual(badges, ['CI falhou']);
+});
+
+const many = [
+  { title: 'Botão da navegação', status: 'ready', checks: 'passing' }, { title: 'Fix login', status: 'checks_failing', checks: 'failing' },
+  { title: 'Update docs', repo: 'a/docs', status: 'conflict', checks: 'failing' }, { title: 'Try it', isDraft: true, status: 'draft' },
+  { title: 'Menu', repo: 'a/docs', status: 'ready', reviewDecision: 'changes_requested' }, { title: 'Old', hostId: 'other', status: 'behind', author: 'ana' },
+].map((fields, index) => ({ ...pull, checks: null, ...fields, id: `p${index}`, number: index + 10 }));
+const titles = (tree) => findAll(tree, ({ props }) => props.className === 'prd-rowTitle').map((link) => textOf([link]).trim());
+const chips = (tree) => findAll(tree, ({ props }) => 'aria-pressed' in props);
+const chip = (tree, text) => findAll(tree, ({ props }) => props.className === 'prd-chip').find((node) => textOf([node]).includes(text));
+const field = (tree, type) => findAll(tree, (node) => node.type === type && String(node.props.className).includes('prd-input'))[0];
+
+test('a long list can be searched and narrowed to a repository and a state', async () => {
+  await open({ events: [] }, {}, { authored: many });
+  const show = () => client.renderPanel();
+  assert.deepEqual(chips(await show()).map((node) => textOf([node]).replace(/\s+/g, ' ').trim()), ['Ready to merge 2', 'CI failing 2', 'Conflicts 1', 'Changes requested 1', 'Drafts 1']);
+  for (const [search, expected] of [['botao NAVEG', ['Botão da navegação']], ['#11', ['Fix login']], ['ana', ['Old']], ['a/b#13', ['Try it']], ['GH', []], ['a/docs', ['Update docs', 'Menu']]]) {
+    field(await show(), 'input').props.onChange({ target: { value: search } });
+    assert.deepEqual(titles(await show()), expected, search);
+  }
+  chip(await show(), 'CI failing').props.onClick();
+  assert.deepEqual(titles(await show()), ['Update docs']);
+  assert.match(textOf(await show()), /1 of 6/);
+  chip(await show(), 'Clear').props.onClick();
+  assert.equal(titles(await show()).length, 6);
+
+  const options = findAll([field(await show(), 'select')], (node) => node.type === 'option').map((node) => textOf([node]).trim());
+  assert.deepEqual(options, ['All repositories', 'a/b (3)', 'a/b (1)', 'a/docs (2)'], 'the same name on two servers is two repositories');
+  field(await show(), 'select').props.onChange({ target: { value: 'other a/b' } });
+  assert.deepEqual(titles(await show()), ['Old']);
+  field(await show(), 'input').props.onChange({ target: { value: 'zzz' } });
+  assert.match(textOf(await show()), /No pull request matches these filters/);
+});
+
+test('a short list has no filter, and the other list keeps the one chosen', async () => {
+  await open({ events: [] }, {}, { authored: many, reviewRequested: [pull] });
+  const tree = await client.renderPanel();
+  assert.equal(findAll(tree, ({ props }) => props.role === 'search').length, 1);
+  field(tree, 'select').props.onChange({ target: { value: 'h a/docs' } });
+  const selects = findAll(await client.renderPanel(), (node) => node.type === 'select');
+  assert.deepEqual(selects.map(({ props }) => props.value), ['h a/docs', 'h a/docs']);
+  assert.match(textOf([selects[1]]), /a\/docs \(0\)/, 'the menu says which repository hides the list');
 });

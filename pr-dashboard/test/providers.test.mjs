@@ -110,6 +110,8 @@ test('status and review mappings cover both providers', () => {
   assert.equal(mapGitHubStatus(false, 'BLOCKED', 'APPROVED'), 'blocked');
   assert.equal(mapGitHubStatus(true, 'CLEAN', null), 'draft');
   assert.equal(mapGitHubStatus(false, 'DIRTY', null), 'conflict');
+  assert.equal(mapGitHubStatus(false, 'UNSTABLE', null, 'failing'), 'checks_failing');
+  assert.equal(mapGitHubStatus(false, 'UNSTABLE', null, 'running'), 'checks_running', 'checks that still run did not fail');
   assert.equal(mapGitHubStatus(false, null, 'APPROVED'), 'unknown');
   assert.equal(mapGitLabStatus(false, 'mergeable'), 'ready');
   assert.equal(mapGitLabStatus(false, 'not_approved'), 'awaiting_approval');

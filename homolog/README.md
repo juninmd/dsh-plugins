@@ -32,6 +32,10 @@ Open the printed URL, pick a workspace, and chat:
 
 `/tmp/mock-llm.jsonl` holds each request the harness sent, including the assembled `system` prompt (look for `# Grok mode`) and the `<grok-mode-memories>` runtime context.
 
+### Pull request dashboard
+
+Run `node homolog/fake-github.mjs` and add the server `http://127.0.0.1:4960` in the panel, with any token. It has 74 pull requests in seven repositories.
+
 ### Google Chat digest
 
 Run `node homolog/fake-google.mjs` and point the plugin at it in `$DSH_HOME/profiles/web/cordis.patch.yml`:
