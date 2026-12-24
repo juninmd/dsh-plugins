@@ -11,6 +11,7 @@ A Grok-style experience: your own agents with personality, avatar, voice, and ro
 ![Agents in the sidebar and an agent profile](docs/evidence/grok-mode/agents-profile-pt.png)
 
 - **Like Grok Bot**: each agent has its own memory plus shared facts about you, live status in the sidebar (working, needs your OK, new reply), browser notifications, a primary agent that hands tasks to teammates (`agent_message`), monthly and one-time routines with run history, and pinned or hidden agents.
+- **Group chats** with 2 to 6 agents in one conversation, and **a model per agent** that leaves your default model alone.
 - **Bot settings**: a screen to create, edit, duplicate, delete, export, and import agent profiles (JSON). Tools `agent_list`, `agent_create`, `agent_update`, `agent_delete`, `agent_export`, and `agent_import` let you manage the bots from any chat.
 - **Sidebar layout**: Standard, Compact (default), or Grid, which restyle the harness's own sidebar so more chats fit.
 - **My agents**: each agent is a sidebar row with its avatar and last-message preview; its profile has chat, routines with on/off switches, suggestions, and a voice. `/agent <name>` brings one into any chat.
@@ -22,6 +23,7 @@ A Grok-style experience: your own agents with personality, avatar, voice, and ro
 
 A sidebar panel that lists open pull requests you created and pull requests where your review is requested, across GitHub, GitLab, and self-managed servers (custom domains supported).
 
+- **CI status** on every pull request, and **news** since your last visit: review requested, CI failed, changes requested, approved. A dot in the sidebar and, if you allow it, a browser notification.
 - Two tabs: **Created by me** and **Review requested** (GitLab shows merge requests where you are assigned as reviewer).
 - Add servers with a URL and a personal access token. Tokens stay on the Host in the credentials store and are never returned to the browser.
 - Open PRs/MRs in a new tab; no merge/approve actions from the panel.
@@ -32,6 +34,10 @@ A sidebar panel that lists open pull requests you created and pull requests wher
 
 Declarative **Agent-to-User Interface (A2UI v0.9 / v0.9.1 / v1.0)** renderer plugin for cards, forms, lists, progress bars, and approval flows.
 
+![A chart and metrics drawn inside the chat](docs/evidence/rivals-2026-12-24/a2ui-chat-dark.png)
+
+- **Inside the chat**: surfaces appear in the agent's answer and stay there; a click goes back to the agent as your message.
+- **Charts, sortable tables, tabs, and metrics**, on top of the standard catalog.
 - Safe component catalog with zero `dangerouslySetInnerHTML`/`eval` and strict URL sanitization.
 - RFC 6901 JSON Pointer data binding with prototype-pollution guards and two-way form inputs.
 - Supports `createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`, `callRendererFunction`, and `agentFunctionResponse`.
@@ -55,7 +61,7 @@ The short way to connect an MCP server: paste whatever its page gives you, and t
 ![A pasted server, one from the catalog, and one that failed with its reason](docs/evidence/mcp-connect/servers-pt.png)
 
 - **Paste anything**: an address, an `npx`/`uvx`/`docker` command, `claude mcp add …`, a Cursor install link, or the JSON of another app. Blanks such as `<your key>` become fields.
-- **Catalog** of 12 servers, and **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
+- **Catalog** of 12 servers, **search in the official MCP Registry** with thousands more, and **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
 - Finds the right path and the sign-in by itself: browser login (OAuth), token, or none.
 - Secrets go to the credential store; a local command only runs after you confirm it.
 - Connects through the harness's own MCP manager. Use **MCP Client** above for Tasks and MCP Apps.
@@ -100,7 +106,7 @@ To work on a plugin, link its folder from a local checkout instead:
 dsh plugin --profile web add link:/path/to/dsh-plugins/grok-mode
 ```
 
-Tested on DeepSeek Harness 0.3.0-rc.4, the oldest version MCP Connect and Agent Plugins accept. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
+Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1. 0.3.0-rc.4 is the oldest version MCP Connect and Agent Plugins accept. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
 
 ## Repository layout
 

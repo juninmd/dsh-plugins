@@ -69,7 +69,7 @@ function publicState(store, crew) {
   };
 }
 
-const ERROR_STATUSES = { not_found: 404, private_mode: 409, conflict: 409, limit: 409, io_error: 500, unavailable: 503 };
+const ERROR_STATUSES = { not_found: 404, private_mode: 409, conflict: 409, limit: 409, io_error: 500, unavailable: 503, model_unavailable: 409 };
 
 const errorView = (error) => describeError(error, [StoreError, CrewError]);
 

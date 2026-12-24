@@ -5,6 +5,9 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { CrewError, clean } from './crew-base.js';
+import { leaveGroups, parseGroups } from './groups.js';
+import { cleanModel } from './models.js';
 import { MODE_IDS, STYLE_IDS } from './personas.js';
 
 export const MAX_AGENTS = 24;
@@ -14,12 +17,7 @@ export const AVATAR_COLORS = ['#22c55e', '#ec4899', '#f97316', '#eab308', '#14b8
 export const AVATAR_FACES = ['happy', 'wink', 'cool', 'sleepy', 'surprised', 'grin'];
 export const AVATAR_SHAPES = ['blob', 'round', 'square', 'ghost'];
 
-export class CrewError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
+export { CrewError };
 
 function hash(text) {
   let value = 2166136261;
@@ -38,11 +36,6 @@ export function defaultAvatar(name) {
     face: AVATAR_FACES[(h >>> 8) % AVATAR_FACES.length],
     shape: AVATAR_SHAPES[(h >>> 16) % AVATAR_SHAPES.length],
   };
-}
-
-function clean(value, max) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/[ \t]+/g, ' ').trim().slice(0, max);
 }
 
 function cleanAvatar(value, name) {
@@ -136,7 +129,7 @@ export const SIDEBAR_LAYOUTS = ['standard', 'compact', 'grid'];
 export const DEFAULT_SIDEBAR_LAYOUT = 'compact';
 
 export function emptyCrew() {
-  return { seeded: false, agents: [], bindings: {}, ui: { sidebar: DEFAULT_SIDEBAR_LAYOUT, notify: false } };
+  return { seeded: false, agents: [], groups: [], bindings: {}, ui: { sidebar: DEFAULT_SIDEBAR_LAYOUT, notify: false } };
 }
 
 /** Validate a stored crew, dropping anything malformed. */
@@ -155,6 +148,7 @@ export function parseCrew(raw) {
       }
     }
   }
+  parseGroups(crew, raw.groups);
   // at most one primary agent
   let primarySeen = false;
   for (const agent of crew.agents) {
@@ -163,7 +157,7 @@ export function parseCrew(raw) {
   }
   if (typeof raw.ui?.notify === 'boolean') crew.ui.notify = raw.ui.notify;
   if (raw.bindings && typeof raw.bindings === 'object') {
-    const ids = new Set(crew.agents.map((a) => a.id));
+    const ids = new Set([...crew.agents, ...crew.groups].map((owner) => owner.id));
     for (const [sessionId, agentId] of Object.entries(raw.bindings)) {
       if (typeof sessionId === 'string' && sessionId.length <= 128 && ids.has(agentId)) crew.bindings[sessionId] = agentId;
     }
@@ -196,6 +190,7 @@ function buildAgent(value, existing) {
     mode: MODE_IDS.includes(value.mode) ? value.mode : MODE_IDS.includes(existing?.mode) ? existing.mode : 'grok',
     style: STYLE_IDS.includes(value.style) ? value.style : STYLE_IDS.includes(existing?.style) ? existing.style : 'default',
     voice: clean(value.voice ?? existing?.voice, 80),
+    model: cleanModel(value.model === undefined ? existing?.model : value.model),
     avatar: cleanAvatar(value.avatar ?? existing?.avatar, name),
     routines,
     homeSessionId: typeof (value.homeSessionId ?? existing?.homeSessionId) === 'string' ? (value.homeSessionId ?? existing.homeSessionId) : null,
@@ -235,7 +230,7 @@ export const STARTER_AGENTS = [
 export const PROFILE_FORMAT = 'grok-mode.agent-profiles';
 export const PROFILE_VERSION = 1;
 
-/** A portable agent profile: identity, personality, avatar, voice, and routines, without runtime state. */
+/** A portable agent profile: identity, personality, avatar, voice, and routines, without runtime state or the model, which depends on each harness. */
 export function exportProfile(agent) {
   return {
     name: agent.name,
@@ -323,12 +318,15 @@ export function createCrewOps(now = () => new Date()) {
       if (index === -1) throw new CrewError('not_found', `No agent with id ${id}.`);
       const [removed] = crew.agents.splice(index, 1);
       for (const [sessionId, agentId] of Object.entries(crew.bindings)) if (agentId === id) delete crew.bindings[sessionId];
+      leaveGroups(crew, id);
       return removed;
     },
     duplicate(crew, id) {
       const source = crew.agents.find((a) => a.id === id);
       if (!source) throw new CrewError('not_found', `No agent with id ${id}.`);
-      return this.importProfiles(crew, [{ ...exportProfile(source), name: uniqueName(crew, source.name) }], { onConflict: 'rename' }).agents[0];
+      const [copy] = this.importProfiles(crew, [{ ...exportProfile(source), name: uniqueName(crew, source.name) }], { onConflict: 'rename' }).agents;
+      copy.model = source.model;
+      return copy;
     },
     /** Add profiles to the crew. Conflicting names are renamed, replace the existing agent, or are skipped. */
     importProfiles(crew, profiles, { onConflict = 'rename' } = {}) {
@@ -342,11 +340,11 @@ export function createCrewOps(now = () => new Date()) {
           // imported routines start paused, so a shared profile never runs prompts on its own
           try { return [cleanRoutine({ ...r, enabled: false })]; } catch { return []; }
         });
-        const value = { ...profile, name: wanted, routines, lastMessage: null, homeSessionId: null, primary: false, pinned: false, hidden: false };
+        const value = { ...profile, name: wanted, routines, lastMessage: null, homeSessionId: null, model: null, primary: false, pinned: false, hidden: false };
         if (existing && onConflict === 'skip') { report.skipped.push(wanted); continue; }
         if (existing && onConflict === 'replace') {
           const index = crew.agents.indexOf(existing);
-          crew.agents[index] = buildAgent({ ...value, homeSessionId: existing.homeSessionId }, { id: existing.id, createdAt: existing.createdAt });
+          crew.agents[index] = buildAgent({ ...value, homeSessionId: existing.homeSessionId, model: existing.model }, { id: existing.id, createdAt: existing.createdAt });
           report.replaced.push(wanted);
           report.agents.push(crew.agents[index]);
           continue;

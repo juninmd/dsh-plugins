@@ -23,7 +23,7 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 |---|---|---|
 | `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js` | A2UI message engine and surfaces; `pointer.js` is also inlined into `client.js` |
 | `agent-plugins` | `index.js`, `sources.js`, `library.js`, `package.js`, `manifest.js`, `app-formats.js`, `files.js`, `frontmatter.js`, `components.js`, `hooks.js`, `hook-runner.js`, `tool-profiles.js` | packages of the open Agent Plugins format and of Claude Code, Codex, and Cursor (`app-formats.js`): download and review, validation, and registration of their skills, MCP servers, and hooks in the harness ([ADR 0003](docs/adr/0003-agent-plugins.md)) |
-| `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents" |
+| `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew-base.js`, `crew.js`, `groups.js`, `models.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents", group chats, model per agent |
 | `mcp-client` | `index.js`, `protocol.js`, `task-store.js` | MCP servers as credential records, stateless MCP calls, tracked Tasks file |
 | `mcp-connect` | `index.js`, `command.js`, `parse.js`, `draft.js`, `detect.js`, `catalog.js`, `registry.js`, `sources.js`, `servers.js` | pasted text to a draft without secrets, sign-in detection, and registrations in the harness's `mcpManager` ([ADR 0002](docs/adr/0002-mcp-connect.md)) |
 | `pr-dashboard` | `index.js`, `providers.js`, `changes.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |

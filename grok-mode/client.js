@@ -342,6 +342,26 @@ window.__ModuleLoader__.load({
       agentNamePh: 'e.g. Luna',
       agentTagline: 'Role',
       agentTaglinePh: 'e.g. Writing coach who loves puns',
+      agentModel: 'Model',
+      agentModelDefault: 'Harness default',
+      agentModelGone: '{model} (unavailable)',
+      agentModelHelp: 'Used only in this agent\'s chats, including the current one. Your default model for other chats does not change.',
+      errorModelUnavailable: 'This model is no longer available. Pick another one.',
+      groupsHeading: 'Group chats',
+      groupsHelp: 'Put several agents in one chat. Name who should answer, or let the one who fits best reply.',
+      groupNew: 'New group',
+      groupName: 'Group name',
+      groupNamePh: 'e.g. Launch team',
+      groupMembers: 'Who joins ({min} to {max} agents)',
+      groupCreate: 'Create group',
+      groupOpen: 'Open chat',
+      groupFresh: 'New chat',
+      groupDeleteOne: 'Delete the group {name}',
+      groupEditOne: 'Edit the group {name}',
+      groupCreated: 'Group {name} created.',
+      groupsEmpty: 'No groups yet.',
+      groupTag: 'group',
+      groupNeedsAgents: 'Create at least {min} agents to start a group.',
       agentPersona: 'Personality',
       agentPersonaPh: 'How does this agent think and talk? e.g. Warm, curious, answers with an example first, never uses jargon.',
       agentPersonaEmpty: 'No personality text yet; it uses the selected mode.',
@@ -578,6 +598,26 @@ window.__ModuleLoader__.load({
       agentNamePh: 'ex.: Luna',
       agentTagline: 'Papel',
       agentTaglinePh: 'ex.: Revisora de textos que adora trocadilhos',
+      agentModel: 'Modelo',
+      agentModelDefault: 'Padrão do harness',
+      agentModelGone: '{model} (indisponível)',
+      agentModelHelp: 'Vale só nos chats deste agente, inclusive o atual. O modelo padrão dos outros chats não muda.',
+      errorModelUnavailable: 'Este modelo não está mais disponível. Escolha outro.',
+      groupsHeading: 'Chats em grupo',
+      groupsHelp: 'Coloque vários agentes no mesmo chat. Diga o nome de quem deve responder ou deixe o mais indicado falar.',
+      groupNew: 'Novo grupo',
+      groupName: 'Nome do grupo',
+      groupNamePh: 'ex.: Time do lançamento',
+      groupMembers: 'Quem participa ({min} a {max} agentes)',
+      groupCreate: 'Criar grupo',
+      groupOpen: 'Abrir chat',
+      groupFresh: 'Novo chat',
+      groupDeleteOne: 'Excluir o grupo {name}',
+      groupEditOne: 'Editar o grupo {name}',
+      groupCreated: 'Grupo {name} criado.',
+      groupsEmpty: 'Nenhum grupo ainda.',
+      groupTag: 'grupo',
+      groupNeedsAgents: 'Crie pelo menos {min} agentes para montar um grupo.',
       agentPersona: 'Personalidade',
       agentPersonaPh: 'Como esse agente pensa e fala? ex.: Calorosa, curiosa, sempre começa com um exemplo, nunca usa jargão.',
       agentPersonaEmpty: 'Sem texto de personalidade; usa o modo escolhido.',
@@ -1153,6 +1193,33 @@ window.__ModuleLoader__.load({
     }
 
     /** Create or edit an agent's identity: name, role, persona, mode, style, avatar. */
+    /** Native select over the harness's model catalog, grouped by provider. */
+    function ModelSelect({ t, id, value, onChange }) {
+      const [catalog, setCatalog] = useState([]);
+      useEffect(() => {
+        let live = true;
+        crewAct({ action: 'list-models' }).then((result) => { if (live) setCatalog(result.catalog); }, () => { /* the default stays selectable */ });
+        return () => { live = false; };
+      }, []);
+      const keyOf = (provider, model) => JSON.stringify([provider, model]);
+      const current = value ? keyOf(value.provider, value.model) : '';
+      const listed = catalog.some((group) => group.models.some((model) => keyOf(group.provider, model.id) === current));
+      return h('div', null,
+        h('label', { className: 'grk-label', htmlFor: id }, t('agentModel')),
+        h('select', {
+          id, className: 'grk-input', style: { width: '100%' }, value: current, 'aria-describedby': `${id}-help`,
+          onChange: (e) => {
+            const [provider, model] = e.target.value ? JSON.parse(e.target.value) : [];
+            onChange(provider ? { provider, model } : null);
+          },
+        },
+        h('option', { value: '' }, t('agentModelDefault')),
+        value && !listed ? h('option', { value: current }, catalog.length === 0 ? value.model : t('agentModelGone', { model: value.model })) : null,
+        catalog.filter((group) => group.models.length > 0).map((group) => h('optgroup', { key: group.provider, label: group.name },
+          group.models.map((model) => h('option', { key: model.id, value: keyOf(group.provider, model.id) }, model.name))))),
+        h('p', { id: `${id}-help`, className: 'grk-muted', style: { margin: '4px 0 0' } }, t('agentModelHelp')));
+    }
+
     function AgentEditor({ t, crew, agent, onDone, onCancel }) {
       const fid = useId();
       const [form, setForm] = useState(() => ({
@@ -1161,6 +1228,7 @@ window.__ModuleLoader__.load({
         persona: agent ? agent.persona : '',
         mode: agent ? agent.mode : 'grok',
         style: agent ? agent.style : 'default',
+        model: agent ? agent.model : null,
         avatar: agent ? agent.avatar : { color: crew.options.colors[Math.floor(Math.random() * crew.options.colors.length)], face: 'happy', shape: 'blob' },
       }));
       const [busy, setBusy] = useState(false);
@@ -1202,6 +1270,7 @@ window.__ModuleLoader__.load({
             h('label', { className: 'grk-label', htmlFor: `${fid}-s` }, t('styleHeading')),
             h('select', { id: `${fid}-s`, className: 'grk-input', style: { width: '100%' }, value: form.style, onChange: set('style') },
               STYLE_ORDER.map((s) => h('option', { key: s, value: s }, t(`style_${s}`)))))),
+        h(ModelSelect, { t, id: `${fid}-model`, value: form.model, onChange: (model) => setForm({ ...form, model }) }),
         error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
         h('div', { className: 'grk-actions' },
           h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || form.name.trim() === '' }, agent ? t('save') : t('agentCreate')),
@@ -1509,6 +1578,14 @@ window.__ModuleLoader__.load({
       const crew = useCrew();
       const agentId = crew && crew.bindings ? crew.bindings[sessionId] : undefined;
       const agent = agentId ? crew.agents.find((a) => a.id === agentId) : null;
+      const group = crew && !agent ? crew.groups.find((g) => g.id === agentId) : null;
+      if (group) {
+        return h('span', { className: 'grk-headChip', title: group.memberIds.map((id) => crew.agents.find((a) => a.id === id)?.name).join(', ') },
+          h('style', null, HEAD_STYLES),
+          h(GroupAvatars, { crew, group, size: 20 }),
+          h('span', null, group.name),
+          h('span', { className: 'grk-headOnline' }, t('groupTag')));
+      }
       if (!agent) return null;
       return h('button', { type: 'button', className: 'grk-headChip', title: t('profileOpenOf', { name: agent.name }), onClick: () => selectPanel(agentPanelId(agent.id)) },
         h('style', null, HEAD_STYLES),
@@ -1522,6 +1599,9 @@ window.__ModuleLoader__.load({
 .grk-headChip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .grk-headChip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .grk-headOnline { color: #16a34a; font-size: 11px; }
+span.grk-headChip { cursor: default; }
+.grk-stack { display: inline-flex; flex: none; }
+.grk-stack > * + * { margin-left: -6px; }
 .grk-presenceWrap { position: relative; display: inline-block; flex: none; }
 .grk-presence { position: absolute; right: 2%; bottom: 2%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-base); }
 `;
@@ -1724,6 +1804,7 @@ select.grk-input { padding-right: 6px; }
             h('div', { className: 'grk-mgrChips' },
               h('span', { className: 'grk-chip' }, `${MODE_EMOJI[agent.mode]} ${t(`mode_${agent.mode}`)}`),
               h('span', { className: 'grk-chip' }, t(`style_${agent.style}`)),
+              agent.model ? h('span', { className: 'grk-chip', title: t('agentModel') }, agent.model.model) : null,
               h('span', { className: 'grk-chip' }, t(agent.routines.length === 1 ? 'routineCountOne' : 'routineCount', { n: agent.routines.length })),
               agent.voice ? h('span', { className: 'grk-chip', title: agent.voice }, '🎙️') : null),
             h('div', { className: 'grk-mgrActions' },
@@ -1739,7 +1820,85 @@ select.grk-input { padding-right: 6px; }
                   h('button', { key: 'n', type: 'button', className: 'grk-btn grk-btnSm', onClick: () => setConfirmId('') }, t('cancel'))]
                 : h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnDanger', 'aria-label': t('deleteOne', { name: agent.name }), onClick: () => setConfirmId(agent.id) }, t('delete')))),
           editingId === agent.id ? h('div', { className: 'grk-mgrEdit' }, h(AgentEditor, { t, crew, agent, onDone: () => { setEditingId(''); setNotice(t('savedAgent', { name: agent.name })); }, onCancel: () => setEditingId('') })) : null))),
-        h('p', { className: 'grk-muted', style: { marginTop: 12 } }, t('toolsHint')));
+        h('p', { className: 'grk-muted', style: { marginTop: 12 } }, t('toolsHint')),
+        h(GroupManager, { t, crew }));
+    }
+
+    /** Overlapping avatars of a group's members. */
+    function GroupAvatars({ crew, group, size }) {
+      const members = group.memberIds.map((id) => crew.agents.find((a) => a.id === id)).filter(Boolean);
+      return h('span', { className: 'grk-stack', 'aria-hidden': true }, members.map((agent) => h(Avatar, { key: agent.id, avatar: agent.avatar, size })));
+    }
+
+    function GroupEditor({ t, crew, group, busy, onSave, onCancel }) {
+      const fid = useId();
+      const [name, setName] = useState(group ? group.name : '');
+      const [memberIds, setMemberIds] = useState(group ? group.memberIds : []);
+      const { groupMin: min, groupMax: max } = crew.limits;
+      const toggle = (id) => setMemberIds(memberIds.includes(id) ? memberIds.filter((m) => m !== id) : [...memberIds, id]);
+      return h('form', { className: 'grk-editor', onSubmit: (e) => { e.preventDefault(); onSave({ name, memberIds }); } },
+        h('label', { className: 'grk-label', htmlFor: `${fid}-n` }, t('groupName')),
+        h('input', { id: `${fid}-n`, className: 'grk-input', style: { width: '100%' }, required: true, maxLength: 40, value: name, placeholder: t('groupNamePh'), onChange: (e) => setName(e.target.value) }),
+        h('fieldset', { className: 'grk-members' },
+          h('legend', { className: 'grk-label' }, t('groupMembers', { min, max })),
+          crew.agents.map((agent) => h('label', { key: agent.id, className: 'grk-member' },
+            h('input', { type: 'checkbox', checked: memberIds.includes(agent.id), disabled: !memberIds.includes(agent.id) && memberIds.length >= max, onChange: () => toggle(agent.id) }),
+            h(Avatar, { avatar: agent.avatar, size: 22 }), agent.name))),
+        h('div', { className: 'grk-actions' },
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || name.trim() === '' || memberIds.length < min }, group ? t('save') : t('groupCreate')),
+          h('button', { type: 'button', className: 'grk-btn', onClick: onCancel }, t('cancel'))));
+    }
+
+    function GroupManager({ t, crew }) {
+      const { busy, error, notice, setError, setNotice, run } = useRunner(t);
+      const [editing, setEditing] = useState('');
+      const [confirmId, setConfirmId] = useState('');
+      const hid = useId();
+      const { groups: max, groupMin: min } = crew.limits;
+
+      async function openChat(group, fresh) {
+        if (!workspaceNavigation()) { setError(t('navUnavailable')); return; }
+        await run('open', { action: 'open-group', id: group.id, fresh }, async (result) => {
+          try {
+            openSession(result.sessionId);
+          } catch {
+            // the last chat no longer opens (deleted or archived): start a fresh one
+            openSession((await crewAct({ action: 'open-group', id: group.id, fresh: true })).sessionId);
+          }
+        });
+      }
+
+      const editor = (group) => h(GroupEditor, {
+        t, crew, group, busy: busy !== '', onCancel: () => setEditing(''),
+        onSave: (value) => {
+          const body = group ? { action: 'update-group', id: group.id, patch: value } : { action: 'create-group', group: value };
+          void run('save', body, (result) => { setEditing(''); setNotice(group ? t('savedAgent', { name: result.group.name }) : t('groupCreated', { name: result.group.name })); });
+        },
+      });
+
+      return h('section', { className: 'grk-groups', 'aria-labelledby': hid },
+        h('div', { className: 'grk-mgrToolbar' },
+          h('h2', { id: hid, className: 'grk-h2', style: { margin: 0 } }, t('groupsHeading')),
+          h('button', { type: 'button', className: 'grk-btn', style: { marginLeft: 'auto' }, disabled: crew.agents.length < min || crew.groups.length >= max, 'aria-expanded': editing === 'new' ? 'true' : 'false', onClick: () => setEditing(editing === 'new' ? '' : 'new') }, `+ ${t('groupNew')}`)),
+        h('p', { className: 'grk-help' }, crew.agents.length < min ? t('groupNeedsAgents', { min }) : t('groupsHelp')),
+        error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
+        notice ? h('div', { className: 'grk-toast', role: 'status' }, notice) : null,
+        editing === 'new' ? h('div', { className: 'grk-softCard' }, editor(null)) : null,
+        crew.groups.length === 0 ? (editing === 'new' ? null : h('p', { className: 'grk-empty' }, t('groupsEmpty'))) : h('ul', { className: 'grk-mgrList' }, crew.groups.map((group) => h('li', { key: group.id, className: 'grk-mgrItem' },
+          h('div', { className: 'grk-mgrRow' },
+            h(GroupAvatars, { crew, group, size: 32 }),
+            h('div', { className: 'grk-mgrMain' },
+              h('div', { className: 'grk-mgrName' }, group.name),
+              h('div', { className: 'grk-muted grk-ellipsis' }, group.memberIds.map((id) => crew.agents.find((a) => a.id === id)?.name).join(', '))),
+            h('div', { className: 'grk-mgrActions' },
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnPrimary', disabled: busy !== '', onClick: () => { void openChat(group, false); } }, t('groupOpen')),
+              group.homeSessionId ? h('button', { type: 'button', className: 'grk-btn grk-btnSm', disabled: busy !== '', onClick: () => { void openChat(group, true); } }, t('groupFresh')) : null,
+              h('button', { type: 'button', className: 'grk-btn grk-btnSm', 'aria-label': t('groupEditOne', { name: group.name }), 'aria-expanded': editing === group.id ? 'true' : 'false', onClick: () => setEditing(editing === group.id ? '' : group.id) }, t('agentEdit')),
+              confirmId === group.id
+                ? [h('button', { key: 'y', type: 'button', className: 'grk-btn grk-btnSm grk-btnDangerSolid', disabled: busy !== '', onClick: () => { void run('del', { action: 'delete-group', id: group.id }, () => { setConfirmId(''); setNotice(t('deleted', { name: group.name })); }); } }, t('confirmDelete')),
+                  h('button', { key: 'n', type: 'button', className: 'grk-btn grk-btnSm', onClick: () => setConfirmId('') }, t('cancel'))]
+                : h('button', { type: 'button', className: 'grk-btn grk-btnSm grk-btnDanger', 'aria-label': t('groupDeleteOne', { name: group.name }), onClick: () => setConfirmId(group.id) }, t('delete')))),
+          editing === group.id ? h('div', { className: 'grk-mgrEdit' }, editor(group)) : null))));
     }
 
     const SIDEBAR_SCOPE = '[data-plugin="@deepseek-ai/dsh-client-ui-sidebar"]';
@@ -1837,6 +1996,14 @@ ${S} nav[class*="_panelList"] [class*="_moreAnchor"] { grid-column: 1 / -1; }
 .grk-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .grk-mgr { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
 .grk-mgrToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grk-stack { display: inline-flex; flex: none; }
+.grk-stack > * + * { margin-left: -10px; }
+.grk-groups { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
+.grk-groups .grk-help { margin: 0; }
+.grk-members { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; border: 0; }
+.grk-members legend { padding: 0; }
+.grk-member { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px 2px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.grk-member:has(:checked) { border-color: var(--dsw-alias-brand-primary); }
 .grk-conflict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .grk-conflict .grk-input { height: 32px; flex: none; width: auto; }
 .grk-visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -2048,18 +2215,23 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
         }
         if (typeof ctx.plugin === 'function') {
           // Live status (working, waiting for an OK, unread) comes from the harness's own session status table.
-          ctx.plugin({
+          // Its service key is `uiSession:sessionStatus` since 0.4 and `uiSession.sessionStatus` before; follow whichever comes first.
+          let following = false;
+          for (const key of ['uiSession:sessionStatus', 'uiSession.sessionStatus']) ctx.plugin({
             name: 'grok-mode-session-status',
-            inject: ['uiSession', 'uiSession.sessionStatus'],
+            inject: ['uiSession', key],
             apply(sub) {
+              if (following) return;
               const source = sub.uiSession && sub.uiSession.sessionStatus;
               if (!source || typeof source.getSnapshot !== 'function') return;
+              following = true;
               const push = () => setStatusSnapshot(source.getSnapshot());
               push();
               const off = typeof source.subscribe === 'function' ? source.subscribe(push) : null;
               sub.effect(() => () => {
                 if (typeof off === 'function') off();
                 else if (off && typeof off.dispose === 'function') off.dispose();
+                following = false;
                 setStatusSnapshot(null);
                 statusStore.previous.clear();
               }, 'grok-mode: session status');

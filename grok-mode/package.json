@@ -1,6 +1,6 @@
 {
   "name": "@local/grok-mode",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.3", "dsh": ">=0.2.2" },
@@ -17,7 +17,10 @@
     "personas.js",
     "store.js",
     "crew.js",
+    "crew-base.js",
     "crew-host.js",
+    "groups.js",
+    "models.js",
     "commands.js",
     "client.js",
     "cordis.patch.yml",

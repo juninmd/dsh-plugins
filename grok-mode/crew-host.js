@@ -9,10 +9,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   AVATAR_COLORS, AVATAR_FACES, AVATAR_SHAPES, CrewError, MAX_AGENTS, MAX_PERSONA_CHARS, MAX_ROUTINES,
-  CONFLICT_MODES, REPEATS, SIDEBAR_LAYOUTS, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
+  CONFLICT_MODES, REPEATS, SIDEBAR_LAYOUTS, HUMAN_VOICE, agentContextText, agentPersonaText, assistantText, createCrewOps, exportProfiles, parseTime,
   readProfiles,
 } from './crew.js';
+import {
+  MAX_GROUPS, MAX_GROUP_MEMBERS, MIN_GROUP_MEMBERS, createGroup, groupForSession, groupPromptText, removeGroup, updateGroup,
+} from './groups.js';
 import { createHostKit } from './host-kit.js';
+import { installModels } from './models.js';
 import { commandText } from './commands.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
 
@@ -36,11 +40,12 @@ export function publicCrew(crew, { schedulerReady }) {
   for (const agentId of Object.values(crew.bindings)) sessionsByAgent[agentId] = (sessionsByAgent[agentId] ?? 0) + 1;
   return {
     agents: crew.agents.map((agent) => ({ ...agent, sessions: sessionsByAgent[agent.id] ?? 0 })),
+    groups: crew.groups.map((group) => ({ ...group })),
     bindings: { ...crew.bindings },
     primaryId: (crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden))?.id ?? null,
     ui: { ...crew.ui },
     options: { colors: AVATAR_COLORS, faces: AVATAR_FACES, shapes: AVATAR_SHAPES, modes: MODE_IDS, styles: STYLE_IDS, sidebarLayouts: SIDEBAR_LAYOUTS, conflicts: CONFLICT_MODES, repeats: REPEATS },
-    limits: { agents: MAX_AGENTS, routines: MAX_ROUTINES, personaChars: MAX_PERSONA_CHARS },
+    limits: { agents: MAX_AGENTS, routines: MAX_ROUTINES, personaChars: MAX_PERSONA_CHARS, groups: MAX_GROUPS, groupMin: MIN_GROUP_MEMBERS, groupMax: MAX_GROUP_MEMBERS },
     schedulerReady,
   };
 }
@@ -54,6 +59,7 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   const ops = createCrewOps(now);
   const handoffs = [];
   const kit = createHostKit(ctx, { plugin: 'grok-mode', toolError });
+  const models = installModels(ctx);
   let sessions = null;
   const running = new Set();
 
@@ -97,23 +103,51 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
     return sessions;
   }
 
-  async function newSessionFor(agent) {
+  /** Start a chat for an agent or a group and make it that owner's home chat. */
+  async function newSessionFor(owner) {
     const controller = requireSessions();
     const created = await controller.create(sessionLocation());
     const sessionId = created.sessionId;
     await store.mutateCrew((crew) => {
-      const target = crew.agents.find((a) => a.id === agent.id);
-      if (!target) throw new CrewError('not_found', `No agent with id ${agent.id}.`);
+      const target = [...crew.agents, ...crew.groups].find((item) => item.id === owner.id);
+      if (!target) throw new CrewError('not_found', `No agent or group with id ${owner.id}.`);
       crew.bindings[sessionId] = target.id;
       target.homeSessionId = sessionId;
     });
     try {
-      await controller.rename?.({ sessionId, title: agent.name });
+      await controller.rename?.({ sessionId, title: owner.name });
     } catch (error) {
       // a title is cosmetic; the session works without it
-      ctx.logger?.debug?.('grok-mode: could not title the %s session: %s', agent.name, error?.message ?? error);
+      ctx.logger?.debug?.('grok-mode: could not title the %s session: %s', owner.name, error?.message ?? error);
     }
+    if (owner.model) await useModel(owner, sessionId);
     return sessionId;
+  }
+
+  /** A model that went away must not block the agent: its chat then runs on the default model. */
+  async function useModel(agent, sessionId) {
+    try {
+      await models.applyTo(requireSessions(), sessionId, agent.model);
+    } catch (error) {
+      ctx.logger?.warn?.('grok-mode: %s cannot use %s/%s: %s', agent.name, agent.model.provider, agent.model.model, error?.message ?? error);
+    }
+  }
+
+  async function openGroup(groupId, { fresh = false } = {}) {
+    const group = store.crew.groups.find((g) => g.id === groupId);
+    if (!group) throw new CrewError('not_found', `No group with id ${groupId}.`);
+    if (group.homeSessionId && !fresh) return { sessionId: group.homeSessionId, created: false };
+    return { sessionId: await newSessionFor(group), created: true };
+  }
+
+  /** Save an agent from the panel; a new model also takes effect in the agent's current chat. */
+  async function updateAgent(id, patch) {
+    const before = store.crew.agents.find((a) => a.id === id)?.model;
+    const changed = patch.model && (patch.model.provider !== before?.provider || patch.model.model !== before?.model);
+    if (changed) await models.requireListed(patch.model);
+    const agent = await store.mutateCrew((crew) => ops.update(crew, id, patch));
+    if (changed && agent.homeSessionId && sessions) await useModel(agent, agent.homeSessionId);
+    return agent;
   }
 
   async function openAgent(agentId, { fresh = false } = {}) {
@@ -231,7 +265,10 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   /** Persona text for a session bound to an agent, or null when the session is unbound. */
   function personaFor(sessionId, { privateMode }) {
     const agent = sessionId ? ops.agentForSession(store.crew, sessionId) : null;
-    if (!agent) return null;
+    if (!agent) {
+      const group = sessionId ? groupForSession(store.crew, sessionId) : null;
+      return group ? [groupPromptText(group, store.crew), HUMAN_VOICE, personalityText('grok', { followUps: false, privateMode })].join('\n\n') : null;
+    }
     // Agents chat like people: no "↳ follow-ups" block; HUMAN_VOICE allows one natural question instead.
     const rules = personalityText(agent.mode, { followUps: false, style: agent.style, privateMode });
     return [agentPersonaText(agent), rules].filter(Boolean).join('\n\n');
@@ -503,9 +540,10 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
   async function handleAction(body) {
     switch (body.action) {
       case 'create-agent':
+        if (body.agent?.model) await models.requireListed(body.agent.model);
         return { agent: await store.mutateCrew((crew) => ops.create(crew, body.agent ?? {})) };
       case 'update-agent':
-        return { agent: await store.mutateCrew((crew) => ops.update(crew, String(body.id), body.patch ?? {})) };
+        return { agent: await updateAgent(String(body.id), body.patch ?? {}) };
       case 'delete-agent':
         await deleteAgent(String(body.id));
         return {};
@@ -552,6 +590,17 @@ export function installCrew(ctx, store, { now = () => new Date(), cwd } = {}) {
         if (!SIDEBAR_LAYOUTS.includes(body.layout)) throw new CrewError('bad_request', `layout must be one of ${SIDEBAR_LAYOUTS.join(', ')}.`);
         await store.mutateCrew((crew) => { crew.ui.sidebar = body.layout; });
         return {};
+      case 'list-models':
+        return { catalog: await models.catalog() };
+      case 'create-group':
+        return { group: await store.mutateCrew((crew) => createGroup(crew, body.group ?? {})) };
+      case 'update-group':
+        return { group: await store.mutateCrew((crew) => updateGroup(crew, String(body.id), body.patch ?? {})) };
+      case 'delete-group':
+        await store.mutateCrew((crew) => { removeGroup(crew, String(body.id)); });
+        return {};
+      case 'open-group':
+        return await openGroup(String(body.id), { fresh: body.fresh === true });
       case 'open-agent':
         return await openAgent(String(body.agentId), { fresh: body.fresh === true });
       default:
