@@ -70,11 +70,14 @@ export function apply(ctx) {
     return String(left.title).localeCompare(String(right.title));
   }
 
+  let started = 0;
+  let applied = 0;
   async function buildOverview(force = false, signal) {
     if (!force && cache !== null && Date.now() - cache.at < CACHE_TTL_MS) {
       return { ...cache.data, cached: true };
     }
     const startedRevision = revision;
+    const order = ++started;
     const hosts = await readHosts();
     const results = await Promise.all(hosts.map(async (host) => {
       try {
@@ -83,6 +86,9 @@ export function apply(ctx) {
         return { host, error };
       }
     }));
+    // An answer that a later request already overtook is old: as a reading it would make known changes news again.
+    const isCurrent = revision === startedRevision && order > applied;
+    if (isCurrent) applied = order;
     const authored = [];
     const reviewRequested = [];
     const errors = [];
@@ -103,7 +109,7 @@ export function apply(ctx) {
         continue;
       }
       const result = entry.result;
-      if (revision === startedRevision) changes.read(base.id, `${base.baseUrl} ${result.account}`, result);
+      if (isCurrent) changes.read(base.id, `${base.baseUrl} ${result.account}`, result);
       publicHosts.push({ ...base, account: result.account ?? base.account, error: null });
       authored.push(...result.authored);
       reviewRequested.push(...result.reviewRequested);
@@ -123,7 +129,7 @@ export function apply(ctx) {
       fetchedAt: new Date().toISOString(),
       cached: false,
     };
-    if (revision === startedRevision) cache = { at: Date.now(), data };
+    if (isCurrent) cache = { at: Date.now(), data };
     return data;
   }
 
