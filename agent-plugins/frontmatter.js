@@ -12,13 +12,16 @@ const READ_FIELDS = ['name', 'description', 'compatibility', 'disable-model-invo
 const indentOf = (line) => line.length - line.trimStart().length;
 const isBlank = (line) => line.trim() === '' || line.trimStart().startsWith('#');
 
-/** `{ data, body }` of a Markdown file that starts with a frontmatter block. */
-export function parseFrontmatter(text) {
+/**
+ * `{ data, body }` of a Markdown file that starts with a frontmatter block.
+ * @param options.isLoose - also accept text with ": " and no quotes, which YAML refuses and the apps read.
+ */
+export function parseFrontmatter(text, { isLoose = false } = {}) {
   const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)(?:\r?\n)?^---[ \t]*(?:\r?\n|$)/m.exec(text);
   if (!match || match.index !== 0) throw new Error('the file does not start with a frontmatter block');
   const lines = match[1].split(/\r?\n/);
   if (match[1].length > MAX_LENGTH || lines.some((line) => line.length > MAX_LINE)) throw new Error('the frontmatter is too long');
-  const reader = { lines, at: 0 };
+  const reader = { lines, at: 0, isLoose };
   const data = readMap(reader, 0);
   if (reader.at < lines.length) throw new Error(`cannot read line ${reader.at + 2}`);
   return { data, body: text.slice(match[0].length) };
@@ -77,7 +80,7 @@ function readValue(reader, indent, first) {
     parts.push(reader.lines[reader.at].trim().replace(/\s+#.*$/, ''));
     reader.at += 1;
   }
-  if (parts.some((part) => /:(\s|$)/.test(part))) throw new Error(`a value with ": " needs quotes: ${rest.slice(0, 40)}`);
+  if (!reader.isLoose && parts.some((part) => /:(\s|$)/.test(part))) throw new Error(`a value with ": " needs quotes: ${rest.slice(0, 40)}`);
   return plain(parts.join(' '));
 }
 

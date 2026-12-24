@@ -27,14 +27,86 @@ const APP_ONLY = {
   outputStyles: 'output-styles', workflows: 'workflows',
 };
 /** Server settings that change neither what runs nor who may use it. */
-const IGNORED_SERVER_FIELDS = ['description', 'timeout', 'alwaysLoad'];
+const IGNORED_SERVER_FIELDS = [
+  'description', 'note', 'title', 'icons', 'placement', 'timeout', 'startup_timeout_sec', 'tool_timeout_sec', 'alwaysLoad',
+  'oauth_resource', // the harness asks the server itself where to sign in
+];
 const VARIABLES = /\$\{(?:CLAUDE|CURSOR)_PLUGIN_(ROOT|DATA)\}/g;
 const MAX_DESCRIPTION = 1024;
 const MAX_COMMANDS = 200;
+const MAX_SKILL_DEPTH = 3;
+/** Folders looked into for skills; the largest public collection needs fewer than 100. */
+const MAX_VISITED = 5000;
 
 export const appOf = (folder) => APPS.find((item) => exists(join(folder, item.folder), 'plugin.json'));
 const listOf = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 const textOf = (value) => (typeof value === 'string' ? value : '');
+/** Apps accept `clean_gone`; the harness only takes lowercase letters, digits, and "-". */
+const cleanName = (name) => name.toLowerCase().replace(/[_\s.]+/g, '-');
+
+/** Whether the list of plugins in `folder` names others besides the folder itself. */
+export function listsPlugins(folder) {
+  return APPS.some((item) => {
+    if (!exists(join(folder, item.folder), 'marketplace.json')) return false;
+    try {
+      const { plugins } = parseObject(readPackageFile(folder, join(item.folder, 'marketplace.json')), 'marketplace.json');
+      return Array.isArray(plugins) && plugins.some((plugin) => typeof plugin?.source === 'string' && normalize(`${plugin.source}/.`) !== normalize('./.'));
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Folders with a `SKILL.md`, relative to `root`: itself, or the ones under `skills/`, also in groups such as `skills/.curated/`. */
+export function skillFolders(root) {
+  if (exists(root, 'SKILL.md')) return ['.'];
+  const found = [];
+  let visited = 0;
+  /** A repository can link anywhere, so a folder is only entered when it really is inside. */
+  const isOwnFolder = (path) => {
+    try {
+      return statSync(inside(root, path)).isDirectory();
+    } catch {
+      return false; // a broken link, a link to outside, or a folder this user cannot read
+    }
+  };
+  const visit = (path, depth) => {
+    let entries;
+    try {
+      entries = readdirSync(join(root, path), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isFile() || entry.name === 'node_modules' || entry.name === '.git') continue;
+      const folder = join(path, entry.name);
+      visited += 1;
+      if (visited > MAX_VISITED) return;
+      if (!isOwnFolder(folder)) continue;
+      if (exists(join(root, folder), 'SKILL.md')) found.push(folder);
+      // Links are followed to a skill, not to more folders, so they cannot go round in circles.
+      else if (depth > 1 && !entry.isSymbolicLink()) visit(folder, depth - 1);
+    }
+  };
+  if (isOwnFolder('skills')) visit('skills', MAX_SKILL_DEPTH);
+  return found;
+}
+
+/** A repository or folder of skills with no manifest of any app. `name` is what its address suggests. */
+export function readSkillCollection(root, name) {
+  const skills = new Map();
+  const problems = [];
+  for (const folder of skillFolders(root)) {
+    const skillName = cleanName(folder === '.' ? name : basename(folder));
+    try {
+      if (skills.has(skillName)) throw new AgentPluginError('invalid_skill', 'another skill has the same name.');
+      skills.set(skillName, { ...describe(root, join(folder, 'SKILL.md'), skillName), folder: join(root, folder) });
+    } catch (error) {
+      problems.push({ code: 'skill_skipped', name: skillName, detail: error.message });
+    }
+  }
+  return { app: 'Agent Skills', name, title: name, version: '', description: '', author: '', skills: [...skills.values()], servers: [], problems };
+}
 
 /** @returns the parts of the plugin in `root`, with server entries already in the shape of the open format. */
 export function readAppPlugin(root, item) {
@@ -60,11 +132,11 @@ export function readAppPlugin(root, item) {
 
   const skills = new Map();
   const add = (code, name, read) => attempt(code, name, () => {
-    const skill = read();
+    const skill = read(cleanName(name));
     if (skills.has(skill.name)) throw new AgentPluginError('invalid_skill', `another skill or command is already called "${skill.name}".`);
     skills.set(skill.name, skill);
   });
-  const addSkill = (folder, name) => add('skill_skipped', name, () => ({ ...describe(root, join(folder, 'SKILL.md'), name), folder: join(root, folder) }));
+  const addSkill = (folder, name) => add('skill_skipped', name, (clean) => ({ ...describe(root, join(folder, 'SKILL.md'), clean), folder: join(root, folder) }));
 
   const skillPlaces = placesOf('skills', 'skills');
   if (skillPlaces.length === 0 && exists(root, 'SKILL.md')) addSkill('.', manifest.name);
@@ -82,7 +154,7 @@ export function readAppPlugin(root, item) {
     attempt('component_disabled', label, () => {
       for (const file of commandFiles(root, isObject(place) ? place.source : place)) {
         const name = isObject(place) ? place.name : basename(file, extname(file));
-        add('command_skipped', name, () => ({ ...describe(root, file, name), folder: root }));
+        add('command_skipped', name, (clean) => ({ ...describe(root, file, clean), folder: root }));
       }
     });
   }
@@ -141,9 +213,9 @@ function commandFiles(root, place) {
   return files;
 }
 
-/** The apps accept a file with no frontmatter, no name, or no description. */
+/** The apps accept a file with no frontmatter, no name, or no description, and text with ": " and no quotes. */
 function parseLoose(text) {
-  return /^\uFEFF?---[ \t]*\r?\n/.test(text) ? parseFrontmatter(text) : { data: {}, body: text };
+  return /^\uFEFF?---[ \t]*\r?\n/.test(text) ? parseFrontmatter(text, { isLoose: true }) : { data: {}, body: text };
 }
 
 function describe(root, file, name) {
