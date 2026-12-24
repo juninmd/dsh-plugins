@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useId, useState } = React;
+    const { useEffect, useId, useRef, useState } = React;
 
     const NS = 'mcpClient';
     const PANEL_ID = 'mcp-client';
@@ -275,6 +275,8 @@ window.__ModuleLoader__.load({
       saving: 'Saving…',
       testing: 'Testing…',
       running: 'Running…',
+      callCancelled: 'You stopped waiting for this tool. The server may still finish it.',
+      incomplete: 'The server did not send the whole list. These are the tools it sent.',
       loading: 'Loading…',
       tokenKeep: 'Leave empty to keep the saved token. A new server address needs a new token.',
       argsInvalid: 'The arguments must be valid JSON.',
@@ -340,6 +342,8 @@ window.__ModuleLoader__.load({
       saving: 'Salvando…',
       testing: 'Testando…',
       running: 'Executando…',
+      callCancelled: 'Você parou de esperar esta ferramenta. O servidor ainda pode terminar o trabalho.',
+      incomplete: 'O servidor não enviou a lista inteira. Estas são as ferramentas que vieram.',
       loading: 'Carregando…',
       tokenKeep: 'Deixe em branco para manter o token salvo. Um novo endereço de servidor precisa de um novo token.',
       argsInvalid: 'Os argumentos precisam ser um JSON válido.',
@@ -435,6 +439,7 @@ window.__ModuleLoader__.load({
       const [editingId, setEditingId] = useState('');
       const [confirmingId, setConfirmingId] = useState('');
       const [busy, setBusy] = useState('');
+      const callRef = useRef(null);
       const [notice, setNotice] = useState('');
       const [error, setError] = useState('');
 
@@ -447,7 +452,8 @@ window.__ModuleLoader__.load({
           await request();
           return true;
         } catch (failure) {
-          setError(kit.errorText(failure, t));
+          if (failure.name === 'AbortError') setNotice(t('callCancelled'));
+          else setError(kit.errorText(failure, t));
           return false;
         } finally {
           setBusy('');
@@ -489,11 +495,13 @@ window.__ModuleLoader__.load({
 
       const testServer = (serverId) => run(`test:${serverId}`, async () => {
         const result = await requestJson(SERVERS_API, { body: { action: 'test', id: serverId } });
-        setNotice(t('testOk', { n: result.toolCount, apps: result.appToolCount }));
+        setNotice(`${t('testOk', { n: result.toolCount, apps: result.appToolCount })}${result.incomplete ? ` ${t('incomplete')}` : ''}`);
       });
 
       const discoverTools = () => run('discover', async () => {
-        setTools((await requestJson(`${TOOLS_API}?serverId=${encodeURIComponent(selectedServerId)}`)).tools);
+        const list = await requestJson(`${TOOLS_API}?serverId=${encodeURIComponent(selectedServerId)}`);
+        setTools(list.tools);
+        if (list.incomplete) setNotice(t('incomplete'));
       });
 
       async function runTool(toolName, asTask) {
@@ -506,8 +514,10 @@ window.__ModuleLoader__.load({
           return;
         }
         setCallResult(null);
+        const call = new AbortController();
+        callRef.current = call;
         await run(`call:${toolName}`, async () => {
-          const result = await requestJson(CALL_API, { body: { serverId: selectedServerId, tool: toolName, arguments: args, asTask } });
+          const result = await requestJson(CALL_API, { signal: call.signal, body: { serverId: selectedServerId, tool: toolName, arguments: args, asTask } });
           setCallResult(result);
           if (!result.isTask) return;
           await fetchTasks();
@@ -599,7 +609,9 @@ window.__ModuleLoader__.load({
             tool.uiResourceUri ? h('span', { className: 'mcp-badge', 'data-tone': 'success' }, 'MCP App') : null),
           h('div', { className: 'mcp-actions' },
             button(busy === `call:${tool.name}` ? t('running') : t('runTool'), () => runTool(tool.name, false), { variant: ' mcp-btnPrimary' }),
-            button(t('runAsTask'), () => runTool(tool.name, true)),
+            // Not through `button`, which is off while something runs.
+            busy === `call:${tool.name}` ? h('button', { type: 'button', className: 'mcp-btn', onClick: () => callRef.current?.abort() }, t('cancel'))
+              : button(t('runAsTask'), () => runTool(tool.name, true)),
             tool.uiResourceUri ? button(t('openApp'), () => loadApp(tool.uiResourceUri)) : null)),
         tool.description ? h('div', { className: 'mcp-sub' }, tool.description) : null);
 
