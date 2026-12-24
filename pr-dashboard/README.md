@@ -14,6 +14,10 @@ Both GitHub and GitLab are supported, including self-managed servers on custom d
 
 Each row shows the result of CI. A strip at the top lists what changed since you last opened the panel: a review was requested, CI failed, changes were requested, or it was approved. A dot marks the panel in the sidebar while there is news.
 
+A list with six or more pull requests can be searched by title, repository, number, or author, and narrowed to one repository or to the ones that are ready to merge, failing in CI, in conflict, with changes requested, or drafts. The filter applies to both lists and ends when the panel closes.
+
+![The list narrowed to what is ready to merge](../docs/evidence/pr-filtro/prontos-depois.png)
+
 ## Use
 
 1. Open **Pull requests** in the sidebar.
