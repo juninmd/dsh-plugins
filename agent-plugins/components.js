@@ -1,9 +1,12 @@
 /** The skills and MCP servers of the plugins that are on, inside the harness's own registries. */
 
 import { createHash } from 'node:crypto';
-import { parseFrontmatter } from './frontmatter.js';
+import { join } from 'node:path';
+import { appSkillText } from './app-formats.js';
 import { AgentPluginError } from './errors.js';
-import { processContext, readPackageFile } from './package.js';
+import { readPackageFile } from './files.js';
+import { parseFrontmatter } from './frontmatter.js';
+import { processContext } from './package.js';
 
 /** After the user's own skill folders (400 and 500) and before the ones the harness ships (600). */
 const SKILL_RANK = 550;
@@ -18,7 +21,7 @@ export function provideSkills(ctx, running) {
     invocation: skill.invocation,
     source: 'custom',
     provider: PROVIDER,
-    path: `${skill.folder}/SKILL.md`,
+    path: join(plugin.root, skill.file),
     resourceBase: { kind: 'directory', path: skill.folder },
   });
   ctx.skills.registerProvider((control) => {
@@ -32,7 +35,9 @@ export function provideSkills(ctx, running) {
         const plugin = running().find(({ name }) => name === locator.plugin);
         const skill = plugin?.skills.find(({ name }) => name === locator.skill);
         // Read again, so an edited skill of a linked folder counts at once.
-        return skill && { ...summary(plugin, skill), content: parseFrontmatter(readPackageFile(plugin.root, skill.file)).body };
+        if (!skill) return undefined;
+        const content = plugin.app ? appSkillText(plugin, skill) : parseFrontmatter(readPackageFile(plugin.root, skill.file)).body;
+        return { ...summary(plugin, skill), content };
       },
     };
   });

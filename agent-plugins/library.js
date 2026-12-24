@@ -7,8 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AgentPluginError } from './errors.js';
+import { inside } from './files.js';
 import { writeJsonAtomic } from './host-kit.js';
-import { findPackages, inside, loadPackage } from './package.js';
+import { findPackages, loadPackage } from './package.js';
 import { cloneRepository, isSameSource, parseSource } from './sources.js';
 
 /** A review shows what a plugin runs, so it cannot be approved hours later. */
@@ -114,8 +115,8 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
       const { paths, hasOtherFormat } = findPackages(base);
       if (paths.length === 0) {
         throw hasOtherFormat
-          ? new AgentPluginError('other_format', 'Only a plugin in the format of a single app was found here.')
-          : new AgentPluginError('no_plugin', 'No plugin.json of the Agent Plugins format was found here.');
+          ? new AgentPluginError('other_format', 'Only a plugin in a format this cannot read, or a list of plugins kept elsewhere, was found here.')
+          : new AgentPluginError('no_plugin', 'No plugin was found here.');
       }
       const found = paths.map((path) => {
         const folder = join(base, path);

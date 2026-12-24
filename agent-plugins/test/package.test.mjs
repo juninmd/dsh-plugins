@@ -112,9 +112,9 @@ test('package: a broken component file does not take the others down', () => {
   assert.deepEqual(plugin.problems.map(({ code, name }) => `${code} ${name}`), ['component_disabled mcp.json', 'component_disabled hooks.json']);
 });
 
-test('findPackages: lists every plugin of a repository and tells other formats apart', () => {
+test('findPackages: lists every plugin of a repository, whatever format it has', () => {
   const root = temp();
   for (const name of ['one', 'two']) writePlugin({ manifest: { name } }, join(root, 'plugins', name));
   writeFiles(root, { 'plugins/legacy/.claude-plugin/plugin.json': '{"name":"legacy"}', 'node_modules/x/plugin.json': manifest({}) });
-  assert.deepEqual(findPackages(root), { paths: ['plugins/one', 'plugins/two'], hasOtherFormat: true });
+  assert.deepEqual(findPackages(root), { paths: ['plugins/legacy', 'plugins/one', 'plugins/two'], hasOtherFormat: false });
 });

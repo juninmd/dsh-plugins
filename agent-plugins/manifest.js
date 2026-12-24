@@ -25,7 +25,7 @@ function versionOf(schema, kind) {
   return Object.keys(VERSIONS).find((version) => VERSIONS[version].includes(kind) && schema === `https://agent-plugins.org/schemas/${version}/${kind}.schema.json`);
 }
 
-function parseObject(text, file) {
+export function parseObject(text, file) {
   let value;
   try {
     value = JSON.parse(text);
@@ -45,6 +45,9 @@ export function isAgentPlugin(text) {
   }
 }
 
+/** The name is also the plugin's folder, so it must be safe as one. */
+export const isPluginName = (name) => typeof name === 'string' && /^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/.test(name) && !/--|\.\./.test(name);
+
 export function parseManifest(text) {
   const manifest = parseObject(text, 'plugin.json');
   const version = versionOf(manifest.$schema, 'plugin');
@@ -53,7 +56,7 @@ export function parseManifest(text) {
   }
   const invalid = (detail) => new AgentPluginError('invalid_manifest', `plugin.json: ${detail}`);
   const { name, author, keywords, extensions } = manifest;
-  if (typeof name !== 'string' || !/^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/.test(name) || /--|\.\./.test(name)) {
+  if (!isPluginName(name)) {
     throw invalid('"name" must have 1 to 64 lowercase letters, digits, single "-", or single ".".');
   }
   const strings = version === '1.0.0' ? STRING_FIELDS : [...STRING_FIELDS, ...NEW_STRING_FIELDS];
@@ -108,7 +111,8 @@ const SERVER_FIELDS = {
   sse: ['type', 'url', 'headers'],
 };
 
-function checkServer(entry, formatVersion) {
+/** What keeps a server of either kind of package from running here, or undefined. */
+export function checkServer(entry, formatVersion) {
   if (!isObject(entry) || !Object.hasOwn(SERVER_FIELDS, entry.type)) return '"type" must be "stdio", "streamable-http", or "sse".';
   const allowed = [...SERVER_FIELDS[entry.type], ...(formatVersion === '1.0.0' ? [] : ['extensions'])];
   const extra = Object.keys(entry).filter((field) => !allowed.includes(field));

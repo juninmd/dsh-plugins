@@ -1,6 +1,6 @@
 # ADR 0003: Agent Plugins as a client of the open format
 
-- Status: accepted
+- Status: accepted, changed by [ADR 0004](0004-app-plugin-formats.md) for the formats of a single app
 - Date: 2026-12-22
 
 ## Context

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Plugins de agente",
-    "description": "Instala pacotes do formato aberto Agent Plugins de um repositório ou de uma pasta e entrega as skills, os servidores MCP e os hooks deles a todos os agentes."
+    "description": "Instala plugins do formato aberto Agent Plugins, do Claude Code, do Codex e do Cursor a partir de um repositório ou de uma pasta e entrega as skills, os comandos, os servidores MCP e os hooks deles a todos os agentes."
   }
 }

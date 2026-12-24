@@ -156,7 +156,7 @@ test('the review shows where a command runs and what a server is sent', async ()
 test('repository: failures say what happened and leave nothing behind', async () => {
   const served = temp();
   serveRepositories(served);
-  writeFiles(join(served, 'legacy'), { '.claude-plugin/plugin.json': '{}' });
+  writeFiles(join(served, 'legacy'), { '.claude-plugin/marketplace.json': '{}' });
   commit(join(served, 'legacy'));
   const app = start();
   const code = async (source) => (await app.post({ action: 'inspect', source })).error.code;

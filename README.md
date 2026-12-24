@@ -62,7 +62,7 @@ The short way to connect an MCP server: paste whatever its page gives you, and t
 
 ### [Agent Plugins](agent-plugins/README.md)
 
-Installs packages of the open [Agent Plugins](https://agent-plugins.org) format, the same ones other agents use.
+Installs plugins of the open [Agent Plugins](https://agent-plugins.org) format, and the ones made for Claude Code, Codex, and Cursor.
 
 ![Plugins installed from the AWS repository and from a folder](docs/evidence/agent-plugins/installed-pt.png)
 
@@ -108,7 +108,7 @@ Tested on DeepSeek Harness 0.3.0-rc.4, the oldest version MCP Connect and Agent 
 grok-mode/               Grok-style personality, memory, and DeepSearch plugin package
 pr-dashboard/            Pull request dashboard plugin package
 a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
-agent-plugins/           Installs skills, MCP servers, and hooks from Agent Plugins packages
+agent-plugins/           Installs skills, commands, MCP servers, and hooks from agent plugins
 mcp-connect/             Connects MCP servers from pasted text, a catalog, or other apps
 mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
 shared/                  Host and client code used by every plugin (copied into each one)
