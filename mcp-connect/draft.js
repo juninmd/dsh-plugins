@@ -4,6 +4,9 @@
  * Every secret and every blank becomes a field, and the entry keeps a
  * `${credential:KEY}` token in its place. A token already in the pasted text is
  * a blank too: honoring it would let a copied snippet read another plugin's key.
+ *
+ * An entry with `isPublic` was written by a stranger and holds none of the user's
+ * secrets, so what it says stays readable: dots there would hide what really runs.
  */
 
 import { headerPair } from './command.js';
@@ -56,7 +59,7 @@ export function createDraft(entry) {
     const replaced = tokens(text, secret);
     if (replaced !== undefined) return replaced;
     if (BLANK.test(value) || BLANK_PATH.test(value)) return scheme + token(field(name, { secret }));
-    return secret ? scheme + token(field(name, { secret, value })) : text;
+    return secret && !entry.isPublic ? scheme + token(field(name, { secret, value })) : text;
   }
 
   const pair = (match, separator) => (match ? `${match[1]}${separator}${named(match[1], match[2])}` : undefined);
@@ -94,7 +97,7 @@ export function createDraft(entry) {
     const [, start, path, query] = /^([^:]*:\/\/[^/?#]*)([^?#]*)([\s\S]*)$/.exec(base) ?? [null, base, '', ''];
     const blanks = (part) => part.replace(/<([^<>]+)>/g, (_match, label) => token(field(label, { secret: SECRET_NAME.test(label) })));
     // Some services put the key in the path instead of asking for a sign-in.
-    const keys = path.replace(/(\/s\/|\/)([\w=-]+)(?=\/|$)/g, (match, before, segment) => (
+    const keys = entry.isPublic ? path : path.replace(/(\/s\/|\/)([\w=-]+)(?=\/|$)/g, (match, before, segment) => (
       before === '/s/' || (segment.length >= 24 && /\d/.test(segment) && /[A-Za-z]/.test(segment))
         ? `${before}${token(field('url key', { secret: true, value: segment }))}` : match));
     const params = query.replace(/([?&])([^=&#]+)=([^&#]*)/g, (match, separator, name, raw) => {

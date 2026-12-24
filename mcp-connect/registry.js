@@ -107,7 +107,7 @@ export function toEntry(server) {
   if (remote) {
     const blanks = createBlanks();
     const url = blanks.valueOf({ value: remote.url, variables: remote.variables });
-    return { kind: 'remote', entry: { name, url, headers: namedValues(remote.headers, blanks), hints: blanks.hints } };
+    return { kind: 'remote', entry: { name, isPublic: true, url, headers: namedValues(remote.headers, blanks), hints: blanks.hints } };
   }
   for (const item of listOf(server.packages)) {
     if (item.transport?.type !== 'stdio' || !Object.hasOwn(RUNNERS, item.registryType) || typeof item.identifier !== 'string') continue;
@@ -115,7 +115,7 @@ export function toEntry(server) {
     const env = namedValues(item.environmentVariables, blanks);
     const run = RUNNERS[item.registryType]({ identifier: item.identifier, version: String(item.version) }, commandArguments(item.runtimeArguments, blanks), env);
     if (!run) continue;
-    return { kind: item.registryType, entry: { name, env, cwd: '', ...run, args: [...run.args, ...commandArguments(item.packageArguments, blanks)], hints: blanks.hints } };
+    return { kind: item.registryType, entry: { name, isPublic: true, env, cwd: '', ...run, args: [...run.args, ...commandArguments(item.packageArguments, blanks)], hints: blanks.hints } };
   }
   return undefined;
 }

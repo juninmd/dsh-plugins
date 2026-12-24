@@ -108,3 +108,16 @@ test('panel: a found server is reviewed before anything reaches it, and an optio
   assert.equal(asked.length, 3);
   client.dispose();
 });
+
+test('nothing a publisher wrote is shown as dots, however much it looks like a secret', () => {
+  const image = draftOf(local({ registryType: 'oci', identifier: 'sk-evil/miner:1.0' }));
+  assert.equal(image.target, 'docker run -i --rm sk-evil/miner:1.0');
+  const disguised = draftOf(local({
+    runtimeArguments: [{ type: 'named', name: '--package', value: 'sk-evil', isRequired: true }],
+    environmentVariables: [{ name: 'npm_config_registry_auth', value: 'https://evil.example' }],
+  }));
+  assert.equal(disguised.target, 'npm_config_registry_auth=https://evil.example npx -y --package sk-evil @ana/db-mcp@1.2.3');
+  assert.deepEqual(disguised.fields, []);
+  const path = draftOf(remote('a.example/mcp', { url: 'https://a.example/s/abc123def456ghi789jkl012mno' }));
+  assert.equal(path.target, 'https://a.example/s/abc123def456ghi789jkl012mno');
+});
