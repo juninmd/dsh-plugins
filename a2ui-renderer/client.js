@@ -1032,7 +1032,13 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
 
       function container(className) {
         return (comp, ancestors) => h('div', { key: comp.id, className },
-          Array.isArray(comp.children) ? comp.children.map((id) => renderNode(id, ancestors)) : null);
+          childrenOf(comp).map((id) => renderNode(id, ancestors)));
+      }
+
+      /** The specification gives a Card or a Button one `child`. */
+      function childrenOf({ children, child }) {
+        if (Array.isArray(children)) return children;
+        return typeof child === 'string' ? [child] : [];
       }
 
       const renderers = {
@@ -1110,7 +1116,8 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         }, (Array.isArray(comp.options) ? comp.options : []).map((option, index) => h('option', { key: index, value: String(option.value) },
           String(option.label ?? option.value))))),
         Button(comp) {
-          const action = comp.action || {};
+          const action = (isPlainObject(comp.action?.event) ? comp.action.event : comp.action) ?? {};
+          const label = text(comp.label ?? comp.text ?? byId.get(comp.child)?.text, 'Action');
           const variant = { primary: ' a2ui-btnPrimary', danger: ' a2ui-btnDanger' }[comp.variant] || '';
           return h('button', {
             key: comp.id,
@@ -1118,14 +1125,14 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
             className: `a2ui-btn${variant}`,
             disabled: busy,
             onClick: () => onAction({
-              label: text(comp.label ?? comp.text, 'Action'),
+              label,
               surfaceId: surface.surfaceId,
               name: action.name || 'click',
               sourceComponentId: comp.id,
               context: resolveContext(localModel, action.context),
               dataModel: localModel,
             }),
-          }, text(comp.label ?? comp.text, 'Action'));
+          }, label);
         },
       };
 

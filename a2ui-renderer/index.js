@@ -149,9 +149,9 @@ export function apply(ctx, config = {}) {
     },
     required: ['messages'],
     async execute(args, exec) {
-      const results = store.applyBatch(args.messages);
-      const drawn = [...new Set(results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents').map(({ surfaceId }) => surfaceId))];
       const sessionId = exec?.agent?.session?.id ?? exec?.agent?.id;
+      const results = store.applyBatch(args.messages, { sessionId });
+      const drawn = [...new Set(results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents').map(({ surfaceId }) => surfaceId))];
       if (sessionId) store.markDrawn(drawn, { sessionId, at: Date.now() });
       changed();
       return {
