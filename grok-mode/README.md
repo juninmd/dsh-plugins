@@ -185,7 +185,7 @@ Commands register only where the composition mounts `@deepseek-ai/dsh-commands` 
 
 ## Storage and privacy
 
-State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
+State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. A file that cannot be read (a disk error, a slip in a manual edit) is renamed to `state.json.unreadable-<time>` instead of being replaced, and the panel says where it is until you repair or delete that file. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
 
 Agents, groups, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, once per day each) and sends the prompt through the harness's session controller. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
 

@@ -220,6 +220,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personality, long-term memory, and research superpowers for every session.',
       loading: 'Loading…',
       loadFailed: 'Could not load Grok mode.',
+      unreadableKept: 'The saved agents and memories could not be read, so Grok mode started over. Nothing was deleted: the old file is at {file}. To bring it back, repair it, close the harness, and rename it to {original}. If you no longer need it, delete it and this notice goes away.',
+      unreadableBlocked: 'The saved agents and memories could not be read, and changes made now are not saved. Check the permissions of {file} and restart the harness.',
       retry: 'Retry',
       saveFailed: 'Could not save the change.',
       errorNotFound: 'This item no longer exists. Reload the page.',
@@ -476,6 +478,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personalidade, memória de longo prazo e superpoderes de pesquisa em todas as sessões.',
       loading: 'Carregando…',
       loadFailed: 'Não foi possível carregar o Modo Grok.',
+      unreadableKept: 'Não foi possível ler os agentes e as memórias salvos, então o Modo Grok começou do zero. Nada foi apagado: o arquivo antigo está em {file}. Para recuperar, conserte o arquivo, feche o harness e renomeie para {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+      unreadableBlocked: 'Não foi possível ler os agentes e as memórias salvos, e o que você mudar agora não será salvo. Confira as permissões de {file} e reinicie o harness.',
       retry: 'Tentar de novo',
       saveFailed: 'Não foi possível salvar a alteração.',
       errorNotFound: 'Este item não existe mais. Recarregue a página.',
@@ -2101,6 +2105,8 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
           .filter((m) => owner === 'all' || (owner === 'shared' ? !m.agentId : m.agentId === owner))
           .filter((m) => needle === '' || m.text.toLowerCase().includes(needle) || m.tags.some((tag) => tag.includes(needle)));
         body = [
+          state.unreadable ? h('div', { key: 'unreadable', className: 'grk-alert', role: 'alert', style: { marginTop: 16, overflowWrap: 'anywhere' } },
+            t(state.unreadable.isSaving ? 'unreadableKept' : 'unreadableBlocked', { file: state.unreadable.file, original: state.unreadable.original })) : null,
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,
