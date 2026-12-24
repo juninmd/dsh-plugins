@@ -32,7 +32,7 @@ export function apply(ctx, config = {}) {
   const kit = createHostKit(ctx, {
     plugin: name,
     knownErrors: [DigestError],
-    statuses: { not_found: 404, network: 502, timeout: 502, signin_failed: 502, client_refused: 422 },
+    statuses: { not_found: 404, item_gone: 404, network: 502, timeout: 502, signin_failed: 502, client_refused: 422 },
   });
   const state = async () => ({ ok: true, account: await auth.status(), ...digests.view() });
 
@@ -46,6 +46,7 @@ export function apply(ctx, config = {}) {
       void digests.run();
     },
     times: ({ times }) => digests.setTimes(times),
+    done: ({ id, isDone }) => digests.markDone(id, isDone === true),
     seen: ({ id }) => digests.markSeen(digests.get(id).id),
   };
 

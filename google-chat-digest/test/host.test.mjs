@@ -370,3 +370,51 @@ test('answers are read from JSON and from an event stream', () => {
   assert.equal(parseAnswer('text/event-stream', ': hi\n\ndata: {"method":"x"}\n\nevent: message\ndata: {"result":\ndata: 2}\n\n').result, 2);
   assert.throws(() => parseAnswer('text/html', '<p>'), { code: 'invalid_response' });
 });
+
+test('pending items gather over the digests, stay marked after a restart, and leave with their digest', async () => {
+  const file = newFile();
+  const clock = { now: new Date(2026, 11, 24, 9, 0).getTime() };
+  let topics;
+  const make = () => createDigests({
+    file, now: () => clock.now, isConnected: async () => true, summarize: async () => ({ headline: 'h', topics, cut: false }),
+    chat: { collect: async () => ({ messages: [message()], truncated: false }) },
+  });
+  const topic = (title, priority, actions) => ({ emoji: '🚀', title, priority, summary: 's', actions, media: [], sources: [{ conversation: 'Time', direct: false, url: 'https://chat.google.com/room/S' }] });
+  const digests = make();
+  const run = (list) => { topics = list; clock.now += 60_000; return digests.run(); };
+  await run([topic('Fila', 'normal', ['velha']), topic('Deploy', 'high', ['aprovar', 'avisar'])]);
+  await run([topic('Bolo', 'normal', ['nova'])]);
+  const texts = (items) => items.map(({ text }) => text);
+  assert.deepEqual(texts(digests.view().pending), ['aprovar', 'avisar', 'nova', 'velha'], 'what needs attention, then the newest');
+  assert.deepEqual([digests.view().pending[0].topic, digests.view().pending[0].sources[0].conversation], ['Deploy', 'Time']);
+
+  const [first, second] = digests.view().pending;
+  digests.markDone(first.id, true);
+  clock.now += 1000;
+  digests.markDone(second.id, true);
+  const again = make().view();
+  assert.deepEqual([texts(again.pending), texts(again.done)], [['nova', 'velha'], ['avisar', 'aprovar']]);
+  digests.markDone(second.id, false);
+  assert.deepEqual([texts(digests.view().pending), texts(digests.view().done)], [['avisar', 'nova', 'velha'], ['aprovar']]);
+  for (const id of ['x', undefined, '__proto__']) assert.throws(() => digests.markDone(id, true), { code: 'item_gone' });
+
+  await run(Array.from({ length: 13 }, (_topic, n) => topic(`T${n}`, 'high', Array.from({ length: 10 }, (_item, i) => `${n}.${i}`))));
+  assert.deepEqual([digests.view().pending.length, digests.view().pendingCount], [100, 133], 'the panel gets the ones to work on');
+  for (const { id } of digests.view().pending.slice(0, 25)) digests.markDone(id, true);
+  assert.deepEqual([digests.view().done.length, digests.view().doneIds.length], [20, 26]);
+
+  for (let i = 0; i < 28; i += 1) await run([topic('T', 'normal', [])]);
+  assert.equal(texts(digests.view().pending).includes('avisar'), false, 'the oldest digest left with its items');
+  assert.equal(Object.keys(JSON.parse(readFileSync(file, 'utf8')).done).length, 25);
+});
+
+test('a click on the panel marks an item, and a gone one is refused', async (t) => {
+  const model = createModel(answerOf([{ emoji: '🚀', title: 'Deploy', summary: 'Adiado', actions: ['**Carla** avisa'], messages: [1] }]));
+  const { post, signIn, settled } = await setup(t, { model });
+  await signIn();
+  const [item] = (await settled()).pending;
+  assert.equal(item.text, '**Carla** avisa');
+  const marked = await post({ action: 'done', id: item.id, isDone: true });
+  assert.deepEqual([marked.pending.length, marked.done[0].id], [0, item.id]);
+  assert.equal((await post({ action: 'done', id: 'nope:0:0', isDone: true })).error.code, 'item_gone');
+});

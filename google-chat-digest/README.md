@@ -10,10 +10,13 @@ Press **Google Chat** in the main sidebar. The digest opens on the right, beside
 
 - Each **subject** joins the messages about it from every conversation, with rich text, emojis, pending items, and links back to the conversations.
 - Subjects that wait for an answer or have a deadline are marked **Needs attention**.
+- **To do** gathers the pending items of every saved digest in one list, the ones that need attention first, with the subject and the conversation each came from. Tick one when it is done; it can be unticked under **Done** (the last 20) or in its digest. Nothing changes in Google Chat.
 - **Media**: files from Drive, YouTube videos, and GIFs show a preview when your browser can load it. Files uploaded to Chat show a card that opens the message, because Google's server does not deliver their content.
-- The last 30 digests stay in the list. The refresh button makes one now.
+- The last 30 digests stay in the list, and so do their pending items. The refresh button makes one now.
 
 The routine runs at 09:00, 13:00, and 18:00, in the time zone of the computer that runs the harness. Change the times in **Settings**. The harness has to be running: a digest missed while it was off is made when it starts. Each digest starts where the previous one ended (at most 7 days back), and a period without messages makes none.
+
+![The pending items of three digests in one list](../docs/evidence/chat-pendencias/lista-depois.png)
 
 ## Connect Google
 
