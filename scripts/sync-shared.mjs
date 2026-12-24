@@ -42,7 +42,7 @@ export function expectedFiles() {
     const target = `${plugin}/client.js`;
     let text = inline(target, read(target), 'shared/client-kit.js', read('shared/client-kit.js'));
     if (plugin === 'a2ui-renderer') {
-      for (const source of ['a2ui-renderer/pointer.js', 'a2ui-renderer/charts.js']) text = inline(target, text, source, read(source));
+      for (const source of ['a2ui-renderer/pointer.js', 'a2ui-renderer/expressions.js', 'a2ui-renderer/charts.js', 'a2ui-renderer/icons.js']) text = inline(target, text, source, read(source));
     }
     files.set(target, text);
   }

@@ -45,6 +45,11 @@ export const ALLOWED_COMPONENTS = new Set([
   'Table',
   'Tabs',
   'Metric',
+  'Icon',
+  'ChoicePicker',
+  'Slider',
+  'Video',
+  'AudioPlayer',
 ]);
 
 const A2UI_TAG_PATTERN = /<a2ui-json>\s*([\s\S]*?)\s*<\/a2ui-json>/gi;
