@@ -255,6 +255,28 @@ window.__ModuleLoader__.load({
       runAsTask: 'Run as Task',
       openApp: 'Open MCP App',
       toolArgs: 'Arguments (JSON)',
+      useTool: 'Use',
+      closeTool: 'Close',
+      searchTools: 'Search tools by name or description',
+      toolCount: '{n} of {total} tools',
+      noToolFound: 'No tool with these words.',
+      noFields: 'This tool asks for nothing. Just run it.',
+      required: 'required',
+      choose: 'Choose…',
+      yes: 'Yes',
+      no: 'No',
+      kindNumber: 'Number',
+      kindInteger: 'Whole number',
+      kindJson: 'JSON',
+      editJson: 'Edit as JSON',
+      editForm: 'Back to the form',
+      fieldMissing: 'Fill in this field.',
+      fieldNumber: 'Enter a number.',
+      fieldInteger: 'Enter a whole number.',
+      fieldJson: 'Enter valid JSON.',
+      result: 'Answer',
+      toolFailed: 'The tool answered with an error',
+      wholeAnswer: 'Whole answer (JSON)',
       noTools: 'No tools discovered yet.',
       noTasks: 'No tracked tasks yet.',
       pollTask: 'Poll (tasks/get)',
@@ -279,7 +301,7 @@ window.__ModuleLoader__.load({
       incomplete: 'The server did not send the whole list. These are the tools it sent.',
       loading: 'Loading…',
       tokenKeep: 'Leave empty to keep the saved token. A new server address needs a new token.',
-      argsInvalid: 'The arguments must be valid JSON.',
+      argsInvalid: 'The arguments must be a valid JSON object.',
       statusWorking: 'Working',
       statusInputRequired: 'Needs input',
       statusCompleted: 'Completed',
@@ -322,6 +344,28 @@ window.__ModuleLoader__.load({
       runAsTask: 'Executar como Task',
       openApp: 'Abrir MCP App',
       toolArgs: 'Argumentos (JSON)',
+      useTool: 'Usar',
+      closeTool: 'Fechar',
+      searchTools: 'Buscar ferramentas por nome ou descrição',
+      toolCount: '{n} de {total} ferramentas',
+      noToolFound: 'Nenhuma ferramenta com essas palavras.',
+      noFields: 'Esta ferramenta não pede nada. É só executar.',
+      required: 'obrigatório',
+      choose: 'Escolha…',
+      yes: 'Sim',
+      no: 'Não',
+      kindNumber: 'Número',
+      kindInteger: 'Número inteiro',
+      kindJson: 'JSON',
+      editJson: 'Editar como JSON',
+      editForm: 'Voltar ao formulário',
+      fieldMissing: 'Preencha este campo.',
+      fieldNumber: 'Informe um número.',
+      fieldInteger: 'Informe um número inteiro.',
+      fieldJson: 'Informe um JSON válido.',
+      result: 'Resposta',
+      toolFailed: 'A ferramenta respondeu com um erro',
+      wholeAnswer: 'Resposta completa (JSON)',
       noTools: 'Nenhuma ferramenta descoberta ainda.',
       noTasks: 'Nenhuma task monitorada ainda.',
       pollTask: 'Atualizar (tasks/get)',
@@ -346,7 +390,7 @@ window.__ModuleLoader__.load({
       incomplete: 'O servidor não enviou a lista inteira. Estas são as ferramentas que vieram.',
       loading: 'Carregando…',
       tokenKeep: 'Deixe em branco para manter o token salvo. Um novo endereço de servidor precisa de um novo token.',
-      argsInvalid: 'Os argumentos precisam ser um JSON válido.',
+      argsInvalid: 'Os argumentos precisam ser um objeto JSON válido.',
       statusWorking: 'Em andamento',
       statusInputRequired: 'Aguardando entrada',
       statusCompleted: 'Concluída',
@@ -366,9 +410,20 @@ window.__ModuleLoader__.load({
     const STYLES = `${kitStyles('mcp')}
 .mcp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .mcp-line > .mcp-field, .mcp-grow { flex: 1 1 200px; }
+.mcp-text { height: auto; min-height: 36px; padding-block: 7px; resize: vertical; field-sizing: content; max-height: 240px; }
+.mcp-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.mcp-about { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; white-space: pre-line; }
+.mcp-about[data-clipped] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mcp-problem { font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
+.mcp-details > summary { font-size: 13px; line-height: 20px; cursor: pointer; }
+.mcp-details > .mcp-pre { margin-top: 8px; }
 .mcp-banner { position: sticky; top: 8px; z-index: 1; }
 .mcp-iframe { width: 100%; height: 420px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: #fff; }
 `;
+
+    const KINDS = { number: 'kindNumber', integer: 'kindInteger', json: 'kindJson' };
+    /** A shorter list is faster to read than to search. */
+    const SEARCH_FROM = 8;
 
     function PanelIcon({ size }) {
       return h('svg', { width: size || 16, height: size || 16, 'aria-hidden': 'true', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
@@ -424,6 +479,150 @@ window.__ModuleLoader__.load({
           server ? h('button', { type: 'button', className: 'mcp-btn', disabled: busy, onClick: onCancel }, t('cancel')) : null));
     }
 
+    /** What `schema` says once references and the "or null" of optional values are out of the way. */
+    function plainSchema(schema, root) {
+      let found = schema;
+      if (typeof schema?.$ref === 'string' && schema.$ref.startsWith('#/')) {
+        found = { ...schema.$ref.slice(2).split('/').reduce((at, key) => at?.[key], root), ...schema };
+      }
+      const options = (found?.anyOf ?? found?.oneOf ?? []).filter((option) => option?.type !== 'null');
+      if (options.length !== 1) return found ?? {};
+      const { anyOf, oneOf, $ref, ...outside } = found;
+      return { ...plainSchema(options[0], root), ...outside };
+    }
+
+    /** The parameters of a tool as form fields, the required ones first. */
+    function fieldsOf(inputSchema) {
+      const required = Array.isArray(inputSchema?.required) ? inputSchema.required : [];
+      return Object.entries(inputSchema?.properties ?? {}).map(([name, property]) => {
+        const schema = plainSchema(property, inputSchema);
+        const types = [schema.type ?? []].flat().filter((type) => type !== 'null');
+        const choices = Array.isArray(schema.enum) ? schema.enum.filter((choice) => choice !== null) : null;
+        const simple = types.length === 1 && ['string', 'number', 'integer', 'boolean'].includes(types[0]) ? types[0] : 'json';
+        return {
+          name,
+          kind: choices || simple === 'boolean' ? 'choice' : simple,
+          choices: choices ?? [true, false],
+          initial: schema.default,
+          about: typeof schema.description === 'string' ? schema.description : '',
+          isRequired: required.includes(name),
+        };
+      }).sort((a, b) => b.isRequired - a.isRequired);
+    }
+
+    /** Fields hold text; these two take a value in and out of it. */
+    function toText({ kind }, value) {
+      if (value === undefined || value === null) return '';
+      if (kind === 'string' && typeof value === 'string') return value;
+      return kind === 'json' ? JSON.stringify(value, null, 2) : JSON.stringify(value);
+    }
+
+    /** @returns `{ value }`, where undefined leaves the parameter out, or `{ problem }` with the message key. */
+    function fromText({ kind, isRequired }, text) {
+      if ((kind === 'string' ? text : text.trim()) === '') return isRequired ? { problem: 'fieldMissing' } : {};
+      if (kind === 'string') return { value: text };
+      if (kind === 'number' || kind === 'integer') {
+        const value = Number(text);
+        if (kind === 'integer' && !Number.isSafeInteger(value)) return { problem: 'fieldInteger' };
+        return Number.isFinite(value) ? { value } : { problem: 'fieldNumber' };
+      }
+      try {
+        return { value: JSON.parse(text) };
+      } catch {
+        return { problem: 'fieldJson' };
+      }
+    }
+
+    function parseArguments(text) {
+      try {
+        const value = JSON.parse(text.trim() || '{}');
+        return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** The form of one tool, made from what the server says it takes. */
+    function ToolForm({ t, tool, busy, isRunning, onRun, onCancel }) {
+      const id = useId();
+      const [fields] = useState(() => fieldsOf(tool.inputSchema));
+      const [texts, setTexts] = useState(() => fields.map((field) => toText(field, field.initial)));
+      /** The arguments as JSON text while the user edits them that way. */
+      const [raw, setRaw] = useState(null);
+      const [isChecked, setIsChecked] = useState(false);
+      const answers = fields.map((field, i) => fromText(field, texts[i]));
+      const args = () => Object.fromEntries(fields.flatMap(({ name }, i) => (answers[i].value === undefined ? [] : [[name, answers[i].value]])));
+
+      function run(asTask) {
+        setIsChecked(true);
+        const ready = raw === null ? (answers.some(({ problem }) => problem) ? null : args()) : parseArguments(raw);
+        if (ready) onRun(ready, asTask);
+        else if (raw === null) document.getElementById(`${id}-${answers.findIndex(({ problem }) => problem)}`)?.focus();
+      }
+
+      function switchView() {
+        if (raw === null) {
+          setRaw(JSON.stringify(args(), null, 2));
+          return;
+        }
+        const values = parseArguments(raw);
+        setIsChecked(!values);
+        if (!values) return;
+        setTexts(fields.map((field) => toText(field, Object.hasOwn(values, field.name) ? values[field.name] : undefined)));
+        setRaw(null);
+      }
+
+      function renderField(field, i) {
+        const problem = isChecked ? answers[i].problem : undefined;
+        const about = [KINDS[field.kind] ? t(KINDS[field.kind]) : '', field.about].filter(Boolean).join(' · ');
+        const props = {
+          id: `${id}-${i}`, className: 'mcp-input', disabled: busy, value: texts[i],
+          'aria-required': field.isRequired, 'aria-invalid': problem ? 'true' : undefined, 'aria-describedby': `${id}-${i}-about`,
+          onChange: (event) => { const { value } = event.target; setTexts((current) => current.map((text, at) => (at === i ? value : text))); },
+        };
+        const words = { true: t('yes'), false: t('no') };
+        return h('div', { key: field.name, className: 'mcp-field' },
+          h('label', { className: 'mcp-label', htmlFor: props.id },
+            h('span', { className: 'mcp-name' }, field.name), field.isRequired ? h('span', { className: 'mcp-hint' }, ` ${t('required')}`) : null),
+          field.kind === 'choice'
+            ? h('select', props, h('option', { value: '' }, t('choose')), field.choices.map((choice) => {
+              const text = toText(field, choice);
+              return h('option', { key: text, value: text }, words[text] ?? String(typeof choice === 'object' ? text : choice));
+            }))
+            : field.kind === 'number' || field.kind === 'integer'
+              ? h('input', { ...props, inputMode: 'decimal', autoComplete: 'off' })
+              : h('textarea', { ...props, className: `mcp-input ${field.kind === 'json' ? 'mcp-textarea' : 'mcp-text'}`, rows: 1, spellCheck: false }),
+          h('div', { id: `${id}-${i}-about` },
+            problem ? h('div', { className: 'mcp-problem' }, t(problem)) : null,
+            about ? h('div', { className: 'mcp-hint' }, about) : null));
+      }
+
+      const secondary = (label, onClick) => h('button', { type: 'button', className: 'mcp-btn', disabled: busy, onClick }, label);
+      return h('form', { className: 'mcp-stack', noValidate: true, onSubmit: (event) => { event.preventDefault(); run(false); } },
+        raw === null
+          ? (fields.length === 0 ? h('p', { className: 'mcp-hint' }, t('noFields')) : fields.map(renderField))
+          : h('label', { className: 'mcp-field' },
+            h('span', { className: 'mcp-label' }, t('toolArgs')),
+            h('textarea', { className: 'mcp-input mcp-textarea', spellCheck: false, disabled: busy, value: raw, onChange: (event) => setRaw(event.target.value) }),
+            isChecked && !parseArguments(raw) ? h('span', { className: 'mcp-problem', role: 'alert' }, t('argsInvalid')) : null),
+        h('div', { className: 'mcp-actions' },
+          h('button', { type: 'submit', className: 'mcp-btn mcp-btnPrimary', disabled: busy }, isRunning ? t('running') : t('runTool')),
+          // Stays on while everything else waits.
+          isRunning ? h('button', { type: 'button', className: 'mcp-btn', onClick: onCancel }, t('cancel')) : secondary(t('runAsTask'), () => run(true)),
+          secondary(raw === null ? t('editJson') : t('editForm'), switchView)));
+    }
+
+    /** What the tool answered: its text as text, and the rest one click away. */
+    function ToolResult({ t, result }) {
+      const content = Array.isArray(result?.content) ? result.content : [];
+      const text = content.filter((part) => part?.type === 'text' && typeof part.text === 'string').map((part) => part.text).join('\n\n');
+      const whole = h('pre', { className: 'mcp-pre' }, JSON.stringify(result, null, 2));
+      return h('div', { className: 'mcp-field', role: 'status' },
+        h('span', { className: result?.isError ? 'mcp-problem' : 'mcp-label' }, t(result?.isError ? 'toolFailed' : 'result')),
+        text ? h('pre', { className: 'mcp-pre' }, text) : whole,
+        text ? h('details', { className: 'mcp-details' }, h('summary', null, t('wholeAnswer')), whole) : null);
+    }
+
     function Panel({ t }) {
       const id = useId();
       const [tab, setTab] = useState('servers');
@@ -431,7 +630,8 @@ window.__ModuleLoader__.load({
       const [selectedServerId, setSelectedServerId] = useState('');
       const [tools, setTools] = useState([]);
       const [tasks, setTasks] = useState([]);
-      const [toolArgs, setToolArgs] = useState('{}');
+      const [openTool, setOpenTool] = useState('');
+      const [search, setSearch] = useState('');
       const [callResult, setCallResult] = useState(null);
       const [appUri, setAppUri] = useState('');
       const [loadedApp, setLoadedApp] = useState(null);
@@ -475,6 +675,8 @@ window.__ModuleLoader__.load({
       // Tools and results belong to one server; never offer them against another.
       useEffect(() => {
         setTools([]);
+        setOpenTool('');
+        setSearch('');
         setCallResult(null);
         setLoadedApp(null);
       }, [selectedServerId]);
@@ -504,15 +706,7 @@ window.__ModuleLoader__.load({
         if (list.incomplete) setNotice(t('incomplete'));
       });
 
-      async function runTool(toolName, asTask) {
-        let args;
-        try {
-          args = toolArgs.trim() === '' ? {} : JSON.parse(toolArgs);
-        } catch {
-          setNotice('');
-          setError(t('argsInvalid'));
-          return;
-        }
+      async function runTool(toolName, args, asTask) {
         setCallResult(null);
         const call = new AbortController();
         callRef.current = call;
@@ -605,15 +799,22 @@ window.__ModuleLoader__.load({
       const renderTool = (tool) => h('div', { key: tool.name, className: 'mcp-card' },
         h('div', { className: 'mcp-line mcp-spread' },
           h('div', { className: 'mcp-line' },
-            h('strong', null, tool.name),
+            h('strong', { className: 'mcp-name' }, tool.name),
             tool.uiResourceUri ? h('span', { className: 'mcp-badge', 'data-tone': 'success' }, 'MCP App') : null),
           h('div', { className: 'mcp-actions' },
-            button(busy === `call:${tool.name}` ? t('running') : t('runTool'), () => runTool(tool.name, false), { variant: ' mcp-btnPrimary' }),
-            // Not through `button`, which is off while something runs.
-            busy === `call:${tool.name}` ? h('button', { type: 'button', className: 'mcp-btn', onClick: () => callRef.current?.abort() }, t('cancel'))
-              : button(t('runAsTask'), () => runTool(tool.name, true)),
-            tool.uiResourceUri ? button(t('openApp'), () => loadApp(tool.uiResourceUri)) : null)),
-        tool.description ? h('div', { className: 'mcp-sub' }, tool.description) : null);
+            tool.uiResourceUri ? button(t('openApp'), () => loadApp(tool.uiResourceUri)) : null,
+            button(t(openTool === tool.name ? 'closeTool' : 'useTool'), () => { setCallResult(null); setOpenTool(openTool === tool.name ? '' : tool.name); }, {
+              'aria-expanded': openTool === tool.name, 'aria-label': `${t(openTool === tool.name ? 'closeTool' : 'useTool')}: ${tool.name}`,
+            }))),
+        tool.description ? h('div', { className: 'mcp-about', 'data-clipped': openTool === tool.name ? undefined : '' }, tool.description) : null,
+        openTool === tool.name ? h(ToolForm, {
+          t, tool, busy: working, isRunning: busy === `call:${tool.name}`,
+          onRun: (args, asTask) => { void runTool(tool.name, args, asTask); }, onCancel: () => callRef.current?.abort(),
+        }) : null,
+        openTool === tool.name && callResult && !callResult.isTask ? h(ToolResult, { t, result: callResult.result }) : null);
+
+      const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+      const foundTools = tools.filter(({ name, description = '' }) => words.every((word) => `${name} ${description}`.toLowerCase().includes(word)));
 
       const views = {
         servers: () => [
@@ -625,11 +826,10 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcp-line' },
               serverPicker(),
               button(busy === 'discover' ? t('loading') : t('discoverTools'), discoverTools, { variant: ' mcp-btnPrimary', disabled: selectedServerId === '' })),
-            h('label', { className: 'mcp-field' },
-              h('span', { className: 'mcp-label' }, t('toolArgs')),
-              h('textarea', { className: 'mcp-input mcp-textarea', spellCheck: false, value: toolArgs, onChange: (event) => setToolArgs(event.target.value) }))),
-          callResult ? h('pre', { key: 'result', className: 'mcp-pre', role: 'status' }, JSON.stringify(callResult, null, 2)) : null,
-          ...(tools.length === 0 ? [h('div', { key: 'empty', className: 'mcp-empty' }, t('noTools'))] : tools.map(renderTool)),
+            tools.length >= SEARCH_FROM ? h('div', { className: 'mcp-field' },
+              h('input', { type: 'search', className: 'mcp-input', 'aria-label': t('searchTools'), placeholder: t('searchTools'), value: search, onChange: (event) => setSearch(event.target.value) }),
+              h('span', { className: 'mcp-hint', role: 'status' }, t('toolCount', { n: foundTools.length, total: tools.length }))) : null),
+          ...(foundTools.length === 0 ? [h('div', { key: 'empty', className: 'mcp-empty' }, t(tools.length === 0 ? 'noTools' : 'noToolFound'))] : foundTools.map(renderTool)),
         ],
         tasks: () => (tasks.length === 0 ? h('div', { className: 'mcp-empty' }, t('noTasks')) : tasks.map(renderTask)),
         apps: () => [
