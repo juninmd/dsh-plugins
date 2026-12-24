@@ -21,7 +21,7 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 
 | Plugin | Host files | What they own |
 |---|---|---|
-| `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js` | A2UI message engine and surfaces; `pointer.js` is also inlined into `client.js` |
+| `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js`, `charts.js` | A2UI message engine and surfaces; `pointer.js` and `charts.js` are inlined into `client.js` |
 | `agent-plugins` | `index.js`, `sources.js`, `library.js`, `package.js`, `manifest.js`, `app-formats.js`, `files.js`, `frontmatter.js`, `components.js`, `hooks.js`, `hook-runner.js`, `tool-profiles.js` | packages of the open Agent Plugins format and of Claude Code, Codex, and Cursor (`app-formats.js`): download and review, validation, and registration of their skills, MCP servers, and hooks in the harness ([ADR 0003](docs/adr/0003-agent-plugins.md)) |
 | `google-chat-digest` | `index.js`, `google-auth.js`, `chat.js`, `summary.js`, `media.js`, `digests.js` | Google sign-in, reads from Google's Chat MCP server, one model request without tools, and the three daily digests ([ADR 0004](docs/adr/0004-google-chat-digest.md)) |
 | `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew-base.js`, `crew.js`, `groups.js`, `models.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents", group chats, model per agent |
@@ -42,11 +42,15 @@ Before writing a helper, check these two files. Logic needed by two plugins goes
 
 ## Commands
 
-- `npm test`: every suite, the same command CI runs (`test/` checks the kit, package manifests, `index.json`, and that the copies are in sync).
-- `npm run sync`: rewrite the generated copies after editing `shared/` or `a2ui-renderer/pointer.js`.
-- `npm run release-index`: list a plugin's new version in `index.json`, after committing it (README, "Releasing a plugin").
-- `node bench/run.mjs [filter]`: Host hot paths; compare with the base branch.
-- `homolog/README.md`: run the plugins inside a real harness with a scripted model, no API key. Host edits need a harness restart; `client.js` edits need a page reload.
+| Command | When |
+|---|---|
+| `npm test` | Before every commit. The same command CI runs; `test/` also checks manifests, `index.json`, and that the copies are in sync |
+| `npm --prefix <plugin> test` | While working on one plugin |
+| `npm run sync` | After editing `shared/`, `a2ui-renderer/pointer.js`, or `a2ui-renderer/charts.js` |
+| `npm run release-index` | Only to publish, after committing the new `version` (README, "Releasing a plugin") |
+| `node bench/run.mjs [filter]` | When you touch a Host hot path; compare with the base branch |
+
+To see a change in the real harness without an API key, follow `homolog/README.md`: a scripted model and fake servers. Host edits need a harness restart, `client.js` edits a page reload.
 
 ## Rules
 
@@ -57,4 +61,6 @@ Before writing a helper, check these two files. Logic needed by two plugins goes
 - Plugin state on disk goes through `pluginDataFile` and `writeJsonAtomic`, and `apply` accepts `config.stateFile` so tests write to a temp folder.
 - Colors come from the harness theme tokens (`--dsw-alias-*`). Check panels in light and dark, and with the keyboard.
 - A bug fix comes with a test that fails without it. A new package file goes in that package's `files`.
+- A pull request that changes the look or the behavior has a print before and after, taken in the real harness and committed under `docs/evidence/<branch>/`.
+- Merging a change of `index.json` publishes. Leave `version` and `index.json` out of a pull request that is not meant to publish.
 - `index.json` is what people install from. Do not edit or repoint a version that is already listed; release a new one.
