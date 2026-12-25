@@ -42,6 +42,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -60,6 +61,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -115,11 +117,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -127,6 +132,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -139,10 +147,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -189,7 +199,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -232,8 +242,14 @@ window.__ModuleLoader__.load({
       running: 'Reading and summarizing your conversations…',
       nextRun: 'Next: {time}',
       history: 'Digest',
-      historyItem: '{time} · {n} subject(s)',
-      period: '{from} to {to} · {n} message(s)',
+      historyItem: '{time} · {n} subjects',
+      historyItemOne: '{time} · 1 subject',
+      period: '{from} to {to} · {n} messages',
+      periodOne: '{from} to {to} · 1 message',
+      retry: 'Retry',
+      confirmDisconnect: 'Disconnect Google Chat and stop daily digests?',
+      confirmDisconnectYes: 'Yes, disconnect',
+      cancel: 'Cancel',
       incomplete: 'There were too many messages in this period, so some were left out.',
       empty: 'No digest yet. The next one is made at {time}, or press "Summarize now".',
       quiet: 'No new messages up to {time}.',
@@ -302,8 +318,14 @@ window.__ModuleLoader__.load({
       running: 'Lendo e resumindo suas conversas…',
       nextRun: 'Próximo: {time}',
       history: 'Resumo',
-      historyItem: '{time} · {n} assunto(s)',
-      period: '{from} até {to} · {n} mensagem(ns)',
+      historyItem: '{time} · {n} assuntos',
+      historyItemOne: '{time} · 1 assunto',
+      period: '{from} até {to} · {n} mensagens',
+      periodOne: '{from} até {to} · 1 mensagem',
+      retry: 'Tentar novamente',
+      confirmDisconnect: 'Desconectar o Google Chat e parar os resumos diários?',
+      confirmDisconnectYes: 'Sim, desconectar',
+      cancel: 'Cancelar',
       incomplete: 'Havia mensagens demais neste período, então algumas ficaram de fora.',
       empty: 'Nenhum resumo ainda. O próximo sai em {time}, ou clique em "Resumir agora".',
       quiet: 'Nenhuma mensagem nova até {time}.',
@@ -369,8 +391,13 @@ window.__ModuleLoader__.load({
 .gcd-page a.gcd-btn { text-decoration: none; }
 .gcd-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 14px 16px 10px; background: var(--dsw-alias-bg-base); border-bottom: 1px solid var(--dsw-alias-border-l1); }
 [data-platform='darwin'] .gcd-top { padding-top: calc(14px + var(--dsh-frame-top-clearance, 0px)); }
-.gcd-top .gcd-title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; }
+.gcd-top .gcd-title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gcd-iconBtn { width: 32px; padding: 0; border-color: transparent; background: transparent; }
+@media (pointer: coarse) { .gcd-iconBtn { min-width: 40px; } }
+@keyframes gcd-spin { to { transform: rotate(360deg); } }
+.gcd-spin { animation: gcd-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .gcd-spin { animation: none; } }
+.gcd-empty { margin: 0; }
 .gcd-body { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
 .gcd-headline { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
 .gcd-topics { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -389,7 +416,7 @@ window.__ModuleLoader__.load({
 .gcd-link { color: var(--dsw-alias-label-secondary); }
 .gcd-sources { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .gcd-steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding-left: 20px; }
-.gcd-times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gcd-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; }
 .gcd-select { width: 100%; }
 .gcd-h2 { margin: 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 `;
@@ -476,7 +503,7 @@ window.__ModuleLoader__.load({
       const [broken, setBroken] = useState(false);
       return h('a', { className: 'gcd-mediaItem', href: item.url, ...external },
         item.thumb && !broken ? h('img', { src: item.thumb, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onError: () => setBroken(true) }) : null,
-        h('span', null, `${MEDIA_EMOJI[item.kind]} ${item.name}`));
+        h('span', null, h('span', { 'aria-hidden': true }, MEDIA_EMOJI[item.kind]), ` ${item.name}`));
     }
 
     function Topic({ t, topic }) {
@@ -489,7 +516,7 @@ window.__ModuleLoader__.load({
         h(MarkdownText, { text: topic.summary, labels }),
         topic.media.length > 0 ? h('div', { className: 'gcd-media' }, topic.media.map((item) => h(Media, { key: `${item.url}${item.name}`, item }))) : null,
         topic.actions.length > 0 ? h('div', { className: 'gcd-actionsBox' },
-          h('strong', null, `✅ ${t('actions')}`),
+          h('strong', null, h('span', { 'aria-hidden': true }, '✅ '), t('actions')),
           h('ul', null, topic.actions.map((action, index) => h('li', { key: index }, h(MarkdownText, { text: action, labels }))))) : null,
         topic.sources.length > 0 ? h('div', { className: 'gcd-sources' }, t('sources'),
           topic.sources.map((source) => h('a', { key: source.url, className: 'gcd-link', href: source.url, ...external },
@@ -523,11 +550,11 @@ window.__ModuleLoader__.load({
         h('div', { key: 'pick', className: 'gcd-field' },
           h('label', { className: 'gcd-label', htmlFor: `${id}-pick` }, t('history')),
           h('select', { id: `${id}-pick`, className: 'gcd-input gcd-select', value: wanted, onChange: (event) => setPicked(event.target.value) },
-            host.digests.map((item) => h('option', { key: item.id, value: item.id }, t('historyItem', { time: moment(item.to), n: item.topicCount }))))),
+            host.digests.map((item) => h('option', { key: item.id, value: item.id }, t(item.topicCount === 1 ? 'historyItemOne' : 'historyItem', { time: moment(item.to), n: item.topicCount }))))),
         host.coveredUntil > latest.to ? h('p', { key: 'quiet', className: 'gcd-hint' }, t('quiet', { time: moment(host.coveredUntil) })) : null,
         !loaded ? h('p', { key: 'loading', className: 'gcd-hint' }, t('loading')) : h('article', { key: digest.id, className: 'gcd-stack' },
           digest.headline ? h('p', { className: 'gcd-headline' }, digest.headline) : null,
-          h('p', { className: 'gcd-hint' }, t('period', { from: moment(digest.from), to: moment(digest.to), n: digest.messageCount })),
+          h('p', { className: 'gcd-hint' }, t(digest.messageCount === 1 ? 'periodOne' : 'period', { from: moment(digest.from), to: moment(digest.to), n: digest.messageCount })),
           digest.incomplete ? h('p', { className: 'gcd-hint' }, t('incomplete')) : null,
           h('ul', { className: 'gcd-topics', 'aria-label': t('subjects') }, digest.topics.map((topic, index) => h(Topic, { key: index, t, topic })))),
       ];
@@ -567,6 +594,11 @@ window.__ModuleLoader__.load({
       const id = useId();
       const [times, setTimes] = useState(host.times);
       const [saved, setSaved] = useState(false);
+      const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+      const dirty = times.some((time, index) => time !== host.times[index]);
+      useEffect(() => {
+        if (!dirty) setTimes(host.times);
+      }, [host.times]);
       return h('div', { className: 'gcd-stack' },
         h('form', { className: 'gcd-stack', onSubmit: async (event) => { event.preventDefault(); setSaved(await act('times', { times })); } },
           h('h2', { className: 'gcd-h2' }, t('times')),
@@ -578,13 +610,23 @@ window.__ModuleLoader__.load({
             })))),
           h('p', { className: 'gcd-hint' }, t('timesHint')),
           h('div', { className: 'gcd-actions' },
-            h('button', { type: 'submit', className: 'gcd-btn', disabled: busy }, t('save')),
+            h('button', { type: 'submit', className: 'gcd-btn gcd-btnPrimary', disabled: busy || !dirty }, t('save')),
             h('span', { className: 'gcd-hint', role: 'status' }, saved ? t('saved') : ''))),
         h('h2', { className: 'gcd-h2' }, t('account')),
         host.account.state === 'connected' ? h('div', { className: 'gcd-stack' },
           h('p', { className: 'gcd-sub' }, t('connected')),
           h('p', { className: 'gcd-hint' }, t('disconnectHint')),
-          h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: () => act('disconnect') }, t('disconnect'))))
+          confirmDisconnect
+            ? h('div', {
+              className: 'gcd-actions',
+              role: 'group',
+              'aria-label': t('confirmDisconnect'),
+              onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.preventDefault(); setConfirmDisconnect(false); } },
+            },
+            h('span', { className: 'gcd-hint' }, t('confirmDisconnect')),
+            h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: async () => { await act('disconnect'); setConfirmDisconnect(false); } }, t('confirmDisconnectYes')),
+            h('button', { type: 'button', className: 'gcd-btn', autoFocus: true, disabled: busy, onClick: () => setConfirmDisconnect(false) }, t('cancel')))
+            : h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: () => setConfirmDisconnect(true) }, t('disconnect'))))
           : h(Setup, { t, account: host.account, act, busy }));
     }
 
@@ -605,7 +647,7 @@ window.__ModuleLoader__.load({
         document.addEventListener('keydown', onKeyDown);
         return () => {
           document.removeEventListener('keydown', onKeyDown);
-          before?.focus?.();
+          if (before?.isConnected) before.focus?.();
         };
       }, []);
 
@@ -634,12 +676,14 @@ window.__ModuleLoader__.load({
         h('header', { className: 'gcd-top' },
           settings ? iconButton('back', t('back'), () => setSettings(false)) : null,
           h('h1', { className: 'gcd-title' }, settings ? t('settings') : t('title')),
-          connected && !settings ? iconButton('refresh', t('runNow'), () => act('run'), { disabled: busy || host.running }) : null,
+          connected && !settings ? iconButton('refresh', t('runNow'), () => act('run'), { disabled: busy || host.running, 'aria-busy': host.running || busy ? 'true' : undefined, className: `gcd-btn gcd-iconBtn${host.running ? ' gcd-spin' : ''}` }) : null,
           host && !settings ? iconButton('settings', t('settings'), () => { setFailure(null); setSettings(true); }) : null,
           onClose ? iconButton('close', t('close'), onClose, { ref: closeButton }) : null),
         h('div', { className: 'gcd-body' },
-          error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' }, errorText(error, t)) : null,
-          !host ? (loadError ? null : h('p', { className: 'gcd-hint' }, t('loading')))
+          error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' },
+            h('span', null, errorText(error, t)),
+            failure ? h('button', { type: 'button', className: 'gcd-bannerClose', 'aria-label': t('dismiss'), onClick: () => setFailure(null) }, '×') : null) : null,
+          !host ? (loadError ? h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnPrimary', disabled: busy, onClick: () => { void store.refresh(); } }, t('retry'))) : h('p', { className: 'gcd-hint', role: 'status' }, t('loading')))
             : settings ? h(Settings, { t, host, act, busy })
               : [
                 connected ? h('p', { key: 'status', className: 'gcd-hint', role: 'status' }, host.running ? t('running') : t('nextRun', { time: moment(host.nextRunAt) }))
