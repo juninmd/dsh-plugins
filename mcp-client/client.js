@@ -50,6 +50,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
         unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -69,6 +70,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
         unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -124,11 +126,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -136,6 +141,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -148,10 +156,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -198,7 +208,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
@@ -243,6 +253,11 @@ window.__ModuleLoader__.load({
       tabTasks: 'Tasks',
       tabApps: 'MCP Apps',
       refresh: 'Refresh',
+      refreshing: 'Refreshing…',
+      protoStateless: '2026-07-28 (stateless)',
+      protoLegacy: '2025-11-25 (legacy)',
+      appUriLabel: 'App URI',
+      clearResult: 'Clear result',
       addServer: 'Add MCP Server',
       serverName: 'Name',
       serverNamePlaceholder: 'My MCP server',
@@ -333,6 +348,11 @@ window.__ModuleLoader__.load({
       tabTasks: 'Tasks',
       tabApps: 'MCP Apps',
       refresh: 'Atualizar',
+      refreshing: 'Atualizando…',
+      protoStateless: '2026-07-28 (sem estado)',
+      protoLegacy: '2025-11-25 (legado)',
+      appUriLabel: 'URI do app',
+      clearResult: 'Limpar resultado',
       addServer: 'Adicionar servidor MCP',
       serverName: 'Nome',
       serverNamePlaceholder: 'Meu servidor MCP',
@@ -427,7 +447,7 @@ window.__ModuleLoader__.load({
 .mcp-details > summary { font-size: 13px; line-height: 20px; cursor: pointer; }
 .mcp-details > .mcp-pre { margin-top: 8px; }
 .mcp-banner { position: sticky; top: 8px; z-index: 1; }
-.mcp-iframe { width: 100%; height: 420px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: #fff; }
+.mcp-iframe { width: 100%; height: 420px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }
 `;
 
     const KINDS = { number: 'kindNumber', integer: 'kindInteger', json: 'kindJson' };
@@ -479,8 +499,8 @@ window.__ModuleLoader__.load({
           field(t('serverName'), input(name, setName, { placeholder: t('serverNamePlaceholder'), autoFocus: Boolean(server) })),
           field(t('serverUrl'), input(url, setUrl, { placeholder: 'https://mcp.example.com/mcp', inputMode: 'url' })),
           field(t('serverVersion'), h('select', { className: 'mcp-input', value: version, disabled: busy, onChange: (event) => setVersion(event.target.value) },
-            h('option', { value: '2026-07-28' }, '2026-07-28 (stateless)'),
-            h('option', { value: '2025-11-25' }, '2025-11-25 (legacy)')))),
+            h('option', { value: '2026-07-28' }, t('protoStateless')),
+            h('option', { value: '2025-11-25' }, t('protoLegacy'))))),
         field(t('serverToken'), input(token, setToken, { type: 'password', autoComplete: 'new-password' }),
           server && server.hasToken ? t('tokenKeep') : null),
         h('div', { className: 'mcp-line' }, check(t('extTasks'), tasks, setTasks), check(t('extUi'), ui, setUi)),
@@ -767,12 +787,14 @@ window.__ModuleLoader__.load({
       }
 
       const taskAction = (task, action) => run(`task:${task.taskId}`, async () => {
+        const inputKey = `${task.serverId}:${task.taskId}`;
         let input;
         if (action === 'update') {
-          input = taskInputs[task.taskId] || '';
+          input = taskInputs[inputKey] || '';
           try { input = JSON.parse(input); } catch { /* plain text is a valid input */ }
         }
         await requestJson(TASKS_API, { body: { action, serverId: task.serverId, taskId: task.taskId, input } });
+        if (action === 'update') setTaskInputs((prev) => ({ ...prev, [inputKey]: '' }));
         await fetchTasks();
       });
 
@@ -806,20 +828,27 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mcp-badge' }, server.protocolVersion),
               server.hasToken ? h('span', { className: 'mcp-badge', 'data-tone': 'success' }, t('tokenSaved')) : null),
             confirmingId === server.id
-              ? h('div', { className: 'mcp-actions', role: 'group' },
-                h('span', { className: 'mcp-hint' }, t('confirmRemove', { name: server.name })),
-                button(t('confirmYes'), () => removeServer(server.id), { variant: ' mcp-btnDanger' }),
-                button(t('cancel'), () => setConfirmingId('')))
+              ? h('div', {
+                className: 'mcp-actions',
+                role: 'group',
+                'aria-label': t('confirmRemove', { name: server.name }),
+                onKeyDown: (event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); setConfirmingId(''); } },
+              },
+              h('span', { className: 'mcp-hint' }, t('confirmRemove', { name: server.name })),
+              button(t('confirmYes'), () => removeServer(server.id), { variant: ' mcp-btnDanger', 'aria-label': `${t('confirmYes')}: ${server.name}` }),
+              button(t('cancel'), () => setConfirmingId(''), { autoFocus: true }))
               : h('div', { className: 'mcp-actions' },
-                button(busy === `test:${server.id}` ? t('testing') : t('testServer'), () => testServer(server.id)),
-                button(t('editServer'), () => setEditingId(server.id)),
-                button(t('deleteServer'), () => setConfirmingId(server.id), { variant: ' mcp-btnDanger' }))),
+                button(busy === `test:${server.id}` ? t('testing') : t('testServer'), () => testServer(server.id), { 'aria-label': `${t('testServer')}: ${server.name}` }),
+                button(t('editServer'), () => setEditingId(server.id), { 'aria-label': `${t('editServer')}: ${server.name}` }),
+                button(t('deleteServer'), () => setConfirmingId(server.id), { variant: ' mcp-btnDanger', 'aria-label': `${t('deleteServer')}: ${server.name}` }))),
           h('div', { className: 'mcp-sub' }, server.url));
       }
 
       function renderTask(task) {
         const status = TASK_STATUS[task.status] || TASK_STATUS.working;
-        return h('div', { key: `${task.serverId}:${task.taskId}`, className: 'mcp-card' },
+        const inputKey = `${task.serverId}:${task.taskId}`;
+        const inputVal = taskInputs[inputKey] || '';
+        return h('div', { key: inputKey, className: 'mcp-card' },
           h('div', { className: 'mcp-line mcp-spread' },
             h('div', { className: 'mcp-line' },
               h('strong', null, task.taskId),
@@ -830,15 +859,15 @@ window.__ModuleLoader__.load({
               button(t('cancelTask'), () => taskAction(task, 'cancel'), { variant: ' mcp-btnDanger', disabled: status.done }))),
           task.statusMessage ? h('div', { className: 'mcp-sub' }, task.statusMessage) : null,
           task.status === 'input_required'
-            ? h('div', { className: 'mcp-line' },
+            ? h('form', { className: 'mcp-line', onSubmit: (event) => { event.preventDefault(); if (inputVal.trim()) void taskAction(task, 'update'); } },
               h('input', {
                 className: 'mcp-input mcp-grow',
                 'aria-label': t('taskInputPlaceholder'),
                 placeholder: t('taskInputPlaceholder'),
-                value: taskInputs[task.taskId] || '',
-                onChange: (event) => setTaskInputs((prev) => ({ ...prev, [task.taskId]: event.target.value })),
+                value: inputVal,
+                onChange: (event) => setTaskInputs((prev) => ({ ...prev, [inputKey]: event.target.value })),
               }),
-              button(t('submitInput'), () => taskAction(task, 'update'), { variant: ' mcp-btnPrimary' }))
+              h('button', { type: 'submit', className: 'mcp-btn mcp-btnPrimary', disabled: working || inputVal.trim() === '' }, t('submitInput')))
             : null,
           task.result ? h('pre', { className: 'mcp-pre' }, JSON.stringify(task.result, null, 2)) : null);
       }
@@ -859,7 +888,8 @@ window.__ModuleLoader__.load({
           key: formKey(tool), draft: drafts.current.get(formKey(tool)), onDraft: (draft) => { drafts.current.set(formKey(tool), draft); }, t, tool, busy: working, isRunning: busy === `call:${tool.name}`,
           onRun: (args, asTask) => { void runTool(tool.name, args, asTask); }, onCancel: () => callRef.current?.abort(),
         }) : null,
-        openTool === tool.name && callResult && !callResult.isTask ? h(ToolResult, { t, result: callResult.result }) : null);
+        openTool === tool.name && callResult && !callResult.isTask ? h(ToolResult, { t, result: callResult.result }) : null,
+        openTool === tool.name && callResult && !callResult.isTask ? h('div', { className: 'mcp-actions' }, button(t('clearResult'), () => setCallResult(null))) : null);
 
       const words = search.toLowerCase().split(/\s+/).filter(Boolean);
       // The open one stays, with what was typed and the way to cancel it.
@@ -882,20 +912,29 @@ window.__ModuleLoader__.load({
         ],
         tasks: () => (tasks.length === 0 ? h('div', { className: 'mcp-empty' }, t('noTasks')) : tasks.map(renderTask)),
         apps: () => [
-          h('div', { key: 'picker', className: 'mcp-card' },
-            h('p', { className: 'mcp-hint' }, t('appNotice')),
-            h('div', { className: 'mcp-line' },
-              serverPicker(),
-              h('input', {
-                className: 'mcp-input mcp-grow',
-                'aria-label': 'URI',
-                placeholder: 'ui://server/dashboard.html',
-                value: appUri,
-                onChange: (event) => setAppUri(event.target.value),
-              }),
-              button(busy === 'app' ? t('loading') : t('loadApp'), () => loadApp(appUri), {
-                variant: ' mcp-btnPrimary', disabled: selectedServerId === '' || !appUri.startsWith('ui://'),
-              }))),
+          h('form', {
+            key: 'picker',
+            className: 'mcp-card',
+            onSubmit: (event) => {
+              event.preventDefault();
+              if (selectedServerId !== '' && appUri.trim().startsWith('ui://')) void loadApp(appUri.trim());
+            },
+          },
+          h('p', { className: 'mcp-hint' }, t('appNotice')),
+          h('div', { className: 'mcp-line' },
+            serverPicker(),
+            h('input', {
+              className: 'mcp-input mcp-grow',
+              'aria-label': t('appUriLabel'),
+              placeholder: 'ui://server/dashboard.html',
+              value: appUri,
+              onChange: (event) => setAppUri(event.target.value),
+            }),
+            h('button', {
+              type: 'submit',
+              className: 'mcp-btn mcp-btnPrimary',
+              disabled: working || selectedServerId === '' || !appUri.trim().startsWith('ui://'),
+            }, busy === 'app' ? t('loading') : t('loadApp')))),
           loadedApp
             ? h('div', { key: 'app', className: 'mcp-card' },
               h('strong', null, loadedApp.uri),
@@ -917,21 +956,25 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcp-headMain' },
               h('h1', { className: 'mcp-title' }, t('title')),
               h('p', { className: 'mcp-sub' }, t('subtitle'))),
-            button(t('refresh'), refresh)),
+            button(busy === 'refresh' ? t('refreshing') : t('refresh'), refresh)),
           h(kit.Tabs, {
             id,
             label: t('title'),
             value: tab,
             onChange: setTab,
             items: [
-              { id: 'servers', label: t('tabServers') },
-              { id: 'tools', label: t('tabTools') },
+              { id: 'servers', label: t('tabServers'), count: servers.length },
+              { id: 'tools', label: t('tabTools'), count: tools.length > 0 ? tools.length : undefined },
               { id: 'tasks', label: t('tabTasks'), count: tasks.length },
               { id: 'apps', label: t('tabApps') },
             ],
           }),
-          notice ? h('p', { className: 'mcp-banner mcp-bannerSuccess', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'mcp-banner mcp-bannerError', role: 'alert' }, error) : null,
+          notice ? h('p', { className: 'mcp-banner mcp-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'mcp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'mcp-banner mcp-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'mcp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
           h('div', { ...kit.tabPanelProps(id, tab), className: 'mcp-stack' }, views[tab]())));
     }
 

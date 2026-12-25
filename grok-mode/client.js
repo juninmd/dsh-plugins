@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
         unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -56,6 +57,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
         unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -111,11 +113,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -123,6 +128,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -135,10 +143,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -185,7 +195,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
@@ -284,6 +294,7 @@ window.__ModuleLoader__.load({
       memoryExport: 'Export JSON',
       cancel: 'Cancel',
       memoryCount: '{n} saved',
+      memoryCountOne: '1 saved',
       ideasHeading: 'Try asking',
       ideasHelp: 'Click to copy, then paste in a new session.',
       copied: 'Copied',
@@ -546,6 +557,7 @@ window.__ModuleLoader__.load({
       memoryExport: 'Exportar JSON',
       cancel: 'Cancelar',
       memoryCount: '{n} salvas',
+      memoryCountOne: '1 salva',
       ideasHeading: 'Experimente perguntar',
       ideasHelp: 'Clique para copiar e cole em uma nova sessão.',
       copied: 'Copiado',
@@ -851,10 +863,15 @@ window.__ModuleLoader__.load({
       }
       if (editing) {
         return h('li', { className: 'grk-mem' },
-          h('form', { className: 'grk-row', style: { flex: 1 }, onSubmit: save },
-            h('input', { className: 'grk-input', value: text, maxLength: 500, 'aria-label': t('memoryEditLabel', { text: memory.text }), onChange: (e) => setText(e.target.value), autoFocus: true }),
-            h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || text.trim() === '' }, t('save')),
-            h('button', { type: 'button', className: 'grk-btn', onClick: () => { setText(memory.text); setEditing(false); } }, t('cancel'))));
+          h('form', {
+            className: 'grk-row',
+            style: { flex: 1 },
+            onSubmit: save,
+            onKeyDown: (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); setText(memory.text); setEditing(false); } },
+          },
+          h('input', { className: 'grk-input', value: text, maxLength: 500, 'aria-label': t('memoryEditLabel', { text: memory.text }), onChange: (e) => setText(e.target.value), autoFocus: true }),
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || text.trim() === '' }, t('save')),
+          h('button', { type: 'button', className: 'grk-btn', onClick: () => { setText(memory.text); setEditing(false); } }, t('cancel'))));
       }
       return h('li', { className: 'grk-mem' },
         h('span', { className: 'grk-memText' }, memory.text,
@@ -863,7 +880,7 @@ window.__ModuleLoader__.load({
             h('span', null, formatDate(memory.updatedAt)))),
         agents && agents.length > 0 ? h(MemoryOwner, { t, memory, busy: busy || privateMode, act, agents }) : null,
         h('button', { type: 'button', className: 'grk-btn', disabled: busy || privateMode, 'aria-label': t('memoryEditLabel', { text: memory.text }), onClick: () => setEditing(true) }, t('memoryEdit')),
-        h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy, 'aria-label': t('memoryForgetLabel', { text: memory.text }), onClick: () => { void act({ action: 'forget', id: memory.id }); } }, t('memoryForget')));
+        h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy || privateMode, 'aria-label': t('memoryForgetLabel', { text: memory.text }), onClick: () => { void act({ action: 'forget', id: memory.id }); } }, t('memoryForget')));
     }
 
     function Instructions({ t, state, busy, act, id }) {
@@ -1648,12 +1665,12 @@ span.grk-headChip { cursor: default; }
 .grk-heroName { margin: 0; font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -.01em; }
 .grk-heroRole { margin: 2px 0 0; font-size: 15px; color: var(--dsw-alias-label-secondary); }
 .grk-heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.grk-chipOnline { display: inline-flex; align-items: center; gap: 6px; color: #15803d; background: color-mix(in srgb, #22c55e 14%, transparent); }
+.grk-chipOnline { display: inline-flex; align-items: center; gap: 6px; color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); }
 .grk-presenceWrap { position: relative; display: inline-block; flex: none; }
-.grk-presence { position: absolute; right: 4%; bottom: 4%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+.grk-presence { position: absolute; right: 4%; bottom: 4%; border-radius: 50%; background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
 .grk-btnLg { height: 38px; padding: 0 18px; font-size: 14px; }
 .grk-btnGhost { background: transparent; border-color: transparent; }
-.grk-toast { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, #22c55e 12%, var(--dsw-alias-bg-layer-1)); font-size: 13px; }
+.grk-toast { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, var(--dsw-alias-bg-layer-1)); font-size: 13px; }
 .grk-chatCard { display: flex; flex-direction: column; gap: 14px; }
 .grk-bubbleRow { display: flex; gap: 10px; align-items: flex-start; }
 .grk-bubbleCol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -1687,9 +1704,11 @@ span.grk-headChip { cursor: default; }
 .grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
 @media (hover: hover) { .grk-iconBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); } }
 .grk-toggle { position: relative; width: 36px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; transition: background .2s; }
-.grk-toggle[aria-checked='true'] { background: #22c55e; }
+.grk-toggle[aria-checked='true'] { background: var(--dsw-alias-state-success-primary); }
 .grk-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
-.grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); background: var(--dsw-alias-bg-base); }
+.grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); background: #fff; }
+@media (max-width: 520px) { .grk-heroRow { flex-direction: column; align-items: flex-start; gap: 12px; } .grk-mem { flex-wrap: wrap; } }
+@media (pointer: coarse) { .grk-iconBtn, .grk-swatch, .grk-btnSm, .grk-btnIcon { min-width: 36px; min-height: 36px; } .grk-input { font-size: 16px; } }
 .grk-days { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .grk-day { min-width: 34px; height: 28px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; text-transform: capitalize; }
 .grk-day[aria-pressed='true'] { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); border-color: transparent; }
@@ -2205,10 +2224,10 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
       }
 
       const chips = state === null ? null : h('div', { className: 'grk-chips' },
-        h('span', { className: 'grk-chip' }, `${MODE_EMOJI[state.mode]} ${t(`mode_${state.mode}`)}`),
+        h('span', { className: 'grk-chip' }, h('span', { 'aria-hidden': true }, `${MODE_EMOJI[state.mode]} `), t(`mode_${state.mode}`)),
         h('span', { className: 'grk-chip' }, t(`style_${state.style}`)),
-        h('span', { className: 'grk-chip' }, t('memoryCount', { n: state.memories.length })),
-        state.privateMode ? h('span', { className: 'grk-chip' }, `🕶️ ${t('privateLabel')}`) : null);
+        h('span', { className: 'grk-chip' }, t(state.memories.length === 1 ? 'memoryCountOne' : 'memoryCount', { n: state.memories.length })),
+        state.privateMode ? h('span', { className: 'grk-chip' }, h('span', { 'aria-hidden': true }, '🕶️ '), t('privateLabel')) : null);
 
       return h('div', { className: 'grk-page', 'aria-busy': busy || phase === 'loading' ? 'true' : undefined },
         h('style', null, STYLES + AGENT_STYLES + MANAGER_STYLES),

@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
         unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -58,6 +59,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
         unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -113,11 +115,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -125,6 +130,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -137,10 +145,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -187,7 +197,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
@@ -1179,10 +1189,22 @@ window.__ModuleLoader__.load({
       composerPlaceholder: 'Paste A2UI JSON message, array, JSONL, or <a2ui-json> block…',
       emptyTitle: 'No active surfaces',
       emptyText: 'Interfaces appear in the chat where the agent draws them, and here. Ask for a chart, a table, a form, or an approval, or open JSON Composer to preview one.',
-      pendingActions: '{n} pending action(s)',
+      pendingActions: '{n} pending actions',
+      pendingActionsOne: '1 pending action',
       actionSent: 'Action "{name}" sent to host.',
       surfaceCleared: 'All surfaces cleared.',
-      messagesApplied: 'Rendered {n} message(s).',
+      messagesApplied: 'Rendered {n} messages.',
+      messagesAppliedOne: 'Rendered 1 message.',
+      loading: 'Loading surfaces…',
+      retry: 'Retry',
+      confirmClearAll: 'Clear all surfaces and pending actions?',
+      confirmClearYes: 'Yes, clear all',
+      cancel: 'Cancel',
+      clearText: 'Clear',
+      composerHint: 'Press Ctrl+Enter (or ⌘+Enter) to render.',
+      tableLabel: 'Data table',
+      imageFailed: 'Could not load image from {host}.',
+      hideImage: 'Hide',
       inspectJson: 'Inspect JSON',
       hideJson: 'Hide JSON',
       versionLabel: 'Spec {version}',
@@ -1229,10 +1251,22 @@ window.__ModuleLoader__.load({
       composerPlaceholder: 'Cole uma mensagem JSON A2UI, array, JSONL ou bloco <a2ui-json>…',
       emptyTitle: 'Nenhuma superfície ativa',
       emptyText: 'As interfaces aparecem na conversa em que o agente as desenha, e também aqui. Peça um gráfico, uma tabela, um formulário ou uma aprovação, ou abra o Editor JSON para testar.',
-      pendingActions: '{n} ação(ões) pendente(s)',
+      pendingActions: '{n} ações pendentes',
+      pendingActionsOne: '1 ação pendente',
       actionSent: 'Ação "{name}" enviada ao host.',
       surfaceCleared: 'Todas as superfícies foram limpas.',
-      messagesApplied: '{n} mensagem(ns) renderizada(s).',
+      messagesApplied: '{n} mensagens renderizadas.',
+      messagesAppliedOne: '1 mensagem renderizada.',
+      loading: 'Carregando superfícies…',
+      retry: 'Tentar novamente',
+      confirmClearAll: 'Limpar todas as superfícies e ações pendentes?',
+      confirmClearYes: 'Sim, limpar tudo',
+      cancel: 'Cancelar',
+      clearText: 'Limpar',
+      composerHint: 'Pressione Ctrl+Enter (ou ⌘+Enter) para renderizar.',
+      tableLabel: 'Tabela de dados',
+      imageFailed: 'Não foi possível carregar a imagem de {host}.',
+      hideImage: 'Ocultar',
       inspectJson: 'Ver JSON',
       hideJson: 'Ocultar JSON',
       versionLabel: 'Spec {version}',
@@ -1981,8 +2015,11 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState('');
       const [error, setError] = useState('');
+      const [phase, setPhase] = useState('loading');
+      const [confirmClear, setConfirmClear] = useState(false);
       const [showComposer, setShowComposer] = useState(false);
       const [composerText, setComposerText] = useState('');
+      const composerId = useId();
 
       /** Run one request with the shared busy, notice, and error handling. */
       async function run(request) {
@@ -1999,15 +2036,22 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
       }
 
       const loadSurfaces = () => run(async () => {
-        const data = await requestJson(SURFACES_API);
-        setSurfaces(data.surfaces);
-        setPendingActions(data.pendingActions);
+        try {
+          const data = await requestJson(SURFACES_API);
+          setSurfaces(data.surfaces);
+          setPendingActions(data.pendingActions);
+          setPhase('ready');
+        } catch (failure) {
+          setPhase('error');
+          throw failure;
+        }
       });
 
       const sendMessages = (messages) => run(async () => {
         const data = await requestJson(MESSAGES_API, { body: { messages } });
         setSurfaces(data.surfaces);
-        setNotice(t('messagesApplied', { n: data.applied }));
+        setPhase('ready');
+        setNotice(t(data.applied === 1 ? 'messagesAppliedOne' : 'messagesApplied', { n: data.applied }));
       });
 
       const sendAction = (action) => run(async () => {
@@ -2020,11 +2064,13 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
         await requestJson(SURFACES_API, { method: 'DELETE' });
         setSurfaces([]);
         setPendingActions(0);
+        setConfirmClear(false);
         setNotice(t('surfaceCleared'));
       });
 
       useEffect(() => { void loadSurfaces(); }, []);
 
+      const empty = surfaces.length === 0 && pendingActions === 0;
       return h('div', { className: 'a2ui-page', 'aria-busy': busy ? 'true' : undefined },
         h('style', null, STYLES),
         h('div', { className: 'a2ui-inner' },
@@ -2034,18 +2080,27 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
               h('p', { className: 'a2ui-sub' }, t('subtitle'))),
             h('div', { className: 'a2ui-actions' },
               pendingActions > 0
-                ? h('span', { className: 'a2ui-badge', 'data-tone': 'success' }, t('pendingActions', { n: pendingActions }))
+                ? h('span', { className: 'a2ui-badge', 'data-tone': 'success' }, t(pendingActions === 1 ? 'pendingActionsOne' : 'pendingActions', { n: pendingActions }))
                 : null,
-              h('button', { type: 'button', className: 'a2ui-btn', 'aria-expanded': showComposer ? 'true' : 'false', onClick: () => setShowComposer((v) => !v) },
+              h('button', { type: 'button', className: 'a2ui-btn', 'aria-expanded': showComposer ? 'true' : 'false', 'aria-controls': showComposer ? composerId : undefined, onClick: () => setShowComposer((v) => !v) },
                 showComposer ? t('hideComposer') : t('composer')),
               h('button', { type: 'button', className: 'a2ui-btn', disabled: busy, onClick: () => { void loadSurfaces(); } },
                 busy ? t('refreshing') : t('refresh')),
-              h('button', { type: 'button', className: 'a2ui-btn a2ui-btnDanger', disabled: busy || (surfaces.length === 0 && pendingActions === 0), onClick: () => { void clearAll(); } },
-                t('clearAll')))),
-          notice ? h('p', { className: 'a2ui-banner a2ui-bannerSuccess', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'a2ui-banner a2ui-bannerError', role: 'alert' }, error) : null,
+              confirmClear
+                ? h('div', { className: 'a2ui-actions', role: 'group', 'aria-label': t('confirmClearAll'), onKeyDown: (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); setConfirmClear(false); } } },
+                  h('span', { className: 'a2ui-hint' }, t('confirmClearAll')),
+                  h('button', { type: 'button', className: 'a2ui-btn a2ui-btnDanger', disabled: busy, onClick: () => { void clearAll(); } }, t('confirmClearYes')),
+                  h('button', { type: 'button', className: 'a2ui-btn', autoFocus: true, disabled: busy, onClick: () => setConfirmClear(false) }, t('cancel')))
+                : h('button', { type: 'button', className: 'a2ui-btn a2ui-btnDanger', disabled: busy || empty, onClick: () => setConfirmClear(true) },
+                  t('clearAll')))),
+          notice ? h('p', { className: 'a2ui-banner a2ui-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'a2ui-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'a2ui-banner a2ui-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'a2ui-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
           showComposer
-            ? h('div', { className: 'a2ui-card' },
+            ? h('div', { id: composerId, className: 'a2ui-card' },
               h('div', { className: 'a2ui-actions' },
                 h('button', {
                   type: 'button',
@@ -2063,25 +2118,42 @@ th[aria-sort='descending'] > .a2ui-sort svg { transform: rotate(180deg); }
                 placeholder: t('composerPlaceholder'),
                 value: composerText,
                 onChange: (e) => setComposerText(e.target.value),
+                onKeyDown: (e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !busy && composerText.trim() !== '') {
+                    e.preventDefault();
+                    void sendMessages(composerText);
+                  }
+                },
               }),
-              h('div', { className: 'a2ui-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'a2ui-btn a2ui-btnPrimary',
-                  disabled: busy || composerText.trim() === '',
-                  onClick: () => { void sendMessages(composerText); },
-                }, t('applyMessages'))))
+              h('div', { className: 'a2ui-line a2ui-spread' },
+                h('p', { className: 'a2ui-hint' }, t('composerHint')),
+                h('div', { className: 'a2ui-actions' },
+                  composerText ? h('button', { type: 'button', className: 'a2ui-btn', disabled: busy, onClick: () => setComposerText('') }, t('clearText')) : null,
+                  h('button', {
+                    type: 'button',
+                    className: 'a2ui-btn a2ui-btnPrimary',
+                    disabled: busy || composerText.trim() === '',
+                    onClick: () => { void sendMessages(composerText); },
+                  }, t('applyMessages')))))
             : null,
-          h('div', { className: 'a2ui-stack' }, surfaces.length === 0
-            ? h('div', { className: 'a2ui-empty' },
-              h('strong', null, t('emptyTitle')),
-              h('p', { className: 'a2ui-sub' }, t('emptyText')))
-            : surfaces.map((surface) => h(SurfaceView, {
-              key: surface.surfaceId,
-              surface,
-              t,
-              onAction: sendAction,
-            })))));
+          h('div', { className: 'a2ui-stack' },
+            phase === 'loading' && surfaces.length === 0
+              ? h('p', { className: 'a2ui-hint', role: 'status' }, t('loading'))
+              : phase === 'error' && surfaces.length === 0
+                ? h('div', { className: 'a2ui-empty' },
+                  h('p', { className: 'a2ui-sub' }, error),
+                  h('button', { type: 'button', className: 'a2ui-btn a2ui-btnPrimary', disabled: busy, onClick: () => { void loadSurfaces(); } }, t('retry')))
+                : surfaces.length === 0
+                  ? h('div', { className: 'a2ui-empty' },
+                    h('strong', null, t('emptyTitle')),
+                    h('p', { className: 'a2ui-sub' }, t('emptyText')),
+                    !showComposer ? h('button', { type: 'button', className: 'a2ui-btn a2ui-btnPrimary', onClick: () => setShowComposer(true) }, t('composer')) : null)
+                  : surfaces.map((surface) => h(SurfaceView, {
+                    key: surface.surfaceId,
+                    surface,
+                    t,
+                    onAction: sendAction,
+                  })))));
     }
 
     /** One copy of the surfaces for every chat row on the page, read again when a row settles. */

@@ -49,6 +49,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
         unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -68,6 +69,7 @@ window.__ModuleLoader__.load({
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
         unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -123,11 +125,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -135,6 +140,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -147,10 +155,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -197,7 +207,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
@@ -239,7 +249,7 @@ window.__ModuleLoader__.load({
       subtitle: 'The tools of each connected server are available to every agent, in any chat.',
       pasteLabel: 'Paste what the server\'s page gives you',
       pastePlaceholder: 'https://mcp.example.com/mcp\nnpx -y @company/mcp-server\nclaude mcp add …\n{ "mcpServers": { … } }',
-      pasteHint: 'An address, a command, or a JSON configuration. Keys and tokens go to the harness credential store.',
+      pasteHint: 'An address, a command, or a JSON configuration (Ctrl+Enter to connect). Keys and tokens go to the harness credential store.',
       connect: 'Connect',
       connecting: 'Connecting…',
       importApps: 'Import from my apps',
@@ -268,7 +278,8 @@ window.__ModuleLoader__.load({
       search: 'Search',
       searching: 'Searching…',
       searchNone: 'No server with this name can be connected here.',
-      searchCount: '{n} result(s)',
+      searchCount: '{n} results',
+      searchCountOne: '1 result',
       kindRemote: 'Remote',
       kindNpm: 'Runs here (Node.js)',
       kindPypi: 'Runs here (uv)',
@@ -299,7 +310,8 @@ window.__ModuleLoader__.load({
       stateNeedsValues: 'Value missing',
       stateFailed: 'Failed',
       stateDisabled: 'Off',
-      toolCount: '{n} tool(s)',
+      toolCount: '{n} tools',
+      toolCountOne: '1 tool',
       signIn: 'Sign in',
       signingIn: 'Opening…',
       openSignIn: 'Open the sign-in page',
@@ -347,7 +359,7 @@ window.__ModuleLoader__.load({
       subtitle: 'As ferramentas de cada servidor conectado ficam disponíveis para todos os agentes, em qualquer conversa.',
       pasteLabel: 'Cole o que a página do servidor oferece',
       pastePlaceholder: 'https://mcp.exemplo.com/mcp\nnpx -y @empresa/mcp-server\nclaude mcp add …\n{ "mcpServers": { … } }',
-      pasteHint: 'Um endereço, um comando ou uma configuração JSON. Chaves e tokens vão para o cofre de credenciais do harness.',
+      pasteHint: 'Um endereço, um comando ou uma configuração JSON (Ctrl+Enter para conectar). Chaves e tokens vão para o cofre de credenciais do harness.',
       connect: 'Conectar',
       connecting: 'Conectando…',
       importApps: 'Importar dos meus apps',
@@ -376,7 +388,8 @@ window.__ModuleLoader__.load({
       search: 'Buscar',
       searching: 'Buscando…',
       searchNone: 'Nenhum servidor com este nome pode ser conectado aqui.',
-      searchCount: '{n} resultado(s)',
+      searchCount: '{n} resultados',
+      searchCountOne: '1 resultado',
       kindRemote: 'Remoto',
       kindNpm: 'Roda aqui (Node.js)',
       kindPypi: 'Roda aqui (uv)',
@@ -407,7 +420,8 @@ window.__ModuleLoader__.load({
       stateNeedsValues: 'Falta um valor',
       stateFailed: 'Falhou',
       stateDisabled: 'Desligado',
-      toolCount: '{n} ferramenta(s)',
+      toolCount: '{n} ferramentas',
+      toolCountOne: '1 ferramenta',
       signIn: 'Entrar',
       signingIn: 'Abrindo…',
       openSignIn: 'Abrir a página de login',
@@ -670,20 +684,27 @@ window.__ModuleLoader__.load({
 
       function serverActions(server) {
         if (confirming === server.name) {
-          return h('div', { className: 'mcc-actions', role: 'group' },
-            h('span', { className: 'mcc-hint' }, t('confirmRemove', { name: server.title })),
-            button(t('confirmYes'), () => change(server, 'remove'), { variant: ' mcc-btnDanger' }),
-            button(t('cancel'), () => setConfirming('')));
+          const confirmText = t('confirmRemove', { name: server.title });
+          return h('div', {
+            className: 'mcc-actions',
+            role: 'group',
+            'aria-label': confirmText,
+            onKeyDown: (event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); setConfirming(''); } },
+          },
+          h('span', { className: 'mcc-hint' }, confirmText),
+          button(t('confirmYes'), () => change(server, 'remove'), { variant: ' mcc-btnDanger', 'aria-label': `${t('confirmYes')}: ${server.title}` }),
+          button(t('cancel'), () => setConfirming(''), { autoFocus: true }));
         }
         const signing = busy === `signin:${server.name}`;
         const canSignIn = server.state === 'needs_signin';
+        const action = (label, onClick, opts) => button(label, onClick, { 'aria-label': `${label}: ${server.title}`, ...opts });
         return h('div', { className: 'mcc-actions' },
-          canSignIn ? button(signing ? t('signingIn') : t('signIn'), () => run(`signin:${server.name}`, () => signIn(server)), { variant: ' mcc-btnPrimary' }) : null,
-          ['failed', 'retrying', 'needs_values'].includes(server.state) ? button(t('reconnect'), () => change(server, 'reconnect')) : null,
+          canSignIn ? action(signing ? t('signingIn') : t('signIn'), () => run(`signin:${server.name}`, () => signIn(server)), { variant: ' mcc-btnPrimary' }) : null,
+          ['failed', 'retrying', 'needs_values'].includes(server.state) ? action(t('reconnect'), () => change(server, 'reconnect')) : null,
           server.fields.some((field) => field.saved || server.state !== 'connected') && server.state !== 'disabled'
-            ? button(server.fields.some((field) => field.saved) ? t('changeValues') : t('useToken'), () => setEditing(server.name)) : null,
-          button(server.enabled ? t('turnOff') : t('turnOn'), () => change(server, 'enable', { enabled: !server.enabled })),
-          button(t('remove'), () => setConfirming(server.name), { variant: ' mcc-btnDanger' }));
+            ? action(server.fields.some((field) => field.saved) ? t('changeValues') : t('useToken'), () => setEditing(server.name)) : null,
+          action(server.enabled ? t('turnOff') : t('turnOn'), () => change(server, 'enable', { enabled: !server.enabled })),
+          action(t('remove'), () => setConfirming(server.name), { variant: ' mcc-btnDanger' }));
       }
 
       function renderServer(server) {
@@ -694,14 +715,14 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcc-line' },
               h('strong', null, server.title),
               h('span', { className: 'mcc-badge', 'data-tone': state.tone }, t(state.key)),
-              server.toolCount === undefined ? null : h('span', { className: 'mcc-hint' }, t('toolCount', { n: server.toolCount }))),
+              server.toolCount === undefined ? null : h('span', { className: 'mcc-hint' }, t(server.toolCount === 1 ? 'toolCountOne' : 'toolCount', { n: server.toolCount }))),
             serverActions(server)),
           h('div', { className: 'mcc-target' }, server.target),
           server.insecure ? h('p', { className: 'mcc-hint mcc-warn' }, t('insecure')) : null,
-          attempt && attempt.failed ? h('p', { className: 'mcc-error' }, t('signInFailed')) : null,
+          attempt && attempt.failed ? h('p', { className: 'mcc-error', role: 'alert' }, t('signInFailed')) : null,
           attempt && isSignInUrl(attempt.url)
             ? h('div', { className: 'mcc-line' },
-              h('span', { className: 'mcc-hint' }, t('signInWaiting')),
+              h('span', { className: 'mcc-hint', role: 'status' }, t('signInWaiting')),
               h('a', { className: 'mcc-btn mcc-link', href: attempt.url, target: '_blank', rel: 'noopener noreferrer' }, t('openSignIn')))
             : null,
           server.error ? h('p', { className: 'mcc-error' }, kit.errorText(server.error, t)) : null,
@@ -750,8 +771,12 @@ window.__ModuleLoader__.load({
               h('h1', { className: 'mcc-title' }, t('title')),
               h('p', { className: 'mcc-sub' }, t('subtitle')))),
           h(kit.Unreadable, { t, unreadable }),
-          notice ? h('p', { className: 'mcc-banner', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'mcc-banner mcc-bannerError', role: 'alert' }, error) : null,
+          notice ? h('p', { className: 'mcc-banner mcc-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'mcc-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'mcc-banner mcc-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'mcc-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
           h('form', { className: 'mcc-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void paste(); } },
             h('label', { className: 'mcc-label', htmlFor: `${id}-paste` }, t('pasteLabel')),
             h('textarea', {
@@ -793,7 +818,7 @@ window.__ModuleLoader__.load({
               }),
               h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || query.trim().length < 3 }, busy === 'search' ? t('searching') : t('search'))),
             h('p', { id: `${id}-searchHint`, className: 'mcc-hint' }, t('searchHint'))),
-          h('p', { className: 'mcc-hint mcc-found', role: 'status' }, results === null ? '' : results.length === 0 ? t('searchNone') : t('searchCount', { n: results.length })),
+          results === null ? null : h('p', { className: 'mcc-hint mcc-found', role: 'status' }, results.length === 0 ? t('searchNone') : t(results.length === 1 ? 'searchCountOne' : 'searchCount', { n: results.length })),
           results === null ? null : h('ul', { className: 'mcc-grid mcc-results' }, results.map(renderFound))));
     }
 
