@@ -99,4 +99,9 @@ Eleventh run (2026-12-24, Google Chat digest), pt-BR, light, dark, and at 390px,
 - Cancelling a sign-in returned to the setup, and disconnecting and connecting again made a new digest.
 - Found and fixed: Escape stopped working after a screen change took the focused field away.
 
+Twelfth run (2026-12-25, marketplaces, harness 0.3.0-rc.5), pt-BR, light, dark, and at 390px, against the real lists and registries:
+- Agent Plugins: searched "figma" in five lists, reviewed and installed one, and the card changed to **Installed**. Added and removed the list `wshobson/agents`; a list already there was refused.
+- 80 plugins spread over the four largest lists were downloaded for review: 76 had a part the harness can use, 3 only had parts of their app, and 1 repository was gone. Half of them took under a second.
+- MCP Connect: loaded more popular servers, searched both registries, reviewed a local command, and connected Context7 from a review and DeepWiki with one click.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

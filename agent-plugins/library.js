@@ -24,8 +24,11 @@ function parseRecords({ version, plugins }) {
 const remove = (path) => rmSync(path, { recursive: true, force: true });
 export const runsCommands = ({ hooks, servers }) => hooks.length > 0 || servers.some(({ type }) => type === 'stdio');
 
-/** @param options.onChange - called after the set of running plugins changed, with the plugin that stopped and the one that started. */
-export function createLibrary({ file, subprocess, logger, onChange }) {
+/**
+ * @param options.locate - where a plugin picked from a list is now.
+ * @param options.onChange - called after the set of running plugins changed, with the plugin that stopped and the one that started.
+ */
+export function createLibrary({ file, subprocess, logger, locate, onChange }) {
   const home = dirname(file);
   const folders = { packages: join(home, 'packages'), data: join(home, 'plugin-data'), staging: join(home, 'staging') };
   const reviews = new Map();
@@ -118,8 +121,8 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
       const places = only && !paths.includes('.') ? ['.', ...paths] : paths;
       const found = places.map((path) => {
         const folder = join(base, path);
-        const { kind, url, ref } = source;
-        const origin = kind === 'folder' ? { kind, folder } : { kind, url, ...(ref ? { ref } : {}), path: join(source.path ?? '.', path), commit };
+        const { kind, url, ref, market } = source;
+        const origin = kind === 'folder' ? { kind, folder } : { kind, url, ...(ref ? { ref } : {}), path: join(source.path ?? '.', path), commit, ...(market ? { market } : {}) };
         try {
           const plugin = loadPackage(folder, join(folders.data, 'review'), nameOfSource(origin));
           return { path, folder, origin, plugin };
@@ -196,6 +199,7 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
     entry: (name) => loaded.get(name) ?? {},
     running: () => records.flatMap(({ name }) => loaded.get(name)?.running ?? []),
     inspect: (text) => review(parseSource(text)),
+    inspectListed: async (market) => review(await locate(market)),
     discard: dropReview,
     install: (request) => exclusive(() => install(request)),
     setEnabled: (name, enabled) => exclusive(() => {
@@ -207,7 +211,7 @@ export function createLibrary({ file, subprocess, logger, onChange }) {
       const { source } = find(name);
       if (source.kind === 'folder') return exclusive(() => refresh(name));
       const { commit, ...rest } = source;
-      const next = await review(rest, { only: name });
+      const next = await review(source.market ? await locate(source.market) : rest, { only: name });
       if (next.found[0].origin.commit !== commit || loaded.get(name)?.error) return next;
       dropReview(next.id);
       return undefined;

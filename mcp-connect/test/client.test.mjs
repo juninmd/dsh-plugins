@@ -37,7 +37,7 @@ test('a pasted command shows what will run and waits for the user', async () => 
   type(findAll(review, (node) => node.type === 'input' && node.props.type === 'password')[0], 's3cret');
   const filled = await client.renderPanel();
   assert.equal(button(filled, 'Run and connect').props.disabled, false);
-  submit(findAll(filled, (node) => node.type === 'form')[1]);
+  submit(findAll(filled, (node) => node.type === 'form')[0]);
   await settle();
   const done = await client.renderPanel();
   assert.ok(host.mcpServers.has('db'));
@@ -47,7 +47,7 @@ test('a pasted command shows what will run and waits for the user', async () => 
 
 test('a failing server says why and offers to reconnect', async () => {
   const { host, client } = await open();
-  submit(findAll(await paste(client, 'npx a-mcp'), (node) => node.type === 'form')[1]);
+  submit(findAll(await paste(client, 'npx a-mcp'), (node) => node.type === 'form')[0]);
   await settle();
   const managed = host.mcpServers.get('a');
   managed.status = { state: 'reconnecting', attempt: 2, lastError: 'spawn npx ENOENT' };
@@ -61,7 +61,7 @@ test('a failing server says why and offers to reconnect', async () => {
 
 test('removing a server asks first', async () => {
   const { host, client } = await open();
-  submit(findAll(await paste(client, 'npx a-mcp'), (node) => node.type === 'form')[1]);
+  submit(findAll(await paste(client, 'npx a-mcp'), (node) => node.type === 'form')[0]);
   await settle();
   button(await client.renderPanel(), 'Remove').props.onClick();
   const asked = await client.renderPanel();
@@ -84,6 +84,7 @@ test('unreadable text is explained and kept for correction', async () => {
 
 test('every catalog entry has a description and a sign-in label in both languages', async () => {
   const { client } = await open();
+  button(await client.renderPanel(), 'Open the marketplace').props.onClick();
   for (const locale of ['en', 'pt']) assert.ok(textOf(await client.renderPanel(locale)).includes('Playwright')); // `t` throws on a missing text
   client.dispose();
 });

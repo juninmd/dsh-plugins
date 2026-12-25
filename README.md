@@ -71,7 +71,7 @@ The short way to connect an MCP server: paste whatever its page gives you, and t
 ![A pasted server, one from the catalog, and one that failed with its reason](docs/evidence/mcp-connect/servers-pt.png)
 
 - **Paste anything**: an address, an `npx`/`uvx`/`docker` command, `claude mcp add …`, a Cursor install link, or the JSON of another app. Blanks such as `<your key>` become fields.
-- **Catalog** of 12 servers, **search in the official MCP Registry** with thousands more, and **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
+- **Marketplace**: 12 servers we checked, about 1,400 from GitHub's MCP Registry by stars, and the official registry with thousands more. Also **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
 - Finds the right path and the sign-in by itself: browser login (OAuth), token, or none.
 - Secrets go to the credential store; a local command only runs after you confirm it.
 - Connects through the harness's own MCP manager. Use **MCP Client** above for Tasks and MCP Apps.
@@ -82,7 +82,8 @@ Installs plugins of the open [Agent Plugins](https://agent-plugins.org) format, 
 
 ![Plugins installed from the AWS repository and from a folder](docs/evidence/agent-plugins/installed-pt.png)
 
-- From a GitHub repository, any https git address, or a local folder.
+- **Marketplace** with about 2,900 plugins from the lists of Claude Code, Cursor, Codex, and AWS, and from any list you add.
+- Also from a GitHub repository, any https git address, or a local folder.
 - Brings **skills**, **MCP servers** (with browser sign-in), and **hooks** for the five events of the format.
 - Shows every command in a review, and runs nothing before you allow it. An update is reviewed again.
 

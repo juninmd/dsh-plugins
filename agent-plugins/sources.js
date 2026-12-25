@@ -45,8 +45,11 @@ export function parseSource(input) {
   return { kind: 'git', url: url.href.replace(/\/$/, ''), ...(ref ? { ref } : {}), ...(path ? { path } : {}) };
 }
 
-/** Download one version of a repository into `folder`; answers its commit. */
-export async function cloneRepository(subprocess, { url, ref }, folder) {
+/** Folder names git takes literally when asked for only that folder. */
+const isPlainPath = (path) => /^[\w@][\w@.+/ -]*$/.test(path) && !path.split('/').includes('..');
+
+/** Download one version of a repository into `folder`, only `path` when the server allows it; answers its commit. */
+export async function cloneRepository(subprocess, { url, ref, path = '.', sha }, folder) {
   const deadline = AbortSignal.timeout(CLONE_TIMEOUT_MS);
   let git;
   try {
@@ -70,19 +73,28 @@ export async function cloneRepository(subprocess, { url, ref }, folder) {
     if (deadline.aborted) throw new AgentPluginError('timeout', 'The download took too long.');
     return { exitCode, stdout: child.collected.stdout.readFrom(0).text.trim(), stderr: child.collected.stderr.readFrom(0).text.trim() };
   }
-  const { exitCode, stderr } = await run('clone', '--quiet', '--depth', '1', '--no-recurse-submodules', ...(ref ? ['--branch', ref] : []), '--', url, folder);
-  if (exitCode !== 0) {
+  async function must(...args) {
+    const { exitCode, stderr } = await run(...args);
+    if (exitCode === 0) return;
     const last = stderr.split('\n').filter((line) => /^(fatal|error|remote):/.test(line)).at(-1) ?? stderr.split('\n').at(-1);
     if (/not found|does not (exist|appear)|could not read Username|Authentication failed|403|terminal prompts disabled/i.test(stderr) && !/Remote branch/.test(stderr)) {
       throw new AgentPluginError('repository_unavailable', `The repository does not exist or git has no access to it. ${last}`);
     }
     throw new AgentPluginError('clone_failed', last || 'git could not download the repository.');
   }
+  const isPartial = isPlainPath(path);
+  const isLate = isPartial || sha !== undefined;
+  await must('clone', '--quiet', '--depth', '1', '--no-recurse-submodules', ...(isLate ? ['--no-checkout'] : []), ...(isPartial ? ['--filter=blob:none', '--sparse'] : []),
+    ...(ref && !sha ? ['--branch', ref] : []), '--', url, folder);
+  if (isPartial) await must('-C', folder, 'sparse-checkout', 'set', path);
+  if (sha) await must('-C', folder, 'fetch', '--quiet', '--depth', '1', '--no-recurse-submodules', 'origin', sha);
+  if (isLate) await must('-C', folder, 'checkout', '--quiet', '--detach', sha ?? 'HEAD');
   return (await run('-C', folder, 'rev-parse', 'HEAD')).stdout;
 }
 
-/** Whether two sources are the same plugin, whatever its version. */
+/** Whether two sources are the same plugin, whatever its version. A list may move its plugin to another address. */
 export function isSameSource(left, right) {
+  if (left.market && left.market.list === right.market?.list && left.market.plugin === right.market.plugin) return true;
   return left.kind === right.kind && left.folder === right.folder && left.url === right.url && join(left.path ?? '.') === join(right.path ?? '.');
 }
 
