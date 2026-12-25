@@ -1,6 +1,6 @@
 {
   "name": "@local/agent-plugins",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.3", "dsh": ">=0.3.0-rc.4" },
@@ -22,6 +22,7 @@
     "package.js",
     "sources.js",
     "library.js",
+    "marketplace.js",
     "components.js",
     "hook-runner.js",
     "tool-profiles.js",

@@ -8,6 +8,8 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'agent-plugins';
     const API = '/api/agent-plugins/packages';
+    const MARKET_API = '/api/agent-plugins/marketplace';
+    const SEARCH_DELAY_MS = 250;
     const BUSY_POLL_MS = 2000;
     const IDLE_POLL_MS = 15000;
     const STATE = {
@@ -44,6 +46,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -62,6 +66,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -117,11 +123,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -129,6 +138,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -141,10 +153,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -191,7 +205,12 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
+      }
+
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -218,7 +237,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -228,11 +247,14 @@ window.__ModuleLoader__.load({
       subtitle: 'Packages of skills, commands, MCP servers, and hooks, the same ones other agents use.',
       sourceLabel: 'Repository or folder',
       sourcePlaceholder: 'owner/repository',
-      sourceHint: 'Agent Plugins, Claude Code, Codex, and Cursor plugins work. Enter a GitHub repository, the https address of any git repository, or the full path of a folder on this computer. Nothing runs before you review it.',
+      sourceHint: 'Agent Plugins, Claude Code, Codex, and Cursor plugins work, and so do repositories of skills. Enter a GitHub repository, the https address of any git repository, or the full path of a folder on this computer. Nothing runs before you review it.',
       review: 'Review',
       reviewing: 'Reading…',
       reviewTitle: 'Review before installing',
       reviewCount: '{n} plugin(s) found in this address.',
+      reviewFilter: 'Search these plugins',
+      reviewShown: 'Showing {shown} of {n}.',
+      reviewNone: 'No plugin with these words.',
       close: 'Close',
       install: 'Install',
       installRun: 'Install and allow the commands',
@@ -242,10 +264,33 @@ window.__ModuleLoader__.load({
       replaces: 'Replaces the installed version {version}.',
       replacesUnknown: 'Replaces the installed one.',
       runWarning: 'The commands below will run on this computer, outside the sandbox, with your permissions. Continue only if you trust who made this plugin.',
-      yourPlugins: 'Your plugins',
-      noPlugins: 'No plugin installed yet. Enter a repository above, such as awslabs/agent-plugins.',
+      noPlugins: 'No plugin installed yet. Pick one in the marketplace, or enter a repository above.',
+      tabs: 'Sections of Agent Plugins',
+      tabPlugins: 'Your plugins',
+      tabMarket: 'Marketplace',
+      openMarket: 'Open the marketplace',
+      marketHint: 'Public lists kept on GitHub by Anthropic, Cursor, OpenAI, AWS, and the lists you add. Being listed is not a guarantee: every plugin opens a review before it is installed.',
+      marketSearch: 'Search plugins',
+      marketList: 'List',
+      marketAllLists: 'All lists',
+      marketCategory: 'Category',
+      marketAllCategories: 'All categories',
+      marketLoading: 'Loading the lists…',
+      marketCount: '{n} plugins',
+      marketCountOne: '1 plugin',
+      marketNone: 'No plugin matches. Try other words, or another list.',
+      marketFailed: 'Could not load: {lists}.',
+      marketMore: 'Show more',
+      marketManage: 'Your lists ({n})',
+      marketAddLabel: 'Add a list from GitHub',
+      marketAddHint: 'A public repository with a marketplace.json of Claude Code, Codex, or Cursor.',
+      marketAdd: 'Add list',
+      marketAdding: 'Adding…',
+      marketAdded: '{name} was added.',
+      marketRemove: 'Remove list',
       by: 'by {author}',
       madeFor: 'Made for {app}',
+      collection: 'Collection of skills',
       off: 'Off',
       broken: 'Not loaded',
       skills: 'Skills ({n})',
@@ -263,7 +308,11 @@ window.__ModuleLoader__.load({
       stateRetrying: 'Retrying…',
       stateNeedsSignin: 'Sign-in needed',
       stateFailed: 'Failed',
-      toolCount: '{n} tool(s)',
+      loading: 'Loading plugins…',
+      retry: 'Retry',
+      signingIn: 'Opening…',
+      toolCount: '{n} tools',
+      toolCountOne: '1 tool',
       signIn: 'Sign in',
       openSignIn: 'Open the sign-in page',
       signInWaiting: 'Finish signing in on the page that opened. This list updates by itself.',
@@ -300,9 +349,16 @@ window.__ModuleLoader__.load({
       errorRenamed: 'The address now has another plugin in place of this one.',
       errorReviewExpired: 'This review expired. Enter the address again.',
       errorNameTaken: 'Another plugin with this name is installed. Remove it first.',
+      errorNameKept: 'The list of plugins that could not be read may have one with this name, and its files are still here. Repair that list, or delete it to install this one.',
       errorConfirmCommands: 'Confirm the commands before they run.',
       errorUnsupportedVersion: 'This plugin uses a version of the format that is not supported yet.',
       errorNoSignin: 'This server does not use a browser sign-in.',
+      errorInvalidMarketplace: 'Enter the owner/repository of a public GitHub repository.',
+      errorNoMarketplace: 'This repository is not public, or has no marketplace.json this can read.',
+      errorMarketplaceUnavailable: 'The list could not be downloaded from GitHub. Try again in a moment.',
+      errorNotListed: 'The list this plugin came from no longer has it, or was removed from here.',
+      errorListAdded: 'This list is already here.',
+      errorTooManyLists: 'There are too many lists. Remove one before adding another.',
       errorInvalidManifest: 'The plugin.json does not follow the format.',
       errorInvalidFile: 'A file of the plugin could not be read.',
       errorOutsidePackage: 'A file of the plugin points outside its folder.',
@@ -314,11 +370,14 @@ window.__ModuleLoader__.load({
       subtitle: 'Pacotes de skills, comandos, servidores MCP e hooks, os mesmos que outros agentes usam.',
       sourceLabel: 'Repositório ou pasta',
       sourcePlaceholder: 'dono/repositorio',
-      sourceHint: 'Aceita plugins no formato Agent Plugins, do Claude Code, do Codex e do Cursor. Informe um repositório do GitHub, o endereço https de qualquer repositório git ou o caminho completo de uma pasta deste computador. Nada roda antes da sua revisão.',
+      sourceHint: 'Aceita plugins no formato Agent Plugins, do Claude Code, do Codex e do Cursor, e repositórios de skills. Informe um repositório do GitHub, o endereço https de qualquer repositório git ou o caminho completo de uma pasta deste computador. Nada roda antes da sua revisão.',
       review: 'Revisar',
       reviewing: 'Lendo…',
       reviewTitle: 'Revise antes de instalar',
       reviewCount: '{n} plugin(s) encontrado(s) neste endereço.',
+      reviewFilter: 'Buscar nestes plugins',
+      reviewShown: 'Mostrando {shown} de {n}.',
+      reviewNone: 'Nenhum plugin com essas palavras.',
       close: 'Fechar',
       install: 'Instalar',
       installRun: 'Instalar e permitir os comandos',
@@ -328,10 +387,33 @@ window.__ModuleLoader__.load({
       replaces: 'Substitui a versão instalada {version}.',
       replacesUnknown: 'Substitui o que está instalado.',
       runWarning: 'Os comandos abaixo vão rodar neste computador, fora do sandbox, com as suas permissões. Continue só se confiar em quem fez este plugin.',
-      yourPlugins: 'Seus plugins',
-      noPlugins: 'Nenhum plugin instalado ainda. Informe um repositório acima, como awslabs/agent-plugins.',
+      noPlugins: 'Nenhum plugin instalado ainda. Escolha um no marketplace ou informe um repositório acima.',
+      tabs: 'Seções de Plugins de agente',
+      tabPlugins: 'Seus plugins',
+      tabMarket: 'Marketplace',
+      openMarket: 'Abrir o marketplace',
+      marketHint: 'Listas públicas mantidas no GitHub por Anthropic, Cursor, OpenAI e AWS, e as listas que você adicionar. Estar na lista não é garantia: todo plugin abre uma revisão antes de ser instalado.',
+      marketSearch: 'Buscar plugins',
+      marketList: 'Lista',
+      marketAllLists: 'Todas as listas',
+      marketCategory: 'Categoria',
+      marketAllCategories: 'Todas as categorias',
+      marketLoading: 'Carregando as listas…',
+      marketCount: '{n} plugins',
+      marketCountOne: '1 plugin',
+      marketNone: 'Nenhum plugin encontrado. Tente outras palavras ou outra lista.',
+      marketFailed: 'Não foi possível carregar: {lists}.',
+      marketMore: 'Mostrar mais',
+      marketManage: 'Suas listas ({n})',
+      marketAddLabel: 'Adicionar uma lista do GitHub',
+      marketAddHint: 'Um repositório público com um marketplace.json do Claude Code, do Codex ou do Cursor.',
+      marketAdd: 'Adicionar lista',
+      marketAdding: 'Adicionando…',
+      marketAdded: '{name} foi adicionada.',
+      marketRemove: 'Remover lista',
       by: 'por {author}',
       madeFor: 'Feito para {app}',
+      collection: 'Coleção de skills',
       off: 'Desligado',
       broken: 'Não carregado',
       skills: 'Skills ({n})',
@@ -349,7 +431,11 @@ window.__ModuleLoader__.load({
       stateRetrying: 'Tentando de novo…',
       stateNeedsSignin: 'Falta entrar',
       stateFailed: 'Falhou',
-      toolCount: '{n} ferramenta(s)',
+      loading: 'Carregando plugins…',
+      retry: 'Tentar novamente',
+      signingIn: 'Abrindo…',
+      toolCount: '{n} ferramentas',
+      toolCountOne: '1 ferramenta',
       signIn: 'Entrar',
       openSignIn: 'Abrir a página de login',
       signInWaiting: 'Termine o login na página que abriu. Esta lista se atualiza sozinha.',
@@ -386,15 +472,23 @@ window.__ModuleLoader__.load({
       errorRenamed: 'O endereço agora tem outro plugin no lugar deste.',
       errorReviewExpired: 'Esta revisão expirou. Informe o endereço de novo.',
       errorNameTaken: 'Já existe outro plugin instalado com este nome. Remova-o antes.',
+      errorNameKept: 'A lista de plugins que não pôde ser lida pode ter um com este nome, e os arquivos dele ainda estão aqui. Conserte essa lista, ou apague para instalar este.',
       errorConfirmCommands: 'Confirme os comandos antes que eles rodem.',
       errorUnsupportedVersion: 'Este plugin usa uma versão do formato que ainda não é suportada.',
       errorNoSignin: 'Este servidor não usa login no navegador.',
+      errorInvalidMarketplace: 'Informe o dono/repositório de um repositório público do GitHub.',
+      errorNoMarketplace: 'Este repositório não é público ou não tem um marketplace.json que possa ser lido.',
+      errorMarketplaceUnavailable: 'Não foi possível baixar a lista do GitHub. Tente de novo em instantes.',
+      errorNotListed: 'A lista de onde este plugin veio não o tem mais, ou foi removida daqui.',
+      errorListAdded: 'Esta lista já está aqui.',
+      errorTooManyLists: 'Há listas demais. Remova uma antes de adicionar outra.',
       errorInvalidManifest: 'O plugin.json não segue o formato.',
       errorInvalidFile: 'Não foi possível ler um arquivo do plugin.',
       errorOutsidePackage: 'Um arquivo do plugin aponta para fora da pasta dele.',
     };
 
     const kit = createClientKit({ React, ns: 'agentPlugins', prefix: 'agp', panelId: PANEL_ID, dictionaries: { en, pt } });
+    const REVIEW_PAGE = 20;
     const pascal = (code) => code.replace(/(?:^|_)([a-z])/g, (_match, letter) => letter.toUpperCase());
     /** Only pages a sign-in may use: https, or http on this computer. */
     const isSignInUrl = (url) => /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url || '');
@@ -415,6 +509,12 @@ window.__ModuleLoader__.load({
 .agp-error { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
 .agp-link { text-decoration: none; }
 .agp-source { flex: 1 1 320px; }
+.agp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.agp-grid > .agp-card { justify-content: space-between; }
+.agp-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.agp-review { margin-bottom: 28px; }
+.agp-review .agp-section { margin-top: 0; }
+.agp-select { flex: 0 1 200px; }
 `;
 
     function PanelIcon({ size }) {
@@ -449,11 +549,120 @@ window.__ModuleLoader__.load({
             item.detail ? h('div', { className: 'agp-hint' }, item.detail) : null)))) : null);
     }
 
+    /** Plugins of public lists. `onPick` opens the review of one; `installed` holds the sources already here. */
+    function Market({ t, installed, busy, run, onPick }) {
+      const id = useId();
+      const [filters, setFilters] = useState({ query: '', list: '', category: '' });
+      const [page, setPage] = useState(null);
+      const [error, setError] = useState('');
+      const [attempt, setAttempt] = useState(0);
+      const [repository, setRepository] = useState('');
+      const working = busy !== '';
+      const change = (next) => setFilters((current) => ({ ...current, ...next }));
+
+      useEffect(() => {
+        const request = new AbortController();
+        const timer = setTimeout(async () => {
+          try {
+            const found = await requestJson(MARKET_API, { body: { action: 'browse', ...filters }, signal: request.signal });
+            if (request.signal.aborted) return;
+            setPage(found);
+            setError('');
+          } catch (failure) {
+            if (!request.signal.aborted) setError(kit.errorText(failure, t));
+          }
+        }, page ? SEARCH_DELAY_MS : 0);
+        return () => { clearTimeout(timer); request.abort(); };
+      }, [filters, attempt]);
+
+      const more = () => run('more', async () => {
+        const next = await requestJson(MARKET_API, { body: { action: 'browse', ...filters, offset: page.entries.length } });
+        setPage((current) => (current === page ? { ...next, entries: [...page.entries, ...next.entries] } : current));
+      });
+      const add = () => run('addList', async () => {
+        const { list } = await requestJson(MARKET_API, { body: { action: 'add', repository } });
+        setRepository('');
+        setFilters({ query: '', category: '', list });
+        return t('marketAdded', { name: list });
+      });
+      const removeList = (list) => run('removeList', async () => {
+        await requestJson(MARKET_API, { body: { action: 'remove', list } });
+        // Always a new object, so the list of lists is read again.
+        change(filters.list === list ? { list: '', category: '' } : {});
+      });
+
+      if (!page) {
+        return error
+          ? h('div', { className: 'agp-empty' }, h('p', { className: 'agp-error', role: 'alert' }, error),
+            h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', onClick: () => { setError(''); setAttempt((n) => n + 1); } }, t('retry')))
+          : h('p', { className: 'agp-hint', role: 'status' }, t('marketLoading'));
+      }
+      const titles = Object.fromEntries(page.lists.map((list) => [list.id, list.title]));
+      const own = page.lists.filter(({ isBuiltIn }) => !isBuiltIn);
+      const select = (label, value, options, onChange) => h('select', { className: 'agp-input agp-select', 'aria-label': label, value, onChange: (event) => onChange(event.target.value) },
+        options.map(([key, text]) => h('option', { key, value: key }, text)));
+
+      function renderEntry(entry) {
+        const key = `${entry.market.list}/${entry.market.plugin}`;
+        const isInstalled = installed.has(entry.source);
+        const label = isInstalled ? t('isInstalled') : busy === `pick:${key}` ? t('reviewing') : t('review');
+        return h('li', { key, className: 'agp-card' },
+          h('div', { className: 'agp-stack' },
+            h('div', null,
+              h('h3', { className: 'agp-name' }, entry.title),
+              h('p', { className: 'agp-hint' }, [entry.author && t('by', { author: entry.author }), titles[entry.market.list], entry.category].filter(Boolean).join(' · '))),
+            entry.description ? h('p', { className: 'agp-text agp-clamp', title: entry.description }, entry.description) : null,
+            h('div', { className: 'agp-target' }, entry.source)),
+          h('div', null, h('button', {
+            type: 'button', className: 'agp-btn', disabled: working || isInstalled, 'aria-label': `${label}: ${entry.title}, ${entry.source}`, onClick: () => { void onPick(entry.market, `pick:${key}`); },
+          }, label)));
+      }
+
+      return h('div', { className: 'agp-stack' },
+        h(kit.Unreadable, { t, unreadable: page.unreadable }),
+        h('p', { className: 'agp-hint' }, t('marketHint')),
+        h('div', { role: 'search', className: 'agp-line' },
+          h('input', { type: 'search', className: 'agp-input agp-source', value: filters.query, placeholder: t('marketSearch'), 'aria-label': t('marketSearch'), onChange: (event) => change({ query: event.target.value }) }),
+          select(t('marketList'), filters.list, [['', t('marketAllLists')], ...page.lists.map((list) => [list.id, list.title])], (list) => change({ list, category: '' })),
+          page.categories.length > 0 ? select(t('marketCategory'), filters.category, [['', t('marketAllCategories')], ...page.categories.map((name) => [name, name])], (category) => change({ category })) : null),
+        error ? h('p', { className: 'agp-error', role: 'alert' }, error) : null,
+        page.failed.length > 0 ? h('div', { className: 'agp-line' },
+          h('p', { className: 'agp-error', role: 'alert' }, t('marketFailed', { lists: page.failed.map((list) => titles[list]).join(', ') })),
+          h('button', { type: 'button', className: 'agp-btn', disabled: working, onClick: () => setAttempt((n) => n + 1) }, t('retry'))) : null,
+        h('p', { className: 'agp-hint', role: 'status' }, page.total === 0 ? t('marketNone') : t(page.total === 1 ? 'marketCountOne' : 'marketCount', { n: page.total })),
+        h('ul', { className: 'agp-grid' }, page.entries.map(renderEntry)),
+        page.entries.length < page.total ? h('div', null, h('button', { type: 'button', className: 'agp-btn', disabled: working, onClick: () => { void more(); } }, busy === 'more' ? t('loading') : t('marketMore'))) : null,
+        h(Details, { label: t('marketManage', { n: own.length }), open: own.length > 0 },
+          h('form', { className: 'agp-stack', noValidate: true, onSubmit: (event) => { event.preventDefault(); void add(); } },
+            own.map((list) => h('div', { key: list.id, className: 'agp-line agp-spread' }, h('span', { className: 'agp-target' }, list.id),
+              h('button', { type: 'button', className: 'agp-btn agp-btnDanger', disabled: working, 'aria-label': `${t('marketRemove')}: ${list.id}`, onClick: () => { void removeList(list.id); } }, t('marketRemove')))),
+            h('label', { className: 'agp-label', htmlFor: `${id}-add` }, t('marketAddLabel')),
+            h('div', { className: 'agp-line' },
+              h('input', {
+                id: `${id}-add`, className: 'agp-input agp-source', value: repository, spellCheck: false, autoCapitalize: 'none', autoComplete: 'off',
+                'aria-describedby': `${id}-addHint`, placeholder: t('sourcePlaceholder'), onChange: (event) => setRepository(event.target.value),
+              }),
+              h('button', { type: 'submit', className: 'agp-btn', disabled: working || repository.trim() === '' }, busy === 'addList' ? t('marketAdding') : t('marketAdd'))),
+            h('p', { id: `${id}-addHint`, className: 'agp-hint' }, t('marketAddHint')))));
+    }
+
     function Panel({ t }) {
       const id = useId();
+      const [tab, setTab] = useState('plugins');
+      const marketPanel = useRef(null);
+      const [isMarketDue, setIsMarketDue] = useState(false);
+      // The button that opens the marketplace goes away with its tab, so the keyboard moves along.
+      const openMarket = () => { setTab('market'); setIsMarketDue(true); };
+      useEffect(() => {
+        if (!isMarketDue) return;
+        setIsMarketDue(false);
+        marketPanel.current?.focus();
+      }, [isMarketDue]);
       const [plugins, setPlugins] = useState(null);
+      const [unreadable, setUnreadable] = useState(null);
       const [source, setSource] = useState('');
       const [review, setReview] = useState(null);
+      const [filter, setFilter] = useState('');
       const [confirming, setConfirming] = useState('');
       const [busy, setBusy] = useState('');
       const [notice, setNotice] = useState('');
@@ -463,17 +672,23 @@ window.__ModuleLoader__.load({
       async function send(body) {
         const result = await requestJson(API, { body });
         setPlugins(result.plugins);
+        setUnreadable(result.unreadable);
         return result;
       }
-      const refresh = async () => setPlugins((await requestJson(API)).plugins);
+      async function refresh() {
+        const state = await requestJson(API);
+        setPlugins(state.plugins);
+        setUnreadable(state.unreadable);
+      }
 
-      /** Run one request; `key` names the control that shows progress. */
+      /** Run one request; `key` names the control that shows progress, and a text it answers is announced. */
       async function run(key, request) {
         setBusy(key);
         setError('');
         setNotice('');
         try {
-          await request();
+          const done = await request();
+          if (typeof done === 'string') setNotice(done);
         } catch (failure) {
           setError(kit.errorText(failure, t));
         } finally {
@@ -493,6 +708,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         // Keyboard and screen reader users land on what just appeared.
         if (review) reviewTitle.current?.focus();
+        setFilter('');
       }, [review?.id]);
 
       const working = busy !== '';
@@ -501,6 +717,7 @@ window.__ModuleLoader__.load({
       }, label);
 
       const inspect = () => run('inspect', async () => setReview((await send({ action: 'inspect', source })).review));
+      const pick = (market, key) => run(key, async () => setReview((await send({ action: 'inspect', market })).review));
       const closeReview = () => run('discard', async () => {
         const { id: reviewId } = review;
         setReview(null);
@@ -523,7 +740,7 @@ window.__ModuleLoader__.load({
         if (result.review) setReview(result.review);
         else if (result.upToDate) setNotice(t('upToDate', { name: plugin.title }));
       });
-      const signIn = (plugin, server) => run(`signin:${plugin.name}`, async () => {
+      const signIn = (plugin, server) => run(`signin:${plugin.name}:${server.name}`, async () => {
         const result = await send({ action: 'signin', name: plugin.name, server: server.name });
         const url = result.plugins.find(({ name }) => name === plugin.name)?.servers.find(({ name }) => name === server.name)?.signInUrl;
         // The list also shows this address as a link, for browsers that block the new tab.
@@ -532,18 +749,19 @@ window.__ModuleLoader__.load({
 
       function renderServer(plugin, server) {
         const state = STATE[server.state];
+        const signing = busy === `signin:${plugin.name}:${server.name}`;
         const action = (label, onClick) => button(label, onClick, { 'aria-label': `${label}: ${server.name}` });
         return h('div', { className: 'agp-stack' },
           h('div', { className: 'agp-line' },
             h('strong', null, server.name),
             state ? h('span', { className: 'agp-badge', 'data-tone': state.tone }, t(state.key)) : null,
-            server.toolCount === undefined ? null : h('span', { className: 'agp-hint' }, t('toolCount', { n: server.toolCount })),
-            server.state === 'needs_signin' ? action(t('signIn'), () => signIn(plugin, server)) : null,
+            server.toolCount === undefined ? null : h('span', { className: 'agp-hint' }, t(server.toolCount === 1 ? 'toolCountOne' : 'toolCount', { n: server.toolCount })),
+            server.state === 'needs_signin' ? action(signing ? t('signingIn') : t('signIn'), () => signIn(plugin, server)) : null,
             server.state === 'failed' || server.state === 'retrying' ? action(t('reconnect'), () => change(plugin, 'reconnect', { server: server.name })) : null),
           h('div', { className: 'agp-target' }, server.target),
-          server.signInFailed ? h('p', { className: 'agp-error' }, t('signInFailed')) : null,
+          server.signInFailed ? h('p', { className: 'agp-error', role: 'alert' }, t('signInFailed')) : null,
           !server.signInFailed && isSignInUrl(server.signInUrl) ? h('div', { className: 'agp-line' },
-            h('span', { className: 'agp-hint' }, t('signInWaiting')),
+            h('span', { className: 'agp-hint', role: 'status' }, t('signInWaiting')),
             h('a', { className: 'agp-btn agp-link', href: server.signInUrl, target: '_blank', rel: 'noopener noreferrer' }, t('openSignIn'))) : null,
           server.detail ? h(Details, { label: t('details') }, h('pre', { className: 'agp-pre' }, server.detail)) : null);
       }
@@ -552,7 +770,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'agp-line' }, h('h3', { className: 'agp-name' }, plugin.title),
           plugin.version ? h('span', { className: 'agp-hint' }, plugin.version) : null,
           plugin.author ? h('span', { className: 'agp-hint' }, t('by', { author: plugin.author })) : null,
-          plugin.app ? h('span', { className: 'agp-badge' }, t('madeFor', { app: plugin.app })) : null, ...badges),
+          plugin.app ? h('span', { className: 'agp-badge' }, plugin.app === 'Agent Skills' ? t('collection') : t('madeFor', { app: plugin.app })) : null, ...badges),
         h('div', { className: 'agp-target' }, plugin.source, plugin.commit ? ` · ${plugin.commit}` : ''));
 
       function renderPackage(item) {
@@ -564,17 +782,38 @@ window.__ModuleLoader__.load({
           heading(item, item.isDone ? h('span', { className: 'agp-badge', 'data-tone': 'success' }, t('isInstalled')) : null),
           item.description ? h('p', { className: 'agp-text' }, item.description) : null,
           replaced,
-          item.runsCommands && !item.isDone ? h('p', { className: 'agp-text agp-warn' }, t('runWarning')) : null,
+          item.runsCommands && !item.isDone ? h('p', { className: 'agp-text agp-warn', role: 'note' }, t('runWarning')) : null,
           h(Components, { t, plugin: item, isReview: !item.isDone, renderServer: (server) => renderServer(item, { name: server.name, target: server.target }) }),
           item.isDone ? null : h('div', { className: 'agp-actions' }, button(label, () => install(item), { variant: ' agp-btnPrimary', 'aria-label': `${label}: ${item.title}` })));
       }
 
+      /** A list of hundreds shows a page at a time, and a search over names, descriptions, and skills. */
+      function renderPackages(packages) {
+        const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+        const matches = packages.filter(({ title, name = '', description = '', skills = [] }) => {
+          const text = [title, name, description, ...skills.map((skill) => skill.name)].join(' ').toLowerCase();
+          return words.every((word) => text.includes(word));
+        });
+        const shown = matches.slice(0, REVIEW_PAGE);
+        return h('div', { className: 'agp-stack' },
+          packages.length > REVIEW_PAGE ? h('div', { className: 'agp-line agp-filter' },
+            h('input', { type: 'search', className: 'agp-input agp-source', value: filter, placeholder: t('reviewFilter'), 'aria-label': t('reviewFilter'), onChange: (event) => setFilter(event.target.value) }),
+            h('span', { className: 'agp-hint', role: 'status' }, matches.length === 0 ? t('reviewNone') : t('reviewShown', { shown: shown.length, n: matches.length }))) : null,
+          shown.map(renderPackage));
+      }
+
       function pluginActions(plugin) {
         if (confirming === plugin.name) {
-          return h('div', { className: 'agp-actions', role: 'group' },
-            h('span', { className: 'agp-hint' }, t(plugin.isLinked ? 'confirmRemoveLinked' : 'confirmRemove', { name: plugin.title })),
-            button(t('confirmYes'), () => change(plugin, 'remove'), { variant: ' agp-btnDanger' }),
-            button(t('cancel'), () => setConfirming('')));
+          const confirmText = t(plugin.isLinked ? 'confirmRemoveLinked' : 'confirmRemove', { name: plugin.title });
+          return h('div', {
+            className: 'agp-actions',
+            role: 'group',
+            'aria-label': confirmText,
+            onKeyDown: (event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); setConfirming(''); } },
+          },
+          h('span', { className: 'agp-hint' }, confirmText),
+          button(t('confirmYes'), () => change(plugin, 'remove'), { variant: ' agp-btnDanger', 'aria-label': `${t('confirmYes')}: ${plugin.title}` }),
+          button(t('cancel'), () => setConfirming(''), { autoFocus: true }));
         }
         const action = (label, onClick, options) => button(label, onClick, { 'aria-label': `${label}: ${plugin.title}`, ...options });
         return h('div', { className: 'agp-actions' },
@@ -600,26 +839,40 @@ window.__ModuleLoader__.load({
             h('div', { className: 'agp-headMain' },
               h('h1', { className: 'agp-title' }, t('title')),
               h('p', { className: 'agp-sub' }, t('subtitle')))),
-          notice ? h('p', { className: 'agp-banner', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'agp-banner agp-bannerError', role: 'alert' }, error) : null,
-          h('form', { className: 'agp-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void inspect(); } },
-            h('label', { className: 'agp-label', htmlFor: `${id}-source` }, t('sourceLabel')),
-            h('div', { className: 'agp-line' },
-              h('input', {
-                id: `${id}-source`, className: 'agp-input agp-source', value: source, spellCheck: false, autoCapitalize: 'none', autoComplete: 'off',
-                'aria-describedby': `${id}-hint`, placeholder: t('sourcePlaceholder'), onChange: (event) => setSource(event.target.value),
-              }),
-              h('button', { type: 'submit', className: 'agp-btn agp-btnPrimary', disabled: working || source.trim() === '' }, busy === 'inspect' ? t('reviewing') : t('review'))),
-            h('p', { id: `${id}-hint`, className: 'agp-hint' }, t('sourceHint'))),
-          review ? h('section', { 'aria-labelledby': `${id}-review` },
+          h(kit.Unreadable, { t, unreadable }),
+          notice ? h('p', { className: 'agp-banner agp-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'agp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'agp-banner agp-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'agp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
+          review ? h('section', { className: 'agp-review', 'aria-labelledby': `${id}-review` },
             h('div', { className: 'agp-line agp-spread' },
               h('h2', { id: `${id}-review`, ref: reviewTitle, tabIndex: -1, className: 'agp-section' }, t('reviewTitle')),
               button(t('close'), closeReview)),
             review.packages.length > 1 ? h('p', { className: 'agp-hint' }, t('reviewCount', { n: review.packages.length })) : null,
-            h('div', { className: 'agp-stack' }, review.packages.map(renderPackage))) : null,
-          h('h2', { className: 'agp-section' }, t('yourPlugins')),
-          plugins === null ? null : h('div', { className: 'agp-stack' },
-            plugins.length === 0 ? h('div', { className: 'agp-empty' }, t('noPlugins')) : plugins.map(renderPlugin))));
+            renderPackages(review.packages)) : null,
+          h(kit.Tabs, {
+            id, label: t('tabs'), value: tab, onChange: setTab,
+            items: [{ id: 'plugins', label: t('tabPlugins'), count: plugins?.length }, { id: 'market', label: t('tabMarket') }],
+          }),
+          tab === 'market' ? h('div', { ...kit.tabPanelProps(id, 'market'), ref: marketPanel },
+            h(Market, { t, busy, run, onPick: pick, installed: new Set((plugins || []).map((plugin) => plugin.source)) })) : h('div', { ...kit.tabPanelProps(id, 'plugins'), className: 'agp-stack' },
+            h('form', { className: 'agp-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void inspect(); } },
+              h('label', { className: 'agp-label', htmlFor: `${id}-source` }, t('sourceLabel')),
+              h('div', { className: 'agp-line' },
+                h('input', {
+                  id: `${id}-source`, className: 'agp-input agp-source', value: source, spellCheck: false, autoCapitalize: 'none', autoComplete: 'off',
+                  'aria-describedby': `${id}-hint`, placeholder: t('sourcePlaceholder'), onChange: (event) => setSource(event.target.value),
+                }),
+                h('button', { type: 'submit', className: 'agp-btn agp-btnPrimary', disabled: working || source.trim() === '' }, busy === 'inspect' ? t('reviewing') : t('review'))),
+              h('p', { id: `${id}-hint`, className: 'agp-hint' }, t('sourceHint'))),
+            plugins === null
+              ? (error
+                ? h('div', { className: 'agp-empty' }, h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', disabled: working, onClick: () => { void run('load', refresh); } }, t('retry')))
+                : h('p', { className: 'agp-hint', role: 'status' }, t('loading')))
+              : h('div', { className: 'agp-stack' },
+                plugins.length === 0 ? h('div', { className: 'agp-empty' }, h('span', null, t('noPlugins')), h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', onClick: openMarket }, t('openMarket'))) : plugins.map(renderPlugin)))));
     }
 
     return {

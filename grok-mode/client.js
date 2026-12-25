@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useCallback, useEffect, useId, useState } = React;
+    const { useCallback, useEffect, useId, useRef, useState } = React;
 
     const NS = 'grokMode';
     const PANEL_ID = 'grok-mode';
@@ -36,6 +36,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -54,6 +56,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -109,11 +113,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -121,6 +128,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -133,10 +143,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -183,7 +195,12 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
+      }
+
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -210,7 +227,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -220,6 +237,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personality, long-term memory, and research superpowers for every session.',
       loading: 'Loading…',
       loadFailed: 'Could not load Grok mode.',
+      unreadableKept: 'The saved agents and memories could not be read, so Grok mode started over. Nothing was deleted: the old file is at {file}. To bring it back, repair it, close the harness, and rename it to {original}. If you no longer need it, delete it and this notice goes away.',
+      unreadableBlocked: 'The saved agents and memories could not be read, and changes made now are not saved. Check the permissions of {file} and restart the harness.',
       retry: 'Retry',
       saveFailed: 'Could not save the change.',
       errorNotFound: 'This item no longer exists. Reload the page.',
@@ -275,6 +294,7 @@ window.__ModuleLoader__.load({
       memoryExport: 'Export JSON',
       cancel: 'Cancel',
       memoryCount: '{n} saved',
+      memoryCountOne: '1 saved',
       ideasHeading: 'Try asking',
       ideasHelp: 'Click to copy, then paste in a new session.',
       copied: 'Copied',
@@ -403,6 +423,10 @@ window.__ModuleLoader__.load({
       routinePrompt: 'What should the agent do?',
       routinePromptPh: 'e.g. Search the news about AI and open source, and give me the 5 most important items with links.',
       routineAdd: 'Add routine',
+      routineEdit: 'Edit routine',
+      routineSave: 'Save routine',
+      errorPastDate: 'That date and time have already passed. Edit the routine and choose another.',
+      routineLate: 'late, was due {when}',
       routineRunNow: 'Run now',
       routineDelete: 'Delete routine',
       routineStarted: '“{title}” started. Open the chat to follow it.',
@@ -447,6 +471,30 @@ window.__ModuleLoader__.load({
       repeat_weekly: 'Weekly',
       repeat_monthly: 'Monthly',
       repeat_once: 'Once',
+      repeat_event: 'When something happens',
+      triggerKind: 'Start when',
+      'trigger_after-routine': 'Another routine ends',
+      trigger_startup: 'The harness opens',
+      triggerRoutine: 'Routine to follow',
+      triggerOutcome: 'Outcome',
+      triggerNoRoutines: 'No other routine yet',
+      outcome_done: 'when it is done',
+      outcome_failed: 'when it fails',
+      outcome_any: 'either way',
+      triggerAfterHelp: 'Runs right after that routine, and gets its last reply. A chain can never loop back.',
+      triggerStartupHelp: 'Runs once a day, the first time you open the harness.',
+      whenStartup: 'When the harness opens (once a day)',
+      whenAfter_done: 'After “{title}” of {agent}',
+      whenAfter_failed: 'If “{title}” of {agent} fails',
+      whenAfter_any: 'When “{title}” of {agent} ends',
+      whenAfterGone: 'After a routine that was deleted',
+      avatarPhotoAdd: 'Use a photo',
+      avatarPhotoChange: 'Change photo',
+      avatarPhotoRemove: 'Remove photo',
+      avatarPhotoHelp: 'PNG, JPEG, WebP, or GIF. It stays on this computer.',
+      avatarPhotoHelpSet: 'The shape sets its corners; remove it to go back to the drawn face.',
+      avatarPhotoBadType: 'Pick an image file.',
+      avatarPhotoUnreadable: 'Could not read this picture. Try another one.',
       routineDayOfMonth: 'Day of the month',
       routineDate: 'Date',
       monthlyAt: 'Every month on day {day} at {time}',
@@ -476,6 +524,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personalidade, memória de longo prazo e superpoderes de pesquisa em todas as sessões.',
       loading: 'Carregando…',
       loadFailed: 'Não foi possível carregar o Modo Grok.',
+      unreadableKept: 'Não foi possível ler os agentes e as memórias salvos, então o Modo Grok começou do zero. Nada foi apagado: o arquivo antigo está em {file}. Para recuperar, conserte o arquivo, feche o harness e renomeie para {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+      unreadableBlocked: 'Não foi possível ler os agentes e as memórias salvos, e o que você mudar agora não será salvo. Confira as permissões de {file} e reinicie o harness.',
       retry: 'Tentar de novo',
       saveFailed: 'Não foi possível salvar a alteração.',
       errorNotFound: 'Este item não existe mais. Recarregue a página.',
@@ -531,6 +581,7 @@ window.__ModuleLoader__.load({
       memoryExport: 'Exportar JSON',
       cancel: 'Cancelar',
       memoryCount: '{n} salvas',
+      memoryCountOne: '1 salva',
       ideasHeading: 'Experimente perguntar',
       ideasHelp: 'Clique para copiar e cole em uma nova sessão.',
       copied: 'Copiado',
@@ -659,6 +710,10 @@ window.__ModuleLoader__.load({
       routinePrompt: 'O que o agente deve fazer?',
       routinePromptPh: 'ex.: Pesquise as notícias de IA e open source e me traga as 5 mais importantes com links.',
       routineAdd: 'Adicionar rotina',
+      routineEdit: 'Editar rotina',
+      routineSave: 'Salvar rotina',
+      errorPastDate: 'Essa data e hora já passaram. Edite a rotina e escolha outra.',
+      routineLate: 'atrasada, era para {when}',
       routineRunNow: 'Executar agora',
       routineDelete: 'Excluir rotina',
       routineStarted: '“{title}” começou. Abra a conversa para acompanhar.',
@@ -703,6 +758,30 @@ window.__ModuleLoader__.load({
       repeat_weekly: 'Semanal',
       repeat_monthly: 'Mensal',
       repeat_once: 'Uma vez',
+      repeat_event: 'Quando algo acontecer',
+      triggerKind: 'Começar quando',
+      'trigger_after-routine': 'Outra rotina terminar',
+      trigger_startup: 'O harness abrir',
+      triggerRoutine: 'Rotina a seguir',
+      triggerOutcome: 'Resultado',
+      triggerNoRoutines: 'Ainda não há outra rotina',
+      outcome_done: 'quando concluir',
+      outcome_failed: 'quando falhar',
+      outcome_any: 'em qualquer caso',
+      triggerAfterHelp: 'Roda logo depois dessa rotina e recebe a última resposta dela. Uma corrente nunca volta ao começo.',
+      triggerStartupHelp: 'Roda uma vez por dia, na primeira vez que você abre o harness.',
+      whenStartup: 'Ao abrir o harness (1x por dia)',
+      whenAfter_done: 'Depois de “{title}” de {agent}',
+      whenAfter_failed: 'Se “{title}” de {agent} falhar',
+      whenAfter_any: 'Quando “{title}” de {agent} terminar',
+      whenAfterGone: 'Depois de uma rotina que foi apagada',
+      avatarPhotoAdd: 'Usar uma foto',
+      avatarPhotoChange: 'Trocar foto',
+      avatarPhotoRemove: 'Remover foto',
+      avatarPhotoHelp: 'PNG, JPEG, WebP ou GIF. Fica só neste computador.',
+      avatarPhotoHelpSet: 'A forma define os cantos; remova a foto para voltar ao rosto desenhado.',
+      avatarPhotoBadType: 'Escolha um arquivo de imagem.',
+      avatarPhotoUnreadable: 'Não consegui ler esta imagem. Tente outra.',
       routineDayOfMonth: 'Dia do mês',
       routineDate: 'Data',
       monthlyAt: 'Todo mês no dia {day} às {time}',
@@ -832,10 +911,15 @@ window.__ModuleLoader__.load({
       }
       if (editing) {
         return h('li', { className: 'grk-mem' },
-          h('form', { className: 'grk-row', style: { flex: 1 }, onSubmit: save },
-            h('input', { className: 'grk-input', value: text, maxLength: 500, 'aria-label': t('memoryEditLabel', { text: memory.text }), onChange: (e) => setText(e.target.value), autoFocus: true }),
-            h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || text.trim() === '' }, t('save')),
-            h('button', { type: 'button', className: 'grk-btn', onClick: () => { setText(memory.text); setEditing(false); } }, t('cancel'))));
+          h('form', {
+            className: 'grk-row',
+            style: { flex: 1 },
+            onSubmit: save,
+            onKeyDown: (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); setText(memory.text); setEditing(false); } },
+          },
+          h('input', { className: 'grk-input', value: text, maxLength: 500, 'aria-label': t('memoryEditLabel', { text: memory.text }), onChange: (e) => setText(e.target.value), autoFocus: true }),
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || text.trim() === '' }, t('save')),
+          h('button', { type: 'button', className: 'grk-btn', onClick: () => { setText(memory.text); setEditing(false); } }, t('cancel'))));
       }
       return h('li', { className: 'grk-mem' },
         h('span', { className: 'grk-memText' }, memory.text,
@@ -844,7 +928,7 @@ window.__ModuleLoader__.load({
             h('span', null, formatDate(memory.updatedAt)))),
         agents && agents.length > 0 ? h(MemoryOwner, { t, memory, busy: busy || privateMode, act, agents }) : null,
         h('button', { type: 'button', className: 'grk-btn', disabled: busy || privateMode, 'aria-label': t('memoryEditLabel', { text: memory.text }), onClick: () => setEditing(true) }, t('memoryEdit')),
-        h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy, 'aria-label': t('memoryForgetLabel', { text: memory.text }), onClick: () => { void act({ action: 'forget', id: memory.id }); } }, t('memoryForget')));
+        h('button', { type: 'button', className: 'grk-btn grk-btnDanger', disabled: busy || privateMode, 'aria-label': t('memoryForgetLabel', { text: memory.text }), onClick: () => { void act({ action: 'forget', id: memory.id }); } }, t('memoryForget')));
     }
 
     function Instructions({ t, state, busy, act, id }) {
@@ -930,10 +1014,10 @@ window.__ModuleLoader__.load({
       return typeof Notification !== 'undefined' && Notification.permission === 'granted';
     }
 
-    function notify(title, body, sessionId) {
+    function notify(title, body, sessionId, icon) {
       if (!notificationsAllowed()) return;
       try {
-        const note = new Notification(title, { body, tag: `grok-mode-${title}` });
+        const note = new Notification(title, { body, tag: `grok-mode-${title}`, ...(icon ? { icon } : {}) });
         note.onclick = () => {
           try { window.focus(); } catch { /* the browser decides */ }
           if (sessionId) { try { openSession(sessionId); } catch { /* the chat view is not loaded */ } }
@@ -957,15 +1041,16 @@ window.__ModuleLoader__.load({
         statusStore.previous.set(agent.id, now);
         if (!enabled || !away || before === undefined || now === before) continue;
         const target = agent.homeSessionId;
-        if (now === 'waiting') notify(agent.name, notifyText('notifyWaiting'), target);
-        else if (now === 'failed' && (before === 'working' || before === 'waiting')) notify(agent.name, notifyText('notifyFailed'), target);
+        const icon = agent.avatar && agent.avatar.image;
+        if (now === 'waiting') notify(agent.name, notifyText('notifyWaiting'), target, icon);
+        else if (now === 'failed' && (before === 'working' || before === 'waiting')) notify(agent.name, notifyText('notifyFailed'), target, icon);
         else if (now === 'unread' && (before === 'working' || before === 'waiting')) {
           // the reply text reaches the crew state with the turn; fetch it so the notification can quote it
           const agentId = agent.id;
           void refreshCrew().then(() => {
             const fresh = crewStore.data ? crewStore.data.agents.find((a) => a.id === agentId) : null;
             const text = fresh && fresh.lastMessage ? fresh.lastMessage.text.slice(0, 140) : '';
-            notify(agent.name, text ? notifyText('notifyFinished', { text }) : notifyText('status_unread'), target);
+            notify(agent.name, text ? notifyText('notifyFinished', { text }) : notifyText('status_unread'), target, icon);
           });
         }
       }
@@ -1067,8 +1152,17 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Corners of a picture avatar, close to the drawn shape it replaces. */
+    const IMAGE_RADIUS = { blob: '50%', round: '50%', square: '24%', ghost: '50% 50% 22% 22%' };
+
     function Avatar({ avatar, size, title }) {
       const a = avatar || {};
+      if (a.image) {
+        return h('img', {
+          src: a.image, width: size || 16, height: size || 16, alt: title || '', className: 'grk-avImg', 'aria-hidden': title ? undefined : true, draggable: false,
+          style: { display: 'block', flex: 'none', objectFit: 'cover', borderRadius: IMAGE_RADIUS[a.shape] || '50%', cornerShape: a.shape === 'square' ? 'superellipse(1.5)' : 'round', boxShadow: `0 0 0 ${size > 40 ? 2 : 1}px ${a.color || '#a3a3a3'}` },
+        });
+      }
       const shape = SHAPES[a.shape] || SHAPES.blob;
       const light = /^#f[0-9a-f]f[0-9a-f]f/i.test(a.color || '');
       return h('svg', {
@@ -1143,7 +1237,9 @@ window.__ModuleLoader__.load({
 [data-status='waiting'] > .grk-sbBadge, .grk-trailDot[data-status='waiting'] { background: #f59e0b; }
 [data-status='failed'] > .grk-sbBadge, .grk-trailDot[data-status='failed'] { background: var(--dsw-alias-state-error-primary, #dc2626); }
 @keyframes grk-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
-@media (prefers-reduced-motion: reduce) { .grk-sbBadge, .grk-trailDot { animation: none !important; } }
+.grk-sbIcon[data-status='working'] > svg, .grk-sbIcon[data-status='working'] > .grk-avImg, .grk-live[data-status='working'] .grk-avImg { animation: grk-breathe 1.6s ease-in-out infinite; }
+@keyframes grk-breathe { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.08); filter: drop-shadow(0 0 3px #6366f1); } }
+@media (prefers-reduced-motion: reduce) { .grk-sbBadge, .grk-trailDot, .grk-sbIcon > svg, .grk-avImg { animation: none !important; } }
 `;
 
     function weekdayNames() {
@@ -1151,7 +1247,16 @@ window.__ModuleLoader__.load({
       return [0, 1, 2, 3, 4, 5, 6].map((d) => fmt.format(new Date(2026, 11, 20 + d)).replace('.', ''));
     }
 
-    function routineWhen(t, routine) {
+    function routineWhen(t, routine, crew) {
+      if (routine.repeat === 'event') {
+        const trigger = routine.trigger || {};
+        if (trigger.kind === 'startup') return t('whenStartup');
+        const agents = crew ? crew.agents : [];
+        const owner = agents.find((a) => a.routines.some((r) => r.id === trigger.routineId));
+        const source = owner ? owner.routines.find((r) => r.id === trigger.routineId) : null;
+        if (!source) return t('whenAfterGone');
+        return t(`whenAfter_${trigger.outcome || 'done'}`, { title: source.title, agent: owner.name });
+      }
       if (routine.repeat === 'monthly') return t('monthlyAt', { day: routine.dayOfMonth, time: routine.time });
       if (routine.repeat === 'once') {
         const [y, m, d] = String(routine.date || '').split('-').map(Number);
@@ -1173,11 +1278,66 @@ window.__ModuleLoader__.load({
       }, h('span', { className: 'grk-knob' }));
     }
 
+    /**
+     * Crop the middle square of a picture and shrink it to a small data URL, so it fits the state file.
+     * Lower quality until it fits `limit` characters.
+     */
+    function shrinkPicture(file, limit) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          if (!side) { reject(new Error('empty')); return; }
+          for (const [px, quality] of [[160, 0.86], [128, 0.8], [112, 0.7], [96, 0.6]]) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = px;
+            const g = canvas.getContext('2d');
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, px, px);
+            let data = canvas.toDataURL('image/webp', quality);
+            if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', quality);
+            if (data.length <= limit) { resolve(data); return; }
+          }
+          reject(new Error('too_big'));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+        img.src = url;
+      });
+    }
+
+    function PhotoPicker({ t, crew, value, onChange }) {
+      const inputRef = useRef(null);
+      const [error, setError] = useState('');
+      async function pick(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        setError('');
+        if (!/^image\//.test(file.type)) { setError(t('avatarPhotoBadType')); return; }
+        try {
+          const image = await shrinkPicture(file, (crew.limits && crew.limits.avatarImageChars) || 24000);
+          onChange({ ...value, image });
+        } catch {
+          setError(t('avatarPhotoUnreadable'));
+        }
+      }
+      return h('div', { className: 'grk-photoRow' },
+        h('input', { ref: inputRef, type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onChange: pick, 'aria-hidden': true, tabIndex: -1 }),
+        h('button', { type: 'button', className: 'grk-btn', onClick: () => inputRef.current && inputRef.current.click() }, value.image ? t('avatarPhotoChange') : t('avatarPhotoAdd')),
+        value.image ? h('button', { type: 'button', className: 'grk-btn', onClick: () => { const { image: _i, ...rest } = value; onChange({ ...rest, image: null }); } }, t('avatarPhotoRemove')) : null,
+        h('span', { className: 'grk-muted' }, value.image ? t('avatarPhotoHelpSet') : t('avatarPhotoHelp')),
+        error ? h('span', { className: 'grk-alert', role: 'alert', style: { margin: 0 } }, error) : null);
+    }
+
     function AvatarPicker({ t, crew, value, onChange, name }) {
       const opts = crew.options;
+      const drawn = { ...value, image: null };
       return h('div', { className: 'grk-picker' },
         h('div', { className: 'grk-pickPreview' }, h(Avatar, { avatar: value, size: 72, title: name || t('avatar') })),
         h('div', { className: 'grk-pickRows' },
+          h(PhotoPicker, { t, crew, value, onChange }),
           h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarColor') }, opts.colors.map((color) => h('button', {
             key: color, type: 'button', role: 'radio', className: 'grk-swatch', 'aria-checked': value.color === color ? 'true' : 'false',
             'aria-label': color, style: { background: color }, onClick: () => onChange({ ...value, color }),
@@ -1185,11 +1345,11 @@ window.__ModuleLoader__.load({
           h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarFace') }, opts.faces.map((face) => h('button', {
             key: face, type: 'button', role: 'radio', className: 'grk-faceBtn', 'aria-checked': value.face === face ? 'true' : 'false',
             'aria-label': t(`face_${face}`), title: t(`face_${face}`), onClick: () => onChange({ ...value, face }),
-          }, h(Avatar, { avatar: { ...value, face }, size: 28 })))),
+          }, h(Avatar, { avatar: { ...drawn, face }, size: 28 })))),
           h('div', { className: 'grk-swatches', role: 'radiogroup', 'aria-label': t('avatarShape') }, opts.shapes.map((shape) => h('button', {
             key: shape, type: 'button', role: 'radio', className: 'grk-faceBtn', 'aria-checked': value.shape === shape ? 'true' : 'false',
             'aria-label': t(`shape_${shape}`), title: t(`shape_${shape}`), onClick: () => onChange({ ...value, shape }),
-          }, h(Avatar, { avatar: { ...value, shape }, size: 28 }))))));
+          }, h(Avatar, { avatar: { ...drawn, shape }, size: 28 }))))));
     }
 
     /** Create or edit an agent's identity: name, role, persona, mode, style, avatar. */
@@ -1278,13 +1438,21 @@ window.__ModuleLoader__.load({
           agent ? null : h('span', { className: 'grk-muted' }, t('agentCreateHelp'))));
     }
 
-    function RoutineForm({ t, agent, onDone }) {
+    /** Creates a routine, or edits `routine`. */
+    function RoutineForm({ t, agent, routine: saved, onDone }) {
       const fid = useId();
       const names = weekdayNames();
+      const crew = useCrew();
+      // routines this one can follow: every other routine of the team
+      const sources = crew ? crew.agents.flatMap((a) => a.routines.filter((r) => !saved || r.id !== saved.id).map((r) => ({ agent: a, routine: r }))) : [];
       const [form, setForm] = useState(() => {
         const tomorrow = new Date(Date.now() + 86400000);
         const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-        return { title: '', time: '08:00', prompt: '', repeat: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, date: iso };
+        const trigger = saved && saved.trigger ? saved.trigger : null;
+        return { title: '', time: '08:00', prompt: '', repeat: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, date: iso,
+          on: 'after-routine', after: sources.length > 0 ? sources[0].routine.id : '', outcome: 'done',
+          ...(saved ? { title: saved.title, time: saved.time, prompt: saved.prompt, repeat: saved.repeat, days: saved.days, dayOfMonth: saved.dayOfMonth ?? 1, date: saved.date ?? iso } : {}),
+          ...(trigger ? { on: trigger.kind, after: trigger.routineId || (sources[0] ? sources[0].routine.id : ''), outcome: trigger.outcome || 'done' } : {}) };
       });
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState('');
@@ -1293,9 +1461,11 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setError('');
         try {
-          const { dayOfMonth, date, ...base } = form;
-          const routine = form.repeat === 'monthly' ? { ...base, dayOfMonth: Number(dayOfMonth) } : form.repeat === 'once' ? { ...base, date } : base;
-          await crewAct({ action: 'add-routine', agentId: agent.id, routine });
+          const { dayOfMonth, date, on, after, outcome, ...base } = form;
+          const trigger = on === 'startup' ? { kind: 'startup' } : { kind: 'after-routine', routineId: after, outcome };
+          const routine = form.repeat === 'monthly' ? { ...base, dayOfMonth: Number(dayOfMonth) } : form.repeat === 'once' ? { ...base, date }
+            : form.repeat === 'event' ? { ...base, trigger } : base;
+          await crewAct(saved ? { action: 'update-routine', agentId: agent.id, routineId: saved.id, patch: routine } : { action: 'add-routine', agentId: agent.id, routine });
           onDone();
         } catch (failure) {
           setError(kit.errorText(failure, t));
@@ -1309,20 +1479,34 @@ window.__ModuleLoader__.load({
         h('input', { id: `${fid}-t`, className: 'grk-input', style: { width: '100%' }, required: true, maxLength: 80, value: form.title, placeholder: t('routineTitlePh'), onChange: (e) => setForm({ ...form, title: e.target.value }) }),
         h('div', { className: 'grk-row', style: { marginTop: 8, alignItems: 'center', flexWrap: 'wrap' } },
           h('select', { className: 'grk-input', style: { flex: '0 0 auto', width: 'auto' }, value: form.repeat, 'aria-label': t('repeat'), onChange: (e) => setForm({ ...form, repeat: e.target.value }) },
-            ['weekly', 'monthly', 'once'].map((r) => h('option', { key: r, value: r }, t(`repeat_${r}`)))),
-          h('input', { type: 'time', className: 'grk-input', style: { flex: '0 0 110px' }, required: true, value: form.time, 'aria-label': t('routineTime'), onChange: (e) => setForm({ ...form, time: e.target.value }) }),
-          form.repeat === 'monthly'
+            ['weekly', 'monthly', 'once', 'event'].map((r) => h('option', { key: r, value: r }, t(`repeat_${r}`)))),
+          form.repeat === 'event' ? null : h('input', { type: 'time', className: 'grk-input', style: { flex: '0 0 110px' }, required: true, value: form.time, 'aria-label': t('routineTime'), onChange: (e) => setForm({ ...form, time: e.target.value }) }),
+          form.repeat === 'event'
+            ? h('select', { className: 'grk-input', style: { flex: '0 0 auto', width: 'auto' }, value: form.on, 'aria-label': t('triggerKind'), onChange: (e) => setForm({ ...form, on: e.target.value }) },
+              h('option', { value: 'after-routine' }, t('trigger_after-routine')),
+              h('option', { value: 'startup' }, t('trigger_startup')))
+            : form.repeat === 'monthly'
             ? h('input', { type: 'number', min: 1, max: 31, className: 'grk-input', style: { flex: '0 0 90px' }, required: true, value: form.dayOfMonth, 'aria-label': t('routineDayOfMonth'), title: t('routineDayOfMonth'), onChange: (e) => setForm({ ...form, dayOfMonth: e.target.value }) })
             : form.repeat === 'once'
               ? h('input', { type: 'date', className: 'grk-input', style: { flex: '0 0 160px' }, required: true, value: form.date, 'aria-label': t('routineDate'), onChange: (e) => setForm({ ...form, date: e.target.value }) })
               : h('div', { className: 'grk-days', role: 'group', 'aria-label': t('routineDays') }, names.map((name, d) => h('button', {
                 key: d, type: 'button', className: 'grk-day', 'aria-pressed': form.days.includes(d) ? 'true' : 'false', onClick: () => toggleDay(d),
               }, name.slice(0, 3))))),
+        form.repeat === 'event' && form.on === 'after-routine'
+          ? h('div', { className: 'grk-row', style: { marginTop: 8, alignItems: 'center', flexWrap: 'wrap' } },
+            h('select', { className: 'grk-input', style: { flex: '1 1 220px' }, required: true, value: form.after, 'aria-label': t('triggerRoutine'), onChange: (e) => setForm({ ...form, after: e.target.value }) },
+              sources.length === 0 ? h('option', { value: '' }, t('triggerNoRoutines')) : null,
+              crew ? crew.agents.filter((a) => sources.some((src) => src.agent.id === a.id)).map((a) => h('optgroup', { key: a.id, label: a.name },
+                sources.filter((src) => src.agent.id === a.id).map((src) => h('option', { key: src.routine.id, value: src.routine.id }, src.routine.title)))) : null),
+            h('select', { className: 'grk-input', style: { flex: '0 0 auto', width: 'auto' }, value: form.outcome, 'aria-label': t('triggerOutcome'), onChange: (e) => setForm({ ...form, outcome: e.target.value }) },
+              ['done', 'failed', 'any'].map((o) => h('option', { key: o, value: o }, t(`outcome_${o}`)))))
+          : null,
+        form.repeat === 'event' ? h('p', { className: 'grk-muted', style: { margin: '6px 0 0' } }, t(form.on === 'startup' ? 'triggerStartupHelp' : 'triggerAfterHelp')) : null,
         h('label', { className: 'grk-label', htmlFor: `${fid}-p` }, t('routinePrompt')),
         h('textarea', { id: `${fid}-p`, className: 'grk-textarea', required: true, maxLength: 1000, value: form.prompt, placeholder: t('routinePromptPh'), onChange: (e) => setForm({ ...form, prompt: e.target.value }) }),
         error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
         h('div', { className: 'grk-actions' },
-          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || (form.repeat === 'weekly' && form.days.length === 0) }, t('routineAdd')),
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || (form.repeat === 'weekly' && form.days.length === 0) || (form.repeat === 'event' && form.on === 'after-routine' && !form.after) }, t(saved ? 'routineSave' : 'routineAdd')),
           h('button', { type: 'button', className: 'grk-btn', onClick: onDone }, t('cancel'))));
     }
 
@@ -1385,15 +1569,17 @@ window.__ModuleLoader__.load({
     }
 
     function RoutineList({ t, agent, crew, busy, run, compact, setNotice }) {
-      return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
+      const [editing, setEditing] = useState('');
+      return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => (editing === routine.id ? h('li', { key: routine.id }, h(RoutineForm, { t, agent, routine, onDone: () => setEditing('') })) : h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
         h('div', { className: 'grk-routineText' },
           h('div', { className: 'grk-routineTitle' }, routine.title),
-          h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${routine.repeat === 'once' && routine.runs && routine.runs.some((r) => r.status === 'done') ? t('onceDone') : t('paused')}`),
+          h('div', { className: 'grk-muted' }, routineWhen(t, routine, crew), routine.enabled ? '' : ` · ${routine.repeat === 'once' && routine.runs && routine.runs.some((r) => r.status === 'done') ? t('onceDone') : t('paused')}`),
           !compact && routine.runs && routine.runs[0] ? h('div', { className: 'grk-runLine', 'data-run': routine.runs[0].status },
-            t('lastRun', { status: t(`run_${routine.runs[0].status}`), when: shortTime(routine.runs[0].at) })) : null),
+            t('lastRun', { status: t(`run_${routine.runs[0].status}`), when: shortTime(routine.runs[0].at) }), routine.runs[0].scheduledFor ? ` (${t('routineLate', { when: shortTime(routine.runs[0].scheduledFor) })})` : '') : null),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId: agent.id, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
+        compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineEdit'), 'aria-label': `${t('routineEdit')}: ${routine.title}`, disabled: busy !== '', onClick: () => setEditing(routine.id) }, '✎'),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId: agent.id, routineId: routine.id }); } }, '✕'),
-        h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } }))));
+        h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } })))));
     }
 
     /** Shared busy/error/notice handling for agent actions. */
@@ -1625,12 +1811,12 @@ span.grk-headChip { cursor: default; }
 .grk-heroName { margin: 0; font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -.01em; }
 .grk-heroRole { margin: 2px 0 0; font-size: 15px; color: var(--dsw-alias-label-secondary); }
 .grk-heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.grk-chipOnline { display: inline-flex; align-items: center; gap: 6px; color: #15803d; background: color-mix(in srgb, #22c55e 14%, transparent); }
+.grk-chipOnline { display: inline-flex; align-items: center; gap: 6px; color: var(--dsw-alias-state-success-primary); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); }
 .grk-presenceWrap { position: relative; display: inline-block; flex: none; }
-.grk-presence { position: absolute; right: 4%; bottom: 4%; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+.grk-presence { position: absolute; right: 4%; bottom: 4%; border-radius: 50%; background: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
 .grk-btnLg { height: 38px; padding: 0 18px; font-size: 14px; }
 .grk-btnGhost { background: transparent; border-color: transparent; }
-.grk-toast { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, #22c55e 12%, var(--dsw-alias-bg-layer-1)); font-size: 13px; }
+.grk-toast { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, var(--dsw-alias-bg-layer-1)); font-size: 13px; }
 .grk-chatCard { display: flex; flex-direction: column; gap: 14px; }
 .grk-bubbleRow { display: flex; gap: 10px; align-items: flex-start; }
 .grk-bubbleCol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -1659,19 +1845,23 @@ span.grk-headChip { cursor: default; }
 .grk-routine:first-child { border-top: 0; }
 .grk-routine[data-enabled='false'] .grk-routineTitle { color: var(--dsw-alias-label-secondary); }
 .grk-routineText { flex: 1; min-width: 0; }
+.grk-routine .grk-iconBtn { width: 24px; margin: 0 -2px; }
 .grk-routineTitle { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
 @media (hover: hover) { .grk-iconBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); } }
 .grk-toggle { position: relative; width: 36px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; transition: background .2s; }
-.grk-toggle[aria-checked='true'] { background: #22c55e; }
+.grk-toggle[aria-checked='true'] { background: var(--dsw-alias-state-success-primary); }
 .grk-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
-.grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); background: var(--dsw-alias-bg-base); }
+.grk-toggle[aria-checked='true'] .grk-knob { transform: translateX(14px); background: #fff; }
+@media (max-width: 520px) { .grk-heroRow { flex-direction: column; align-items: flex-start; gap: 12px; } .grk-mem { flex-wrap: wrap; } }
+@media (pointer: coarse) { .grk-iconBtn, .grk-swatch, .grk-btnSm, .grk-btnIcon { min-width: 36px; min-height: 36px; } .grk-input { font-size: 16px; } }
 .grk-days { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .grk-day { min-width: 34px; height: 28px; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; text-transform: capitalize; }
 .grk-day[aria-pressed='true'] { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); border-color: transparent; }
 .grk-card { margin-top: 10px; padding: 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-base); }
 .grk-picker { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .grk-pickPreview { padding: 10px; border-radius: 24px; background: var(--dsw-alias-bg-layer-2); }
+.grk-photoRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .grk-pickRows { display: flex; flex-direction: column; gap: 8px; }
 .grk-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .grk-swatch { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.12) inset; cursor: pointer; }
@@ -2101,6 +2291,8 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
           .filter((m) => owner === 'all' || (owner === 'shared' ? !m.agentId : m.agentId === owner))
           .filter((m) => needle === '' || m.text.toLowerCase().includes(needle) || m.tags.some((tag) => tag.includes(needle)));
         body = [
+          state.unreadable ? h('div', { key: 'unreadable', className: 'grk-alert', role: 'alert', style: { marginTop: 16, overflowWrap: 'anywhere' } },
+            t(state.unreadable.isSaving ? 'unreadableKept' : 'unreadableBlocked', { file: state.unreadable.file, original: state.unreadable.original })) : null,
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,
@@ -2179,10 +2371,10 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
       }
 
       const chips = state === null ? null : h('div', { className: 'grk-chips' },
-        h('span', { className: 'grk-chip' }, `${MODE_EMOJI[state.mode]} ${t(`mode_${state.mode}`)}`),
+        h('span', { className: 'grk-chip' }, h('span', { 'aria-hidden': true }, `${MODE_EMOJI[state.mode]} `), t(`mode_${state.mode}`)),
         h('span', { className: 'grk-chip' }, t(`style_${state.style}`)),
-        h('span', { className: 'grk-chip' }, t('memoryCount', { n: state.memories.length })),
-        state.privateMode ? h('span', { className: 'grk-chip' }, `🕶️ ${t('privateLabel')}`) : null);
+        h('span', { className: 'grk-chip' }, t(state.memories.length === 1 ? 'memoryCountOne' : 'memoryCount', { n: state.memories.length })),
+        state.privateMode ? h('span', { className: 'grk-chip' }, h('span', { 'aria-hidden': true }, '🕶️ '), t('privateLabel')) : null);
 
       return h('div', { className: 'grk-page', 'aria-busy': busy || phase === 'loading' ? 'true' : undefined },
         h('style', null, STYLES + AGENT_STYLES + MANAGER_STYLES),

@@ -42,6 +42,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -60,6 +62,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -115,11 +119,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -127,6 +134,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -139,10 +149,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -189,7 +201,12 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
+      }
+
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -216,7 +233,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -232,14 +249,29 @@ window.__ModuleLoader__.load({
       running: 'Reading and summarizing your conversations…',
       nextRun: 'Next: {time}',
       history: 'Digest',
-      historyItem: '{time} · {n} subject(s)',
-      period: '{from} to {to} · {n} message(s)',
+      historyItem: '{time} · {n} subjects',
+      historyItemOne: '{time} · 1 subject',
+      period: '{from} to {to} · {n} messages',
+      periodOne: '{from} to {to} · 1 message',
+      retry: 'Retry',
+      confirmDisconnect: 'Disconnect Google Chat and stop daily digests?',
+      confirmDisconnectYes: 'Yes, disconnect',
+      cancel: 'Cancel',
       incomplete: 'There were too many messages in this period, so some were left out.',
       empty: 'No digest yet. The next one is made at {time}, or press "Summarize now".',
       quiet: 'No new messages up to {time}.',
       subjects: 'Subjects',
       priority: 'Needs attention',
       actions: 'To do',
+      tabs: 'What to show',
+      tabDigests: 'Digests',
+      tabPending: 'To do',
+      noPending: 'Nothing to do. What your conversations ask of you appears here, from every saved digest.',
+      pendingHint: 'From the last {n} digest(s). Marking here changes nothing in Google Chat.',
+      pendingMore: 'Showing {n} of {total}. The others appear as you finish these.',
+      doneTitle: 'Done ({n})',
+      doneMore: 'The last {n}. To undo an older one, open its digest.',
+      errorItemGone: 'This item left the list with its digest.',
       sources: 'Open in Chat:',
       direct: 'Direct: {name}',
       copy: 'Copy',
@@ -258,7 +290,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Finish the sign-in on Google\'s page. This panel updates by itself.',
       pasteAddress: 'The page did not open after the sign-in? Paste its address here',
       finish: 'Finish',
-      cancel: 'Cancel',
       reconnect: 'Google no longer accepts this access. Sign in again to go back to receiving digests.',
       times: 'Times of the day',
       timeN: 'Time {n}',
@@ -302,14 +333,29 @@ window.__ModuleLoader__.load({
       running: 'Lendo e resumindo suas conversas…',
       nextRun: 'Próximo: {time}',
       history: 'Resumo',
-      historyItem: '{time} · {n} assunto(s)',
-      period: '{from} até {to} · {n} mensagem(ns)',
+      historyItem: '{time} · {n} assuntos',
+      historyItemOne: '{time} · 1 assunto',
+      period: '{from} até {to} · {n} mensagens',
+      periodOne: '{from} até {to} · 1 mensagem',
+      retry: 'Tentar novamente',
+      confirmDisconnect: 'Desconectar o Google Chat e parar os resumos diários?',
+      confirmDisconnectYes: 'Sim, desconectar',
+      cancel: 'Cancelar',
       incomplete: 'Havia mensagens demais neste período, então algumas ficaram de fora.',
       empty: 'Nenhum resumo ainda. O próximo sai em {time}, ou clique em "Resumir agora".',
       quiet: 'Nenhuma mensagem nova até {time}.',
       subjects: 'Assuntos',
       priority: 'Pede atenção',
       actions: 'Pendências',
+      tabs: 'O que mostrar',
+      tabDigests: 'Resumos',
+      tabPending: 'Pendências',
+      noPending: 'Nada pendente. O que as suas conversas pedem a você aparece aqui, de todos os resumos salvos.',
+      pendingHint: 'Dos últimos {n} resumo(s). Marcar aqui não muda nada no Google Chat.',
+      pendingMore: 'Mostrando {n} de {total}. As outras aparecem conforme você termina estas.',
+      doneTitle: 'Feitas ({n})',
+      doneMore: 'As últimas {n}. Para desfazer uma mais antiga, abra o resumo dela.',
+      errorItemGone: 'Este item saiu da lista junto com o resumo dele.',
       sources: 'Abrir no Chat:',
       direct: 'Direta: {name}',
       copy: 'Copiar',
@@ -328,7 +374,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Termine o login na página do Google. Este painel se atualiza sozinho.',
       pasteAddress: 'A página não abriu depois do login? Cole aqui o endereço dela',
       finish: 'Concluir',
-      cancel: 'Cancelar',
       reconnect: 'O Google não aceita mais este acesso. Entre de novo para voltar a receber os resumos.',
       times: 'Horários do dia',
       timeN: 'Horário {n}',
@@ -369,8 +414,13 @@ window.__ModuleLoader__.load({
 .gcd-page a.gcd-btn { text-decoration: none; }
 .gcd-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 14px 16px 10px; background: var(--dsw-alias-bg-base); border-bottom: 1px solid var(--dsw-alias-border-l1); }
 [data-platform='darwin'] .gcd-top { padding-top: calc(14px + var(--dsh-frame-top-clearance, 0px)); }
-.gcd-top .gcd-title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; }
+.gcd-top .gcd-title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gcd-iconBtn { width: 32px; padding: 0; border-color: transparent; background: transparent; }
+@media (pointer: coarse) { .gcd-iconBtn { min-width: 40px; } }
+@keyframes gcd-spin { to { transform: rotate(360deg); } }
+.gcd-spin { animation: gcd-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .gcd-spin { animation: none; } }
+.gcd-empty { margin: 0; }
 .gcd-body { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
 .gcd-headline { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
 .gcd-topics { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -380,7 +430,15 @@ window.__ModuleLoader__.load({
 .gcd-topicHead h3 { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
 .gcd-emoji { font-size: 18px; line-height: 22px; }
 .gcd-actionsBox { padding: 2px 0 2px 12px; border-left: 3px solid var(--dsw-alias-state-success-primary); }
-.gcd-actionsBox ul { margin: 4px 0 0; padding-left: 18px; }
+.gcd-actionsBox ul { margin: 6px 0 0; }
+.gcd-pending { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gcd-page details .gcd-pending { margin-top: 10px; }
+.gcd-action { display: flex; align-items: flex-start; gap: 10px; }
+.gcd-checkbox { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.gcd-checkbox:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.gcd-actionText { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.gcd-action[data-done] .gcd-actionText > :first-child { color: var(--dsw-alias-label-secondary); text-decoration: line-through; }
+@media (pointer: coarse) { .gcd-checkbox { width: 22px; height: 22px; } }
 .gcd-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 8px; }
 .gcd-mediaItem { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; color: var(--dsw-alias-label-primary); text-decoration: none; font-size: 12px; line-height: 18px; }
 .gcd-mediaItem img { display: block; width: 100%; height: 110px; object-fit: cover; background: var(--dsw-alias-bg-layer-2); }
@@ -389,7 +447,7 @@ window.__ModuleLoader__.load({
 .gcd-link { color: var(--dsw-alias-label-secondary); }
 .gcd-sources { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .gcd-steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding-left: 20px; }
-.gcd-times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gcd-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; }
 .gcd-select { width: 100%; }
 .gcd-h2 { margin: 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 `;
@@ -476,11 +534,57 @@ window.__ModuleLoader__.load({
       const [broken, setBroken] = useState(false);
       return h('a', { className: 'gcd-mediaItem', href: item.url, ...external },
         item.thumb && !broken ? h('img', { src: item.thumb, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onError: () => setBroken(true) }) : null,
-        h('span', null, `${MEDIA_EMOJI[item.kind]} ${item.name}`));
+        h('span', null, h('span', { 'aria-hidden': true }, MEDIA_EMOJI[item.kind]), ` ${item.name}`));
     }
 
-    function Topic({ t, topic }) {
-      const labels = { code: { copyLabel: t('copy'), copiedLabel: t('copied') }, footnotes: t('footnotes') };
+    const labelsOf = (t) => ({ code: { copyLabel: t('copy'), copiedLabel: t('copied') }, footnotes: t('footnotes') });
+    const sourceLink = (t, source) => h('a', { key: source.url, className: 'gcd-link', href: source.url, ...external },
+      source.direct ? t('direct', { name: source.conversation }) : source.conversation);
+
+    /** One pending item with its box. The text has links, so it names the box instead of being its label. */
+    function ActionItem({ t, id, text, isDone, onDone, children }) {
+      const textId = useId();
+      return h('li', { className: 'gcd-action', 'data-done': isDone ? '' : undefined },
+        h('input', { type: 'checkbox', className: 'gcd-checkbox', checked: isDone, 'aria-labelledby': textId, onChange: (event) => onDone(id, event.target.checked) }),
+        h('div', { className: 'gcd-actionText' }, h('div', { id: textId }, h(MarkdownText, { text, labels: labelsOf(t) })), children));
+    }
+
+    /** What the conversations ask of the user, gathered from every saved digest. */
+    function Pending({ t, host, onDone }) {
+      const lists = useRef(null);
+      const focusAt = useRef(null);
+      const boxes = () => [...(lists.current?.querySelectorAll?.('.gcd-checkbox') ?? [])];
+      // A marked item leaves its list, so the focus goes to the one that took its place.
+      useEffect(() => {
+        if (focusAt.current === null) return;
+        const left = boxes();
+        left[Math.min(focusAt.current, left.length - 1)]?.focus();
+        focusAt.current = null;
+      }, [host.pending]);
+      const mark = (id, isDone) => {
+        focusAt.current = boxes().indexOf(document.activeElement);
+        if (focusAt.current === -1) focusAt.current = null;
+        void onDone(id, isDone);
+      };
+      const item = (isDone) => ({ id, text, to, topic, emoji, priority, sources }) => h(ActionItem, { key: id, t, id, text, isDone, onDone: mark },
+        h('div', { className: 'gcd-sources' },
+          priority === 'high' && !isDone ? h('span', { className: 'gcd-badge', 'data-tone': 'warn' }, t('priority')) : null,
+          h('span', null, `${emoji} ${topic} · ${moment(to)}`),
+          sources.map((source) => sourceLink(t, source))));
+      return h('div', { ref: lists, className: 'gcd-stack' },
+        host.pending.length === 0 ? h('p', { className: 'gcd-empty' }, t('noPending')) : [
+          h('p', { key: 'hint', className: 'gcd-hint' }, t('pendingHint', { n: host.digests.length })),
+          h('ul', { key: 'list', className: 'gcd-pending' }, host.pending.map(item(false))),
+          host.pendingCount > host.pending.length ? h('p', { key: 'more', className: 'gcd-hint' }, t('pendingMore', { n: host.pending.length, total: host.pendingCount })) : null,
+        ],
+        host.done.length > 0 ? h('details', null,
+          h('summary', { className: 'gcd-label' }, t('doneTitle', { n: host.doneIds.length })),
+          host.doneIds.length > host.done.length ? h('p', { className: 'gcd-hint' }, t('doneMore', { n: host.done.length })) : null,
+          h('ul', { className: 'gcd-pending' }, host.done.map(item(true)))) : null);
+    }
+
+    function Topic({ t, topic, idOf, isDone, onDone }) {
+      const labels = labelsOf(t);
       return h('li', { className: 'gcd-card gcd-topic', 'data-priority': topic.priority },
         h('div', { className: 'gcd-topicHead' },
           h('span', { className: 'gcd-emoji', 'aria-hidden': true }, topic.emoji),
@@ -489,14 +593,14 @@ window.__ModuleLoader__.load({
         h(MarkdownText, { text: topic.summary, labels }),
         topic.media.length > 0 ? h('div', { className: 'gcd-media' }, topic.media.map((item) => h(Media, { key: `${item.url}${item.name}`, item }))) : null,
         topic.actions.length > 0 ? h('div', { className: 'gcd-actionsBox' },
-          h('strong', null, `✅ ${t('actions')}`),
-          h('ul', null, topic.actions.map((action, index) => h('li', { key: index }, h(MarkdownText, { text: action, labels }))))) : null,
+          h('strong', null, h('span', { 'aria-hidden': true }, '✅ '), t('actions')),
+          h('ul', { className: 'gcd-pending' }, topic.actions.map((text, index) => h(ActionItem, { key: index, t, id: idOf(index), text, isDone: isDone(idOf(index)), onDone })))) : null,
         topic.sources.length > 0 ? h('div', { className: 'gcd-sources' }, t('sources'),
-          topic.sources.map((source) => h('a', { key: source.url, className: 'gcd-link', href: source.url, ...external },
-            source.direct ? t('direct', { name: source.conversation }) : source.conversation))) : null);
+          topic.sources.map((source) => sourceLink(t, source))) : null);
     }
 
-    function Digest({ t, host, report }) {
+    function Digest({ t, host, report, onDone }) {
+      const isDone = (key) => host.doneIds.includes(key);
       const id = useId();
       const [picked, setPicked] = useState(null);
       const [digest, setDigest] = useState(null);
@@ -523,13 +627,13 @@ window.__ModuleLoader__.load({
         h('div', { key: 'pick', className: 'gcd-field' },
           h('label', { className: 'gcd-label', htmlFor: `${id}-pick` }, t('history')),
           h('select', { id: `${id}-pick`, className: 'gcd-input gcd-select', value: wanted, onChange: (event) => setPicked(event.target.value) },
-            host.digests.map((item) => h('option', { key: item.id, value: item.id }, t('historyItem', { time: moment(item.to), n: item.topicCount }))))),
+            host.digests.map((item) => h('option', { key: item.id, value: item.id }, t(item.topicCount === 1 ? 'historyItemOne' : 'historyItem', { time: moment(item.to), n: item.topicCount }))))),
         host.coveredUntil > latest.to ? h('p', { key: 'quiet', className: 'gcd-hint' }, t('quiet', { time: moment(host.coveredUntil) })) : null,
         !loaded ? h('p', { key: 'loading', className: 'gcd-hint' }, t('loading')) : h('article', { key: digest.id, className: 'gcd-stack' },
           digest.headline ? h('p', { className: 'gcd-headline' }, digest.headline) : null,
-          h('p', { className: 'gcd-hint' }, t('period', { from: moment(digest.from), to: moment(digest.to), n: digest.messageCount })),
+          h('p', { className: 'gcd-hint' }, t(digest.messageCount === 1 ? 'periodOne' : 'period', { from: moment(digest.from), to: moment(digest.to), n: digest.messageCount })),
           digest.incomplete ? h('p', { className: 'gcd-hint' }, t('incomplete')) : null,
-          h('ul', { className: 'gcd-topics', 'aria-label': t('subjects') }, digest.topics.map((topic, index) => h(Topic, { key: index, t, topic })))),
+          h('ul', { className: 'gcd-topics', 'aria-label': t('subjects') }, digest.topics.map((topic, index) => h(Topic, { key: index, t, topic, idOf: (at) => `${digest.id}:${index}:${at}`, isDone, onDone })))),
       ];
     }
 
@@ -567,6 +671,11 @@ window.__ModuleLoader__.load({
       const id = useId();
       const [times, setTimes] = useState(host.times);
       const [saved, setSaved] = useState(false);
+      const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+      const dirty = times.some((time, index) => time !== host.times[index]);
+      useEffect(() => {
+        if (!dirty) setTimes(host.times);
+      }, [host.times]);
       return h('div', { className: 'gcd-stack' },
         h('form', { className: 'gcd-stack', onSubmit: async (event) => { event.preventDefault(); setSaved(await act('times', { times })); } },
           h('h2', { className: 'gcd-h2' }, t('times')),
@@ -578,19 +687,31 @@ window.__ModuleLoader__.load({
             })))),
           h('p', { className: 'gcd-hint' }, t('timesHint')),
           h('div', { className: 'gcd-actions' },
-            h('button', { type: 'submit', className: 'gcd-btn', disabled: busy }, t('save')),
+            h('button', { type: 'submit', className: 'gcd-btn gcd-btnPrimary', disabled: busy || !dirty }, t('save')),
             h('span', { className: 'gcd-hint', role: 'status' }, saved ? t('saved') : ''))),
         h('h2', { className: 'gcd-h2' }, t('account')),
         host.account.state === 'connected' ? h('div', { className: 'gcd-stack' },
           h('p', { className: 'gcd-sub' }, t('connected')),
           h('p', { className: 'gcd-hint' }, t('disconnectHint')),
-          h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: () => act('disconnect') }, t('disconnect'))))
+          confirmDisconnect
+            ? h('div', {
+              className: 'gcd-actions',
+              role: 'group',
+              'aria-label': t('confirmDisconnect'),
+              onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.preventDefault(); setConfirmDisconnect(false); } },
+            },
+            h('span', { className: 'gcd-hint' }, t('confirmDisconnect')),
+            h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: async () => { await act('disconnect'); setConfirmDisconnect(false); } }, t('confirmDisconnectYes')),
+            h('button', { type: 'button', className: 'gcd-btn', autoFocus: true, disabled: busy, onClick: () => setConfirmDisconnect(false) }, t('cancel')))
+            : h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnDanger', disabled: busy, onClick: () => setConfirmDisconnect(true) }, t('disconnect'))))
           : h(Setup, { t, account: host.account, act, busy }));
     }
 
     function Panel({ t, onClose }) {
       const { host, error: loadError } = useStore();
+      const id = useId();
       const [settings, setSettings] = useState(false);
+      const [tab, setTab] = useState('digests');
       const [busy, setBusy] = useState(false);
       const [failure, setFailure] = useState(null);
       const closeButton = useRef(null);
@@ -605,7 +726,7 @@ window.__ModuleLoader__.load({
         document.addEventListener('keydown', onKeyDown);
         return () => {
           document.removeEventListener('keydown', onKeyDown);
-          before?.focus?.();
+          if (before?.isConnected) before.focus?.();
         };
       }, []);
 
@@ -624,6 +745,7 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const onDone = (item, isDone) => act('done', { id: item, isDone });
       const connected = host?.account.state === 'connected';
       // While Google is refusing the access, the form below already says what to do.
       const routineError = host && !host.running && !(host.account.state === 'expired' && host.error?.code === 'signin_expired') ? host.error : null;
@@ -634,17 +756,25 @@ window.__ModuleLoader__.load({
         h('header', { className: 'gcd-top' },
           settings ? iconButton('back', t('back'), () => setSettings(false)) : null,
           h('h1', { className: 'gcd-title' }, settings ? t('settings') : t('title')),
-          connected && !settings ? iconButton('refresh', t('runNow'), () => act('run'), { disabled: busy || host.running }) : null,
+          connected && !settings ? iconButton('refresh', t('runNow'), () => act('run'), { disabled: busy || host.running, 'aria-busy': host.running || busy ? 'true' : undefined, className: `gcd-btn gcd-iconBtn${host.running ? ' gcd-spin' : ''}` }) : null,
           host && !settings ? iconButton('settings', t('settings'), () => { setFailure(null); setSettings(true); }) : null,
           onClose ? iconButton('close', t('close'), onClose, { ref: closeButton }) : null),
         h('div', { className: 'gcd-body' },
-          error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' }, errorText(error, t)) : null,
-          !host ? (loadError ? null : h('p', { className: 'gcd-hint' }, t('loading')))
+          h(kit.Unreadable, { t, unreadable: host?.unreadable }),
+          error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' },
+            h('span', null, errorText(error, t)),
+            failure ? h('button', { type: 'button', className: 'gcd-bannerClose', 'aria-label': t('dismiss'), onClick: () => setFailure(null) }, '×') : null) : null,
+          !host ? (loadError ? h('div', { className: 'gcd-actions' }, h('button', { type: 'button', className: 'gcd-btn gcd-btnPrimary', disabled: busy, onClick: () => { void store.refresh(); } }, t('retry'))) : h('p', { className: 'gcd-hint', role: 'status' }, t('loading')))
             : settings ? h(Settings, { t, host, act, busy })
               : [
                 connected ? h('p', { key: 'status', className: 'gcd-hint', role: 'status' }, host.running ? t('running') : t('nextRun', { time: moment(host.nextRunAt) }))
                   : h(Setup, { key: 'setup', t, account: host.account, act, busy }),
-                connected || host.digests.length > 0 ? h(Digest, { key: 'digest', t, host, report: setFailure }) : null,
+                host.digests.length > 0 ? h(kit.Tabs, {
+                  key: 'tabs', id, label: t('tabs'), value: tab, onChange: setTab,
+                  items: [{ id: 'digests', label: t('tabDigests') }, { id: 'pending', label: t('tabPending'), count: host.pendingCount }],
+                }) : null,
+                connected || host.digests.length > 0 ? h('div', { key: 'view', className: 'gcd-stack', ...(host.digests.length > 0 ? kit.tabPanelProps(id, tab) : {}) },
+                  tab === 'pending' && host.digests.length > 0 ? h(Pending, { t, host, onDone }) : h(Digest, { t, host, report: setFailure, onDone })) : null,
               ]));
     }
 

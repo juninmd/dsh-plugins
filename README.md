@@ -41,17 +41,17 @@ Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1, on Linux.
 | [Pull requests](pr-dashboard/README.md) | Every open pull request of GitHub and GitLab, with CI and what is new |
 | [A2UI](a2ui-renderer/README.md) | Charts, tables, forms, and buttons that the agent draws inside the chat |
 | [Google Chat digest](google-chat-digest/README.md) | Your conversations by subject, three times a day, and what they ask of you |
-| [Connect MCP](mcp-connect/README.md) | Any MCP server from whatever its page gives you to paste |
-| [Agent Plugins](agent-plugins/README.md) | Plugins made for Claude Code, Codex, and Cursor, and repositories of skills |
+| [Connect MCP](mcp-connect/README.md) | Any MCP server, from a marketplace or from whatever its page gives you to paste |
+| [Agent Plugins](agent-plugins/README.md) | A marketplace of plugins made for Claude Code, Codex, and Cursor, and repositories of skills |
 | [MCP Client](mcp-client/README.md) | MCP `2026-07-28` with Tasks and MCP Apps |
 
 ### Tour
 
 | | |
 |---|---|
-| ![Three agents with avatar, style, and routines](.github/assets/grok-mode.png)<br/>**Grok mode.** Agents live in the sidebar, remember what you tell them, hand work to each other, and run routines, also the ones missed while the harness was closed. | ![A list of 74 pull requests with search, repository menu, and state buttons](.github/assets/pull-requests.png)<br/>**Pull requests.** GitHub, GitLab, and self-managed servers in one list, with CI, search, filters, and news since your last visit. |
-| ![The to-do list of the digests beside a chat](.github/assets/google-chat.png)<br/>**Google Chat digest.** Read-only access, one summary per subject, and one list with what is waiting for you. | ![The review of a repository with 57 plugins](.github/assets/agent-plugins.png)<br/>**Agent Plugins.** The review shows every command before anything runs. |
-| ![The box to paste a server and the catalog](.github/assets/connect-mcp.png)<br/>**Connect MCP.** Paste an address, a command, or the JSON of another app, or pick one from the catalog. | ![A chart and metrics drawn in the chat, in the dark theme](.github/assets/chat-dark.png)<br/>**A2UI.** The answer is an interface, and a click goes back to the agent. |
+| ![Three agents with avatar, style, and routines](.github/assets/grok-mode.png)<br/>**Grok mode.** Agents live in the sidebar, remember what you tell them, and hand work to each other. Routines run on a schedule, after another routine, or when the harness opens. | ![A list of 74 pull requests with search, repository menu, and state buttons](.github/assets/pull-requests.png)<br/>**Pull requests.** GitHub, GitLab, and self-managed servers in one list, with CI, search, filters, and news since your last visit. |
+| ![The to-do list of the digests beside a chat](.github/assets/google-chat.png)<br/>**Google Chat digest.** Read-only access, one summary per subject, and one list with what is waiting for you. | ![The marketplace with search, lists, and categories](.github/assets/agent-plugins.png)<br/>**Agent Plugins.** About 2,900 plugins from five public lists, and any list or repository you add. The review shows every command before anything runs. |
+| ![The marketplace of MCP servers](.github/assets/connect-mcp.png)<br/>**Connect MCP.** Pick a server from the marketplace, or paste an address, a command, or the JSON of another app. | ![A chart and metrics drawn in the chat, in the dark theme](.github/assets/chat-dark.png)<br/>**A2UI.** The answer is an interface, and a click goes back to the agent. |
 
 The screens are the real harness with sample data and a scripted model.
 

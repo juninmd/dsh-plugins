@@ -191,14 +191,22 @@ export function apply(ctx, config = {}) {
 
   async function testServer(body) {
     const server = await getServerOrThrow(body.id);
-    const { tools, cached } = await mcp.listTools(server);
+    const { tools, cached, incomplete = false } = await mcp.listTools(server);
     return {
       ok: true,
       server: publicServer(server),
       toolCount: tools.length,
       appToolCount: tools.filter((t) => Boolean(t.uiResourceUri)).length,
       cached,
+      incomplete,
     };
+  }
+
+  /** Aborts when the browser gives up on the request, so a cancelled tool does not keep the server busy. */
+  function signalOf(res) {
+    const gone = new AbortController();
+    res.once?.('close', () => { if (!res.writableEnded) gone.abort(); });
+    return gone.signal;
   }
 
   kit.route('/api/mcp/servers', {
@@ -213,7 +221,7 @@ export function apply(ctx, config = {}) {
 
   kit.route('/api/mcp/tools', { GET: ({ url }) => discoverTools(url.searchParams.get('serverId')) });
 
-  kit.route('/api/mcp/call', { POST: ({ body }) => runTool(body) });
+  kit.route('/api/mcp/call', { POST: ({ body, res }) => runTool(body, { signal: signalOf(res) }) });
 
   kit.route('/api/mcp/resources', {
     GET: async ({ url }) => {

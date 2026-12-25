@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
@@ -110,7 +110,7 @@ test('state route reads, mutates, validates, and enforces the connection fence',
   assert.equal(res.statusCode, 400);
 
   res = makeRes();
-  await handler(makeReq('POST', 'x'.repeat(300000)), res);
+  await handler(makeReq('POST', 'x'.repeat(1100000)), res);
   assert.equal(res.statusCode, 413);
 
   res = makeRes();
@@ -216,4 +216,16 @@ test('slash commands answer in the language the panel last used, and in English 
   assert.match(await reply('grok'), /^Modo Grok:/, 'a malformed header is ignored');
   await call('GET', STATE_PATH, undefined, { 'x-dsh-locale': 'en' });
   assert.equal(await reply('style', 'formal'), 'Style set to Formal.');
+});
+
+test('the panel learns where the unreadable agents and memories went', async () => {
+  const stateFile = join(mkdtempSync(join(tmpdir(), 'grok-host-')), 'state.json');
+  writeFileSync(stateFile, '{"memories": [');
+  const env = createHost();
+  apply(env.ctx, { stateFile });
+  await new Promise(setImmediate); // the first save happens right after the start
+  const { unreadable } = (await env.call('GET', STATE_PATH)).json();
+  assert.equal(unreadable.isSaving, true);
+  await env.call('POST', STATE_PATH, { action: 'set-mode', mode: 'fun' });
+  assert.equal(readFileSync(unreadable.file, 'utf8'), '{"memories": [');
 });

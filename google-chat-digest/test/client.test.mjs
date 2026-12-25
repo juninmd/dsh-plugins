@@ -10,9 +10,11 @@ const DIGEST = {
     sources: [{ conversation: 'Ana', direct: true, url: 'https://chat.google.com/dm/S' }],
   }],
 };
+const pendingItem = (over = {}) => ({ id: 'd1:0:0', text: 'aprovar', to: DIGEST.to, topic: 'Fila', emoji: '🚨', priority: 'high', sources: DIGEST.topics[0].sources, ...over });
 const hostState = (over = {}) => ({
   ok: true, account: { state: 'connected', clientId: 'x', signInUrl: null, error: null }, times: ['09:00', '13:00', '18:00'],
-  nextRunAt: '2026-12-24T18:00:00Z', coveredUntil: DIGEST.to, running: false, error: null, unread: true, digests: [{ id: 'd1', to: DIGEST.to, topicCount: 1 }], ...over,
+  nextRunAt: '2026-12-24T18:00:00Z', coveredUntil: DIGEST.to, running: false, error: null, unread: true, digests: [{ id: 'd1', to: DIGEST.to, topicCount: 1 }], pending: [pendingItem()], done: [], ...over,
+  pendingCount: (over.pending ?? [0]).length + (over.hidden ?? 0), doneIds: (over.done ?? []).map(({ id }) => id),
 });
 
 async function setup(t, state) {
@@ -88,4 +90,47 @@ test('a failed run is explained in the panel', async (t) => {
   const { client } = await setup(t, hostState({ error: { code: 'model_failed', message: 'no credit' } }));
   const [alert] = findAll(await client.renderPanel('pt'), (node) => node.props.role === 'alert');
   assert.equal(textOf([alert]), 'O modelo não respondeu: no credit');
+});
+
+const boxes = (tree) => findAll(tree, (node) => node.props.type === 'checkbox');
+
+test('the pending items of every digest are one list, and a tick tells the Host', async (t) => {
+  const { client, posts } = await setup(t, hostState({ unread: false, pending: [pendingItem(), pendingItem({ id: 'd0:2:1', text: 'enviar guia', priority: 'normal', topic: 'Checkout' })], done: [pendingItem({ id: 'd0:0:0', text: 'comprar bolo' })] }));
+  const tree = await client.renderPanel('pt');
+  const [, tab] = findAll(tree, (node) => node.props.role === 'tab');
+  assert.equal(textOf([tab]).replace(/\s+/g, ' '), 'Pendências 2');
+  tab.props.onClick();
+  const list = await client.renderPanel('pt');
+  const text = textOf(list);
+  for (const part of ['aprovar', '🚨 Fila', 'Pede atenção', 'enviar guia', 'Checkout', 'Direta: Ana', 'Feitas (1)', 'comprar bolo']) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /Deploy adiado/, 'the digest is on the other tab');
+  assert.deepEqual(boxes(list).map(({ props }) => props.checked), [false, false, true]);
+  boxes(list)[1].props.onChange({ target: { checked: true } });
+  boxes(list)[2].props.onChange({ target: { checked: false } });
+  assert.deepEqual(posts, [{ action: 'done', id: 'd0:2:1', isDone: true }, { action: 'done', id: 'd0:0:0', isDone: false }]);
+});
+
+test('a list longer than what came says so', async (t) => {
+  const { client } = await setup(t, hostState({ hidden: 40 }));
+  const [, tab] = findAll(await client.renderPanel('pt'), (node) => node.props.role === 'tab');
+  assert.match(textOf([tab]), /41/);
+  tab.props.onClick();
+  assert.match(textOf(await client.renderPanel('pt')), /Mostrando 1 de 41/);
+});
+
+test('a digest shows which of its items are done', async (t) => {
+  const open = await setup(t, hostState());
+  assert.deepEqual(boxes(await open.client.renderPanel('pt')).map(({ props }) => props.checked), [false]);
+  const done = await setup(t, hostState({ pending: [], done: [pendingItem()] }));
+  const tree = await done.client.renderPanel('pt');
+  assert.deepEqual(boxes(tree).map(({ props }) => props.checked), [true]);
+  findAll(tree, (node) => node.props.role === 'tab')[1].props.onClick();
+  assert.match(textOf(await done.client.renderPanel('pt')), /Nada pendente/);
+});
+
+test('a damaged file of digests is announced with its place', async (t) => {
+  const { client, press } = await setup(t, hostState({ unreadable: { file: '/data/digests.json.unreadable-1', original: 'digests.json' } }));
+  await press();
+  const [notice] = findAll(await client.renderSlot('shell.overlay', {}, 'pt'), (node) => node.props.role === 'alert');
+  assert.match(textOf([notice]), /Nada foi apagado.*\/data\/digests\.json\.unreadable-1/);
 });

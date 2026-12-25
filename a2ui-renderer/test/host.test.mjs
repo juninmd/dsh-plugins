@@ -72,3 +72,29 @@ test('surfaces come back after a restart, and a broken file only starts empty', 
   assert.deepEqual((await broken.host.call('GET', '/api/a2ui/surfaces')).json().surfaces, []);
   assert.equal(broken.host.warnings.length, 1);
 });
+
+test('two chats can use the same surface name, also after a restart', async () => {
+  const stateFile = join(mkdtempSync(join(tmpdir(), 'a2ui-chats-')), 'surfaces.json');
+  const start = () => {
+    const env = createHost();
+    const stops = [];
+    env.ctx.effect = (callback) => { stops.push(callback()); };
+    apply(env.ctx, { stateFile });
+    const draw = async (chat, messages) => JSON.parse(await env.tools.get('a2ui_render').execute({ messages }, { agent: { session: { id: chat } } }));
+    const texts = async () => Object.fromEntries((await env.call('GET', '/api/a2ui/surfaces')).json().surfaces.map(({ surfaceId, title, components }) => [surfaceId, `${title}: ${components[0]?.text}`]));
+    return { draw, texts, stop: () => stops.forEach((stop) => stop?.()) };
+  };
+  const board = (text) => [{ createSurface: { surfaceId: 'dashboard' } }, { updateComponents: { surfaceId: 'dashboard', components: [{ id: 'root', component: 'Text', text }] } }];
+  const first = start();
+  assert.deepEqual((await first.draw('A', board('sales'))).drawn, ['dashboard']);
+  assert.deepEqual((await first.draw('B', board('servers'))).drawn, ['dashboard-2']);
+  assert.deepEqual(await first.texts(), { dashboard: 'dashboard: sales', 'dashboard-2': 'dashboard: servers' });
+  first.stop();
+
+  const second = start();
+  assert.deepEqual((await second.draw('B', board('servers, again'))).drawn, ['dashboard-2'], 'chat B keeps its own');
+  assert.deepEqual((await second.draw('A', board('sales, again'))).drawn, ['dashboard']);
+  await second.draw('C', [{ deleteSurface: { surfaceId: 'dashboard' } }]);
+  assert.deepEqual(await second.texts(), { dashboard: 'dashboard: sales, again', 'dashboard-2': 'dashboard: servers, again' });
+  second.stop();
+});

@@ -13,7 +13,7 @@ Click an agent to open its profile:
 - **Chat** opens the agent's own session (created on first use, titled with its name, in your first workspace). **New chat** starts another one. Typing in **Message …** or clicking a **suggestion** sends it to that session and opens it.
 - The profile opens with a hero card tinted in the agent's color, an "online" presence dot, and the agent's mode and chats.
 - **Conversation** shows the agent's latest reply as a chat bubble, with **Listen** to hear it in the agent's voice, a rounded composer, and suggestion cards.
-- **Routines** run a prompt in the agent's chat at a local time. A routine repeats weekly on chosen weekdays, monthly on one day (short months use their last day), or once on a date and then pauses. Each one has an on/off switch, **Run now**, delete, and the result of its last run (running, done, or failed). The agent can also create and manage routines when you ask in the chat (`agent_routine_create`, `agent_routine_update`).
+- **Routines** run a prompt in the agent's chat at a local time. A routine repeats weekly on chosen weekdays, monthly on one day (short months use their last day), or once on a date and then pauses. A time missed while the harness was closed runs once when it opens again (the latest one, up to 7 days late; a one-time routine at any delay), and the agent knows it is late. Each one has an on/off switch, **Run now** (a test that leaves the schedule alone), edit, delete, and the result of its last run (running, done, or failed). The agent can also create and manage routines when you ask in the chat (`agent_routine_create`, `agent_routine_update`).
 - **Voice** picks one of the browser's speech-synthesis voices for the agent.
 - **Edit** changes the name, role, personality text, mode, response style, the model, and the avatar (10 colors, 6 faces, 4 shapes, drawn as SVG).
 
@@ -76,6 +76,22 @@ Version 1.3.0 brings the agents closer to xAI's Grok Bot ([how it works](https:/
 | Profile with its own memory and routine history | Who sees each memory |
 |---|---|
 | ![Profile](../docs/evidence/grok-mode/profile-memory-pt.png) | ![Memory](../docs/evidence/grok-mode/memory-owner-pt.png) |
+
+### Pictures and event routines (1.6.0)
+
+- **Your own picture as the avatar.** In **Edit**, **Use a photo** takes a PNG, JPEG, WebP, or GIF. The panel crops the middle square and shrinks it to a small WebP (at most 24,000 characters as a data URL), so it lives in the state file and never leaves the computer. The shape sets its corners. The picture shows in the sidebar, the profile, the chat header, and in notifications, and it breathes while the agent works. **Remove photo** goes back to the drawn face. Exported profiles carry the picture.
+- **Routines that start on an event.** Besides weekly, monthly, and once, a routine can repeat **when something happens**:
+  - **after another routine ends** (when it is done, when it fails, or either way). The new run gets the other agent's last reply, so "when Radar's research is done, Mika sums it up in 3 lines" works across agents. A routine cannot follow itself, directly or through others, and at most 10 runs can start each other every 10 minutes;
+  - **when the harness opens**, once a day, for a greeting or a "what was left from yesterday".
+  In the chat, `agent_routine_create` takes `on: "after-routine"` with `afterAgent` and `afterRoutine` (title or id), or `on: "startup"`.
+
+| Your own picture | A routine that follows Radar's |
+|---|---|
+| ![Picture](../docs/evidence/grok-mode/photo-edit-pt.png) | ![Event routine](../docs/evidence/grok-mode/event-routine-form-pt.png) |
+
+| Mika starts as soon as Radar is done, with its reply | Routines after another one and on opening |
+|---|---|
+| ![Chain](../docs/evidence/grok-mode/event-routine-chain-pt.png) | ![Startup](../docs/evidence/grok-mode/event-routine-startup-pt.png) |
 
 ## Bot settings, import and export
 
@@ -165,7 +181,7 @@ Changes apply to every session from the next model step. A running session recei
 | `agent_delete` | Delete an agent. Requires `confirm: true`, which the model sets only when the user asked. |
 | `agent_export` | Return profiles as portable JSON, for all agents or the ones named. |
 | `agent_import` | Import profiles from JSON (rename, replace, or skip on name conflicts); routines arrive paused. |
-| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt; weekly on weekdays, monthly on a day, or once on a date) to the agent of this chat or to a named one. |
+| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt; weekly on weekdays, monthly on a day, once on a date, or on an event: after another routine or when the harness opens) to the agent of this chat or to a named one. |
 | `agent_routine_update` | Pause, resume, run now, edit, or delete a routine by title or id. |
 | `agent_message` | Hand a task to a teammate agent, queued in its own chat (8 hand-offs every 10 minutes at most). |
 
@@ -185,9 +201,9 @@ Commands register only where the composition mounts `@deepseek-ai/dsh-commands` 
 
 ## Storage and privacy
 
-State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
+State lives in `$DSH_HOME/data/grok-mode/state.json` (default `~/.dsh/data/grok-mode/state.json`), written atomically with `0600` permissions inside a `0700` directory. A file that cannot be read (a disk error, a slip in a manual edit) is renamed to `state.json.unreadable-<time>` instead of being replaced, and the panel says where it is until you repair or delete that file. Nothing leaves the machine except what the model sees in its prompt. Set `stateFile` in the plugin config to move it. The `memory_remember` tool tells the model never to store secrets. At most 200 memories are kept; the least recently updated one is dropped first.
 
-Agents, groups, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, once per day each) and sends the prompt through the harness's session controller. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
+Agents, groups, routines, session bindings, and last-message previews live in the same file. Routines run while the harness is running: a 30-second timer checks for due routines (local time, one run per scheduled time) and sends the prompt through the harness's session controller; one that cannot start is tried 3 times, 10 minutes apart. Set `agentCwd` in the plugin config to put agent chats in a specific directory instead of the first workspace.
 
 HTTP route: `GET`/`POST /api/grok-mode/state` with `auth: 'required'`, so only authenticated owner connections reach it.
 

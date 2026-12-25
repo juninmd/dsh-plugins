@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { serverName } from '../components.js';
-import { parseSource } from '../sources.js';
+import { parseRepository, parseSource } from '../sources.js';
 import { commit, nodeHook, schema, serveRepositories, skill, start, temp, writeFiles, writePlugin } from './support.mjs';
 
 const remote = { type: 'streamable-http', url: 'https://mcp.example/mcp' };
@@ -14,6 +14,7 @@ test('sources: accepts what people copy and refuses the rest', () => {
   assert.deepEqual(parseSource('https://github.com/a/b/tree/main/plugins/x/'), { kind: 'git', url: 'https://github.com/a/b', ref: 'main', path: 'plugins/x' });
   assert.throws(() => parseSource('https://me:token@git.example/a'), { code: 'source_has_password' });
   assert.throws(() => parseSource('/no/such/folder'), { code: 'folder_missing' });
+  assert.throws(() => parseRepository(temp()), { code: 'invalid_source' }, 'an address from a list never reaches a folder of this computer');
   for (const text of ['', 'http://git.example/a', 'ext::sh -c id', 'file:///etc', 'git@github.com:a/b', '--upload-pack=x', 'a/b#--upload-pack=x', './relative',
     'a/b#%E0%A4%A', 'https://github.com/a/b/tree/%E0%A4%A', 'https://github.com/a/b/tree/main/%E0%A4%A']) {
     assert.throws(() => parseSource(text), { code: 'invalid_source' }, text);
@@ -217,4 +218,37 @@ test('server names fit the harness and stay apart', () => {
   const long = [serverName('codebase-documentor-for-aws', 'awsknowledge'), serverName('codebase-documentor-for-aws', 'awsiac'), serverName('a', 'é'), serverName('a', 'ü')];
   assert.equal(new Set(long).size, 4);
   for (const name of long) assert.match(name, /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/);
+});
+
+test('a damaged list of plugins does not stop the others in the harness, and installing keeps the old file', async () => {
+  const stateFile = join(temp(), 'plugins.json');
+  writeFileSync(stateFile, '{"version":1,"plugins":[{"name":"old"}');
+  const app = start({ stateFile });
+  const state = async () => (await app.host.call('GET', '/api/agent-plugins/packages')).json();
+  const { plugins, unreadable } = await state();
+  assert.deepEqual([plugins, unreadable], [[], { file: stateFile, original: 'plugins.json' }]);
+  assert.equal((await app.install(writePlugin())).ok, true);
+  assert.match(readFileSync((await state()).unreadable.file, 'utf8'), /"old"/);
+  assert.equal((await start({ stateFile }).list())[0].name, 'demo');
+});
+
+test('a list with one broken entry counts as damaged', async () => {
+  for (const entry of ['null', '{"name":"x"}', '{"name":"x","source":{"kind":"git"}}']) {
+    const stateFile = join(temp(), 'plugins.json');
+    writeFileSync(stateFile, `{"version":1,"plugins":[${entry}]}`);
+    const { plugins, unreadable } = (await start({ stateFile }).host.call('GET', '/api/agent-plugins/packages')).json();
+    assert.deepEqual([plugins, unreadable?.file], [[], stateFile], entry);
+  }
+});
+
+test('a plugin the damaged list may have keeps its files until the user decides', async () => {
+  const stateFile = join(temp(), 'plugins.json');
+  const home = dirname(stateFile);
+  writeFileSync(stateFile, '{');
+  writeFiles(home, { 'packages/demo/mine.txt': 'mine', 'plugin-data/other/notes.txt': 'mine' });
+  const app = start({ stateFile });
+  for (const name of ['demo', 'other']) assert.equal((await app.install(writePlugin({ manifest: { name } }))).error.code, 'name_kept');
+  assert.equal(readFileSync(join(home, 'packages/demo/mine.txt'), 'utf8'), 'mine');
+  rmSync(stateFile);
+  assert.equal((await app.install(writePlugin())).unreadable, null, 'deleting the damaged list frees the name');
 });

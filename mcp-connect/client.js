@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
     const DRAFTS_API = '/api/mcp-connect/drafts';
     const BUSY_POLL_MS = 2000;
     const IDLE_POLL_MS = 15000;
+    const SEARCH_DELAY_MS = 350;
+    const MIN_OFFICIAL_QUERY = 3;
     const STATE = {
       connected: { key: 'stateConnected', tone: 'success' },
       connecting: { key: 'stateConnecting', moving: true },
@@ -48,6 +50,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -66,6 +70,8 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -121,11 +127,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -133,6 +142,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -145,10 +157,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -195,7 +209,12 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
+      }
+
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -222,7 +241,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -232,7 +251,7 @@ window.__ModuleLoader__.load({
       subtitle: 'The tools of each connected server are available to every agent, in any chat.',
       pasteLabel: 'Paste what the server\'s page gives you',
       pastePlaceholder: 'https://mcp.example.com/mcp\nnpx -y @company/mcp-server\nclaude mcp add …\n{ "mcpServers": { … } }',
-      pasteHint: 'An address, a command, or a JSON configuration. Keys and tokens go to the harness credential store.',
+      pasteHint: 'An address, a command, or a JSON configuration (Ctrl+Enter to connect). Keys and tokens go to the harness credential store.',
       connect: 'Connect',
       connecting: 'Connecting…',
       importApps: 'Import from my apps',
@@ -252,22 +271,33 @@ window.__ModuleLoader__.load({
       runConnect: 'Run and connect',
       runWarning: 'This command will run on this computer, outside the sandbox, with your permissions. Continue only if you trust where it came from.',
       insecure: 'This address uses http without encryption: the token can be read on the network.',
-      yourServers: 'Your servers',
-      noServers: 'No server connected yet. Paste one above or pick one from the catalog.',
-      catalog: 'Catalog',
-      searchTitle: 'Search the MCP Registry',
-      searchLabel: 'Name of a service or tool',
-      searchHint: 'The official public list, with thousands of servers. Anyone can publish there: check who published it and what will run before you connect. Your search is sent to registry.modelcontextprotocol.io.',
-      search: 'Search',
-      searching: 'Searching…',
+      tabs: 'Sections of MCP Connect',
+      tabServers: 'Your servers',
+      tabMarket: 'Marketplace',
+      openMarket: 'Open the marketplace',
+      recommended: 'Checked by us',
+      marketTitle: 'All servers',
+      marketSearch: 'Search servers',
+      marketSource: 'Registry',
+      marketGithub: 'Popular (GitHub)',
+      marketOfficial: 'All (official MCP Registry)',
+      marketGithubHint: 'Servers of GitHub\'s MCP Registry, the most starred first. Check who published one and what will run before you connect. Your search is sent to api.mcp.github.com.',
+      marketOfficialHint: 'The official public list, with thousands of servers, searched by name. Anyone can publish there: check who published it and what will run before you connect. Your search is sent to registry.modelcontextprotocol.io.',
+      marketLoading: 'Loading servers…',
+      marketMore: 'Show more',
+      marketType: 'Type at least 3 letters to search this registry.',
+      marketStars: '{n} stars on GitHub',
+      retry: 'Retry',
+      noServers: 'No server connected yet. Pick one in the marketplace, or paste one above.',
       searchNone: 'No server with this name can be connected here.',
-      searchCount: '{n} result(s)',
+      searchCount: '{n} results',
+      searchCountOne: '1 result',
       kindRemote: 'Remote',
       kindNpm: 'Runs here (Node.js)',
       kindPypi: 'Runs here (uv)',
       kindOci: 'Runs here (Docker)',
       errorShortQuery: 'Type at least 3 letters.',
-      errorRegistryUnavailable: 'The MCP Registry did not answer. Try again in a moment.',
+      errorRegistryUnavailable: 'The registry did not answer. Try again in a moment.',
       aboutGithub: 'Repositories, issues, and pull requests. Needs a personal access token.',
       aboutNotion: 'Search, read, and write pages.',
       aboutLinear: 'Issues, projects, and cycles.',
@@ -292,7 +322,8 @@ window.__ModuleLoader__.load({
       stateNeedsValues: 'Value missing',
       stateFailed: 'Failed',
       stateDisabled: 'Off',
-      toolCount: '{n} tool(s)',
+      toolCount: '{n} tools',
+      toolCountOne: '1 tool',
       signIn: 'Sign in',
       signingIn: 'Opening…',
       openSignIn: 'Open the sign-in page',
@@ -340,7 +371,7 @@ window.__ModuleLoader__.load({
       subtitle: 'As ferramentas de cada servidor conectado ficam disponíveis para todos os agentes, em qualquer conversa.',
       pasteLabel: 'Cole o que a página do servidor oferece',
       pastePlaceholder: 'https://mcp.exemplo.com/mcp\nnpx -y @empresa/mcp-server\nclaude mcp add …\n{ "mcpServers": { … } }',
-      pasteHint: 'Um endereço, um comando ou uma configuração JSON. Chaves e tokens vão para o cofre de credenciais do harness.',
+      pasteHint: 'Um endereço, um comando ou uma configuração JSON (Ctrl+Enter para conectar). Chaves e tokens vão para o cofre de credenciais do harness.',
       connect: 'Conectar',
       connecting: 'Conectando…',
       importApps: 'Importar dos meus apps',
@@ -360,22 +391,33 @@ window.__ModuleLoader__.load({
       runConnect: 'Executar e conectar',
       runWarning: 'Este comando vai rodar neste computador, fora do sandbox, com as suas permissões. Continue só se confiar na origem dele.',
       insecure: 'Este endereço usa http sem criptografia: o token pode ser lido na rede.',
-      yourServers: 'Seus servidores',
-      noServers: 'Nenhum servidor conectado ainda. Cole um acima ou escolha no catálogo.',
-      catalog: 'Catálogo',
-      searchTitle: 'Buscar no Registro MCP',
-      searchLabel: 'Nome de um serviço ou ferramenta',
-      searchHint: 'A lista pública oficial, com milhares de servidores. Qualquer pessoa pode publicar nela: confira quem publicou e o que vai rodar antes de conectar. A sua busca é enviada para registry.modelcontextprotocol.io.',
-      search: 'Buscar',
-      searching: 'Buscando…',
+      tabs: 'Seções de Conectar MCP',
+      tabServers: 'Seus servidores',
+      tabMarket: 'Marketplace',
+      openMarket: 'Abrir o marketplace',
+      recommended: 'Conferidos por nós',
+      marketTitle: 'Todos os servidores',
+      marketSearch: 'Buscar servidores',
+      marketSource: 'Registro',
+      marketGithub: 'Populares (GitHub)',
+      marketOfficial: 'Todos (Registro MCP oficial)',
+      marketGithubHint: 'Servidores do Registro MCP do GitHub, os com mais estrelas primeiro. Confira quem publicou e o que vai rodar antes de conectar. A sua busca é enviada para api.mcp.github.com.',
+      marketOfficialHint: 'A lista pública oficial, com milhares de servidores, buscada por nome. Qualquer pessoa pode publicar nela: confira quem publicou e o que vai rodar antes de conectar. A sua busca é enviada para registry.modelcontextprotocol.io.',
+      marketLoading: 'Carregando servidores…',
+      marketMore: 'Mostrar mais',
+      marketType: 'Digite pelo menos 3 letras para buscar neste registro.',
+      marketStars: '{n} estrelas no GitHub',
+      retry: 'Tentar novamente',
+      noServers: 'Nenhum servidor conectado ainda. Escolha um no marketplace ou cole um acima.',
       searchNone: 'Nenhum servidor com este nome pode ser conectado aqui.',
-      searchCount: '{n} resultado(s)',
+      searchCount: '{n} resultados',
+      searchCountOne: '1 resultado',
       kindRemote: 'Remoto',
       kindNpm: 'Roda aqui (Node.js)',
       kindPypi: 'Roda aqui (uv)',
       kindOci: 'Roda aqui (Docker)',
       errorShortQuery: 'Digite pelo menos 3 letras.',
-      errorRegistryUnavailable: 'O Registro MCP não respondeu. Tente de novo em instantes.',
+      errorRegistryUnavailable: 'O registro não respondeu. Tente de novo em instantes.',
       aboutGithub: 'Repositórios, issues e pull requests. Precisa de um token de acesso pessoal.',
       aboutNotion: 'Busca, leitura e escrita de páginas.',
       aboutLinear: 'Issues, projetos e ciclos.',
@@ -400,7 +442,8 @@ window.__ModuleLoader__.load({
       stateNeedsValues: 'Falta um valor',
       stateFailed: 'Falhou',
       stateDisabled: 'Desligado',
-      toolCount: '{n} ferramenta(s)',
+      toolCount: '{n} ferramentas',
+      toolCountOne: '1 ferramenta',
       signIn: 'Entrar',
       signingIn: 'Abrindo…',
       openSignIn: 'Abrir a página de login',
@@ -450,12 +493,14 @@ window.__ModuleLoader__.load({
 
     const STYLES = `${kitStyles('mcc')}
 .mcc-section { margin: 28px 0 12px; font-size: 15px; line-height: 22px; font-weight: 500; }
+.mcc-first { margin-top: 0; }
+.mcc-drafts:not(:empty) { margin-bottom: 28px; }
 .mcc-target { font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
-.mcc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.mcc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
 .mcc-grid > .mcc-card { justify-content: space-between; }
 .mcc-banner { position: sticky; top: 8px; z-index: 1; }
-.mcc-search { flex: 1 1 200px; width: auto; min-width: 0; }
-.mcc-found { margin: 12px 0; }
+.mcc-search { flex: 1 1 260px; width: auto; min-width: 0; }
+.mcc-select { flex: 0 1 240px; }
 .mcc-results { margin: 0; padding: 0; list-style: none; }
 .mcc-warn { color: var(--dsw-alias-state-warn-primary); }
 .mcc-error { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
@@ -468,6 +513,8 @@ window.__ModuleLoader__.load({
       return kit.glyph(size || 16, h('g', { stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
         h('path', { d: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4' })));
     }
+
+    const shortNumber = (n) => (n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`);
 
     const Field = ({ label, hint, children }) => h('label', { className: 'mcc-field' },
       h('span', { className: 'mcc-label' }, label), children, hint ? h('span', { className: 'mcc-hint' }, hint) : null);
@@ -530,15 +577,85 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'mcc-btn', disabled: busy, onClick: onCancel }, t('cancel'))));
     }
 
+    /** The registries, browsed or searched. `renderItem` draws one result; nothing here connects. */
+    function Market({ t, renderItem }) {
+      const [filters, setFilters] = useState({ query: '', registry: 'github' });
+      const [page, setPage] = useState(null);
+      const [error, setError] = useState('');
+      const [attempt, setAttempt] = useState(0);
+      const [isLoading, setIsLoading] = useState(false);
+      const latest = useRef(null);
+      const isGithub = filters.registry === 'github';
+      const isShort = !isGithub && filters.query.trim().length < MIN_OFFICIAL_QUERY;
+
+      /** Only the last request may change the list. */
+      async function load(cursor) {
+        latest.current?.abort();
+        const request = new AbortController();
+        latest.current = request;
+        setIsLoading(true);
+        setError('');
+        try {
+          const found = await requestJson(DRAFTS_API, { body: { action: isGithub ? 'browse' : 'search', query: filters.query, ...(cursor ? { cursor } : {}) }, signal: request.signal });
+          if (request.signal.aborted) return;
+          setPage((current) => {
+            const known = cursor && current ? current.results : [];
+            return { registry: filters.registry, next: found.next, results: [...known, ...found.results.filter((item) => !known.some(({ id }) => id === item.id))] };
+          });
+        } catch (failure) {
+          if (!request.signal.aborted) setError(kit.errorText(failure, t));
+        } finally {
+          if (!request.signal.aborted) setIsLoading(false);
+        }
+      }
+      useEffect(() => {
+        latest.current?.abort();
+        setPage((current) => (isShort || current?.registry !== filters.registry ? null : current));
+        if (isShort) {
+          setIsLoading(false);
+          setError('');
+          return undefined;
+        }
+        const timer = setTimeout(() => { void load(); }, page ? SEARCH_DELAY_MS : 0);
+        return () => { clearTimeout(timer); latest.current?.abort(); };
+      }, [filters, attempt]);
+
+      const count = page?.results.length;
+      const status = isShort ? t('marketType') : isLoading || (!page && !error) ? t('marketLoading') : !page || page.next ? '' : count === 0 ? t('searchNone') : t(count === 1 ? 'searchCountOne' : 'searchCount', { n: count });
+      return h('div', { className: 'mcc-stack' },
+        h('div', { role: 'search', className: 'mcc-line' },
+          h('input', {
+            type: 'search', className: 'mcc-input mcc-search', value: filters.query, spellCheck: false, autoComplete: 'off', maxLength: 100,
+            placeholder: t('marketSearch'), 'aria-label': t('marketSearch'), onChange: (event) => setFilters({ ...filters, query: event.target.value }),
+          }),
+          h('select', { className: 'mcc-input mcc-select', 'aria-label': t('marketSource'), value: filters.registry, onChange: (event) => setFilters({ ...filters, registry: event.target.value }) },
+            h('option', { value: 'github' }, t('marketGithub')), h('option', { value: 'official' }, t('marketOfficial')))),
+        h('p', { className: 'mcc-hint' }, t(isGithub ? 'marketGithubHint' : 'marketOfficialHint')),
+        error ? h('div', { className: 'mcc-line' }, h('p', { className: 'mcc-error', role: 'alert' }, error),
+          h('button', { type: 'button', className: 'mcc-btn', onClick: () => setAttempt((n) => n + 1) }, t('retry'))) : null,
+        h('p', { className: 'mcc-hint', role: 'status' }, status),
+        page ? h('ul', { className: 'mcc-grid mcc-results' }, page.results.map((item) => renderItem({ ...item, registry: page.registry }))) : null,
+        page?.next ? h('div', null, h('button', { type: 'button', className: 'mcc-btn', disabled: isLoading, onClick: () => { void load(page.next); } }, isLoading ? t('marketLoading') : t('marketMore'))) : null);
+    }
+
     function Panel({ t }) {
       const id = useId();
+      const [tab, setTab] = useState('servers');
+      const marketPanel = useRef(null);
+      const [isMarketDue, setIsMarketDue] = useState(false);
+      // The button that opens the marketplace goes away with its tab, so the keyboard moves along.
+      const openMarket = () => { setTab('market'); setIsMarketDue(true); };
+      useEffect(() => {
+        if (!isMarketDue) return;
+        setIsMarketDue(false);
+        marketPanel.current?.focus();
+      }, [isMarketDue]);
       const [servers, setServers] = useState([]);
       const [catalog, setCatalog] = useState([]);
+      const [unreadable, setUnreadable] = useState(null);
       const [text, setText] = useState('');
       const [drafts, setDrafts] = useState([]);
       const [apps, setApps] = useState(null);
-      const [query, setQuery] = useState('');
-      const [results, setResults] = useState(null);
       const [editing, setEditing] = useState('');
       const [confirming, setConfirming] = useState('');
       const [busy, setBusy] = useState('');
@@ -546,7 +663,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const reviewTitle = useRef(null);
       const [isReviewDue, setIsReviewDue] = useState(false);
-      // The review opens far above the results, so take the user, and the keyboard, there.
+      // The review opens above the results, so take the user, and the keyboard, there.
       useEffect(() => {
         if (!isReviewDue || !reviewTitle.current) return;
         setIsReviewDue(false);
@@ -558,6 +675,7 @@ window.__ModuleLoader__.load({
         const state = await requestJson(SERVERS_API);
         setServers(state.servers);
         setCatalog(state.catalog);
+        setUnreadable(state.unreadable);
       }
 
       /** Run one request; `key` names the control that shows progress. */
@@ -597,11 +715,13 @@ window.__ModuleLoader__.load({
         if (result.draft) {
           const { draft } = result;
           setDrafts((list) => (list.some((item) => item.id === draft.id) ? list.map((item) => (item.id === draft.id ? draft : item)) : [draft, ...list]));
+          setIsReviewDue(true);
           setNotice(t('needsToken'));
           return;
         }
         discard(request.draftId);
         await refresh();
+        setTab('servers');
         if (result.server.oauth) await signIn(result.server);
       }
 
@@ -613,10 +733,12 @@ window.__ModuleLoader__.load({
             await connect({ draftId: first.id });
           } catch (failure) {
             setDrafts((list) => [first, ...list]);
+            setIsReviewDue(true);
             throw failure;
           }
         } else {
           setDrafts((list) => [...found, ...list]);
+          setIsReviewDue(true);
         }
       }
 
@@ -630,11 +752,13 @@ window.__ModuleLoader__.load({
         await open(found);
         if (skipped.length > 0) setNotice(t('importSkipped', { names: skipped.join(', ') }));
       });
-      const pick = (item) => run(`catalog:${item.id}`, async () => open((await post(DRAFTS_API, { action: 'catalog', id: item.id })).drafts));
-      const search = () => run('search', async () => setResults((await post(DRAFTS_API, { action: 'search', query })).results));
+      const pick = (item) => run(`catalog:${item.id}`, async () => {
+        const { drafts: found } = await post(DRAFTS_API, { action: 'catalog', id: item.id });
+        await open(found);
+      });
       /** Always reviewed first: unlike the catalog, nobody here checked these. */
       const pickFound = (item) => run(`registry:${item.id}`, async () => {
-        const { drafts: found } = await post(DRAFTS_API, { action: 'registry', id: item.id, version: item.version });
+        const { drafts: found } = await post(DRAFTS_API, { action: 'registry', registry: item.registry, id: item.id, version: item.version });
         setDrafts((list) => [...found, ...list]);
         setIsReviewDue(true);
       });
@@ -661,20 +785,27 @@ window.__ModuleLoader__.load({
 
       function serverActions(server) {
         if (confirming === server.name) {
-          return h('div', { className: 'mcc-actions', role: 'group' },
-            h('span', { className: 'mcc-hint' }, t('confirmRemove', { name: server.title })),
-            button(t('confirmYes'), () => change(server, 'remove'), { variant: ' mcc-btnDanger' }),
-            button(t('cancel'), () => setConfirming('')));
+          const confirmText = t('confirmRemove', { name: server.title });
+          return h('div', {
+            className: 'mcc-actions',
+            role: 'group',
+            'aria-label': confirmText,
+            onKeyDown: (event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); setConfirming(''); } },
+          },
+          h('span', { className: 'mcc-hint' }, confirmText),
+          button(t('confirmYes'), () => change(server, 'remove'), { variant: ' mcc-btnDanger', 'aria-label': `${t('confirmYes')}: ${server.title}` }),
+          button(t('cancel'), () => setConfirming(''), { autoFocus: true }));
         }
         const signing = busy === `signin:${server.name}`;
         const canSignIn = server.state === 'needs_signin';
+        const action = (label, onClick, opts) => button(label, onClick, { 'aria-label': `${label}: ${server.title}`, ...opts });
         return h('div', { className: 'mcc-actions' },
-          canSignIn ? button(signing ? t('signingIn') : t('signIn'), () => run(`signin:${server.name}`, () => signIn(server)), { variant: ' mcc-btnPrimary' }) : null,
-          ['failed', 'retrying', 'needs_values'].includes(server.state) ? button(t('reconnect'), () => change(server, 'reconnect')) : null,
+          canSignIn ? action(signing ? t('signingIn') : t('signIn'), () => run(`signin:${server.name}`, () => signIn(server)), { variant: ' mcc-btnPrimary' }) : null,
+          ['failed', 'retrying', 'needs_values'].includes(server.state) ? action(t('reconnect'), () => change(server, 'reconnect')) : null,
           server.fields.some((field) => field.saved || server.state !== 'connected') && server.state !== 'disabled'
-            ? button(server.fields.some((field) => field.saved) ? t('changeValues') : t('useToken'), () => setEditing(server.name)) : null,
-          button(server.enabled ? t('turnOff') : t('turnOn'), () => change(server, 'enable', { enabled: !server.enabled })),
-          button(t('remove'), () => setConfirming(server.name), { variant: ' mcc-btnDanger' }));
+            ? action(server.fields.some((field) => field.saved) ? t('changeValues') : t('useToken'), () => setEditing(server.name)) : null,
+          action(server.enabled ? t('turnOff') : t('turnOn'), () => change(server, 'enable', { enabled: !server.enabled })),
+          action(t('remove'), () => setConfirming(server.name), { variant: ' mcc-btnDanger' }));
       }
 
       function renderServer(server) {
@@ -685,14 +816,14 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcc-line' },
               h('strong', null, server.title),
               h('span', { className: 'mcc-badge', 'data-tone': state.tone }, t(state.key)),
-              server.toolCount === undefined ? null : h('span', { className: 'mcc-hint' }, t('toolCount', { n: server.toolCount }))),
+              server.toolCount === undefined ? null : h('span', { className: 'mcc-hint' }, t(server.toolCount === 1 ? 'toolCountOne' : 'toolCount', { n: server.toolCount }))),
             serverActions(server)),
           h('div', { className: 'mcc-target' }, server.target),
           server.insecure ? h('p', { className: 'mcc-hint mcc-warn' }, t('insecure')) : null,
-          attempt && attempt.failed ? h('p', { className: 'mcc-error' }, t('signInFailed')) : null,
+          attempt && attempt.failed ? h('p', { className: 'mcc-error', role: 'alert' }, t('signInFailed')) : null,
           attempt && isSignInUrl(attempt.url)
             ? h('div', { className: 'mcc-line' },
-              h('span', { className: 'mcc-hint' }, t('signInWaiting')),
+              h('span', { className: 'mcc-hint', role: 'status' }, t('signInWaiting')),
               h('a', { className: 'mcc-btn mcc-link', href: attempt.url, target: '_blank', rel: 'noopener noreferrer' }, t('openSignIn')))
             : null,
           server.error ? h('p', { className: 'mcc-error' }, kit.errorText(server.error, t)) : null,
@@ -718,6 +849,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'mcc-stack' },
             h('div', { className: 'mcc-line mcc-spread' }, h('strong', null, item.title), h('span', { className: 'mcc-badge' }, t(`kind${pascal(item.kind)}`))),
             h('div', { className: 'mcc-target' }, `${item.id} ${item.version}`),
+            item.stars === undefined ? null : h('span', { className: 'mcc-hint', title: t('marketStars', { n: item.stars }), 'aria-label': t('marketStars', { n: item.stars }), role: 'img' }, `★ ${shortNumber(item.stars)}`),
             h('p', { className: 'mcc-hint' }, item.about)),
           h('div', null, button(added ? t('added') : t('review'), () => pickFound(item), { disabled: added, 'aria-label': `${added ? t('added') : t('review')}: ${item.title}, ${item.id}` })));
       }
@@ -740,51 +872,50 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mcc-headMain' },
               h('h1', { className: 'mcc-title' }, t('title')),
               h('p', { className: 'mcc-sub' }, t('subtitle')))),
-          notice ? h('p', { className: 'mcc-banner', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'mcc-banner mcc-bannerError', role: 'alert' }, error) : null,
-          h('form', { className: 'mcc-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void paste(); } },
-            h('label', { className: 'mcc-label', htmlFor: `${id}-paste` }, t('pasteLabel')),
-            h('textarea', {
-              id: `${id}-paste`,
-              className: 'mcc-input mcc-textarea',
-              spellCheck: false,
-              rows: 4,
-              value: text,
-              'aria-describedby': `${id}-hint`,
-              placeholder: t('pastePlaceholder'),
-              onChange: (event) => setText(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || working || text.trim() === '') return;
-                event.preventDefault();
-                void paste();
-              },
-            }),
-            h('p', { id: `${id}-hint`, className: 'mcc-hint' }, t('pasteHint')),
-            h('div', { className: 'mcc-actions' },
-              h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || text.trim() === '' }, busy === 'paste' ? t('connecting') : t('connect')),
-              button(busy === 'scan' ? t('importing') : t('importApps'), scan))),
-          drafts.length > 0 ? h('h2', { ref: reviewTitle, tabIndex: -1, className: 'mcc-section' }, t('reviewTitle')) : null,
-          h('div', { className: 'mcc-stack' }, drafts.map((draft) => h(DraftForm, {
+          h(kit.Unreadable, { t, unreadable }),
+          notice ? h('p', { className: 'mcc-banner mcc-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'mcc-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'mcc-banner mcc-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'mcc-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
+          drafts.length > 0 ? h('h2', { ref: reviewTitle, tabIndex: -1, className: 'mcc-section mcc-first' }, t('reviewTitle')) : null,
+          h('div', { className: 'mcc-stack mcc-drafts' }, drafts.map((draft) => h(DraftForm, {
             key: draft.id, t, draft, busy: working, onConnect: (request) => run(`draft:${draft.id}`, () => connect(request)), onDiscard: () => discard(draft.id),
           }))),
-          apps ? h('h2', { className: 'mcc-section' }, t('importTitle')) : null,
-          apps ? h('div', { className: 'mcc-stack' }, apps.length === 0 ? h('div', { className: 'mcc-empty' }, t('importNone')) : apps.map(renderApp)) : null,
-          h('h2', { className: 'mcc-section' }, t('yourServers')),
-          h('div', { className: 'mcc-stack' }, servers.length === 0 ? h('div', { className: 'mcc-empty' }, t('noServers')) : servers.map(renderServer)),
-          h('h2', { className: 'mcc-section' }, t('catalog')),
-          h('div', { className: 'mcc-grid' }, catalog.map(renderCatalog)),
-          h('h2', { className: 'mcc-section' }, t('searchTitle')),
-          h('form', { role: 'search', className: 'mcc-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void search(); } },
-            h('label', { className: 'mcc-label', htmlFor: `${id}-search` }, t('searchLabel')),
-            h('div', { className: 'mcc-line' },
-              h('input', {
-                id: `${id}-search`, type: 'search', className: 'mcc-input mcc-search', value: query, spellCheck: false, autoComplete: 'off',
-                'aria-describedby': `${id}-searchHint`, placeholder: 'postgres', onChange: (event) => setQuery(event.target.value),
+          h(kit.Tabs, {
+            id, label: t('tabs'), value: tab, onChange: setTab,
+            items: [{ id: 'servers', label: t('tabServers'), count: servers.length }, { id: 'market', label: t('tabMarket') }],
+          }),
+          tab === 'market' ? h('div', { ...kit.tabPanelProps(id, 'market'), ref: marketPanel },
+            h('h2', { className: 'mcc-section mcc-first' }, t('recommended')),
+            h('div', { className: 'mcc-grid' }, catalog.map(renderCatalog)),
+            h('h2', { className: 'mcc-section' }, t('marketTitle')),
+            h(Market, { t, renderItem: renderFound })) : h('div', { ...kit.tabPanelProps(id, 'servers'), className: 'mcc-stack' },
+            h('form', { className: 'mcc-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void paste(); } },
+              h('label', { className: 'mcc-label', htmlFor: `${id}-paste` }, t('pasteLabel')),
+              h('textarea', {
+                id: `${id}-paste`,
+                className: 'mcc-input mcc-textarea',
+                spellCheck: false,
+                rows: 4,
+                value: text,
+                'aria-describedby': `${id}-hint`,
+                placeholder: t('pastePlaceholder'),
+                onChange: (event) => setText(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || working || text.trim() === '') return;
+                  event.preventDefault();
+                  void paste();
+                },
               }),
-              h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || query.trim().length < 3 }, busy === 'search' ? t('searching') : t('search'))),
-            h('p', { id: `${id}-searchHint`, className: 'mcc-hint' }, t('searchHint'))),
-          h('p', { className: 'mcc-hint mcc-found', role: 'status' }, results === null ? '' : results.length === 0 ? t('searchNone') : t('searchCount', { n: results.length })),
-          results === null ? null : h('ul', { className: 'mcc-grid mcc-results' }, results.map(renderFound))));
+              h('p', { id: `${id}-hint`, className: 'mcc-hint' }, t('pasteHint')),
+              h('div', { className: 'mcc-actions' },
+                h('button', { type: 'submit', className: 'mcc-btn mcc-btnPrimary', disabled: working || text.trim() === '' }, busy === 'paste' ? t('connecting') : t('connect')),
+                button(busy === 'scan' ? t('importing') : t('importApps'), scan))),
+            apps ? h('h2', { className: 'mcc-section' }, t('importTitle')) : null,
+            apps ? h('div', { className: 'mcc-stack' }, apps.length === 0 ? h('div', { className: 'mcc-empty' }, t('importNone')) : apps.map(renderApp)) : null,
+            servers.length === 0 ? h('div', { className: 'mcc-empty' }, h('span', null, t('noServers')), h('button', { type: 'button', className: 'mcc-btn mcc-btnPrimary', onClick: openMarket }, t('openMarket'))) : servers.map(renderServer))));
     }
 
     return {

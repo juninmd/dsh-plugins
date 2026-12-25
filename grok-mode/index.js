@@ -8,6 +8,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
 import {
   MAX_INSTRUCTION_CHARS, MODE_IDS, STYLE_IDS, customInstructionsText, modeLabel, personalityText,
 } from './personas.js';
@@ -66,6 +67,7 @@ function publicState(store, crew) {
     instructions: store.instructions,
     memories: store.memories,
     limits: { memoryChars: MAX_MEMORY_CHARS, instructionChars: MAX_INSTRUCTION_CHARS },
+    unreadable: store.loadError || store.keptAs ? { file: store.keptAs ?? store.file, original: basename(store.file), isSaving: store.keptAs !== null } : null,
   };
 }
 
@@ -76,7 +78,7 @@ const errorView = (error) => describeError(error, [StoreError, CrewError]);
 export function apply(ctx, config = {}) {
   const store = createStore({ file: typeof config.stateFile === 'string' && config.stateFile !== '' ? config.stateFile : defaultStateFile() });
   if (store.loadError && ctx.logger) {
-    ctx.logger.warn?.('grok-mode: could not read %s, starting empty: %s', store.file, store.loadError.message);
+    ctx.logger.warn?.('grok-mode: could not read %s (%s), starting over; the next save keeps it as %s.unreadable-<time>', store.file, store.loadError.message, store.file);
   }
 
   const crew = installCrew(ctx, store, { cwd: typeof config.agentCwd === 'string' && config.agentCwd !== '' ? config.agentCwd : undefined });
@@ -86,7 +88,7 @@ export function apply(ctx, config = {}) {
     knownErrors: [StoreError, CrewError],
     statuses: ERROR_STATUSES,
     toolError: errorView,
-    maxBodyBytes: 256 * 1024, // room to import a full crew: 24 agents with long personas and routines
+    maxBodyBytes: 1024 * 1024, // room to import a full crew: 24 agents with long personas, routines, and pictures
   });
 
   /* ---------- prompt ---------- */

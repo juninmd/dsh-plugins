@@ -32,6 +32,10 @@ Open the printed URL, pick a workspace, and chat:
 
 `/tmp/mock-llm.jsonl` holds each request the harness sent, including the assembled `system` prompt (look for `# Grok mode`) and the `<grok-mode-memories>` runtime context.
 
+### Pull request dashboard
+
+Run `node homolog/fake-github.mjs` and add the server `http://127.0.0.1:4960` in the panel, with any token. It has 74 pull requests in seven repositories.
+
 ### Google Chat digest
 
 Run `node homolog/fake-google.mjs` and point the plugin at it in `$DSH_HOME/profiles/web/cordis.patch.yml`:
@@ -40,7 +44,7 @@ Run `node homolog/fake-google.mjs` and point the plugin at it in `$DSH_HOME/prof
 - id: google-chat-digest
   config:
     chatUrl: http://127.0.0.1:4950/mcp
-    google: { authorize: 'http://127.0.0.1:4950/auth', token: 'http://127.0.0.1:4950/token', revoke: 'http://127.0.0.1:4950/revoke' }
+    google: { authorize: 'http://127.0.0.1:4950/auth', exchange: 'http://127.0.0.1:4950/token', revoke: 'http://127.0.0.1:4950/revoke' }
 ```
 
 Connect with the client `123-abc.apps.googleusercontent.com` and the secret `fake-secret`.
@@ -89,10 +93,21 @@ Sixth run (2026-12-22, closer to Grok Bot):
 - With notifications on and the window unfocused, the browser notification quoted Radar's reply.
 - Hiding Radar took it out of the sidebar, and showing it brought it back.
 
+Twelfth run (2026-12-25, grok-mode 1.6.0, pictures and event routines), pt-BR:
+- **Edit > Use a photo** on Mika and Radar: the state kept WebP data URLs of about 3 to 4 thousand characters, shown in the sidebar, profile, and chat header.
+- A Mika routine set to start after Radar's "Lançamentos de modelos abertos": **Run now** on Radar's routine, and Mika's chat got the routine with Radar's last reply quoted; both runs ended "concluída".
+- `CALL agent_routine_create {"on":"startup",…}` in Mika's chat, then a harness restart: the routine ran once on the first scheduler tick.
+- Found and fixed: the harness gives every element `corner-shape: superellipse(1.5)`, so round pictures came out as squircles; round shapes now set `corner-shape: round`.
+
 Eleventh run (2026-12-24, Google Chat digest), pt-BR, light, dark, and at 390px, against `fake-google.mjs`:
 - Setup, a wrong secret explained, sign-in, and the first digest; the injected picture and link of the scripted answer did not reach the page.
 - A time set one minute ahead ran by itself. The button toggled the sidebar over a chat and over **Plugins** without changing either.
 - Cancelling a sign-in returned to the setup, and disconnecting and connecting again made a new digest.
 - Found and fixed: Escape stopped working after a screen change took the focused field away.
+
+Twelfth run (2026-12-25, marketplaces, harness 0.3.0-rc.5), pt-BR, light, dark, and at 390px, against the real lists and registries:
+- Agent Plugins: searched "figma" in five lists, reviewed and installed one, and the card changed to **Installed**. Added and removed the list `wshobson/agents`; a list already there was refused.
+- 80 plugins spread over the four largest lists were downloaded for review: 76 had a part the harness can use, 3 only had parts of their app, and 1 repository was gone. Half of them took under a second.
+- MCP Connect: loaded more popular servers, searched both registries, reviewed a local command, and connected Context7 from a review and DeepWiki with one click.
 
 Screenshots: [`docs/evidence`](../docs/evidence).

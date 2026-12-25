@@ -38,13 +38,23 @@ export function defaultAvatar(name) {
   };
 }
 
+/** A picture of the user's own: a small data URL the panel already cropped and shrank, kept in the state file. */
+export const MAX_AVATAR_IMAGE_CHARS = 24_000;
+const AVATAR_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+export function cleanAvatarImage(value) {
+  return typeof value === 'string' && value.length <= MAX_AVATAR_IMAGE_CHARS && AVATAR_IMAGE.test(value) ? value : null;
+}
+
 function cleanAvatar(value, name) {
   const base = defaultAvatar(name);
   if (!value || typeof value !== 'object') return base;
+  const image = cleanAvatarImage(value.image);
   return {
     color: /^#[0-9a-f]{6}$/i.test(value.color) ? value.color.toLowerCase() : base.color,
     face: AVATAR_FACES.includes(value.face) ? value.face : base.face,
     shape: AVATAR_SHAPES.includes(value.shape) ? value.shape : base.shape,
+    ...(image ? { image } : {}),
   };
 }
 
@@ -55,8 +65,27 @@ export function parseTime(value) {
 }
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
-/** weekly: on the chosen weekdays; monthly: on one day of the month; once: on one date, then it pauses. */
-export const REPEATS = ['weekly', 'monthly', 'once'];
+/**
+ * weekly: on the chosen weekdays; monthly: on one day of the month; once: on one date, then it pauses;
+ * event: when something happens in the harness (`trigger`), with no time of its own.
+ */
+export const REPEATS = ['weekly', 'monthly', 'once', 'event'];
+/** after-routine: when another routine's run ends (`outcome` done, failed, or any); startup: when the harness opens, once a day. */
+export const TRIGGER_KINDS = ['after-routine', 'startup'];
+export const TRIGGER_OUTCOMES = ['done', 'failed', 'any'];
+
+function cleanTrigger(value) {
+  if (!value || typeof value !== 'object' || !TRIGGER_KINDS.includes(value.kind)) {
+    throw new CrewError('bad_request', `An event routine needs trigger.kind: ${TRIGGER_KINDS.join(' or ')}.`);
+  }
+  if (value.kind === 'startup') return { kind: 'startup' };
+  if (typeof value.routineId !== 'string' || !/^r_[a-f0-9]{8}$/.test(value.routineId)) {
+    throw new CrewError('bad_request', 'An after-routine trigger needs the routineId of the routine it follows.');
+  }
+  const outcome = value.outcome ?? 'done';
+  if (!TRIGGER_OUTCOMES.includes(outcome)) throw new CrewError('bad_request', `trigger.outcome must be one of ${TRIGGER_OUTCOMES.join(', ')}.`);
+  return { kind: 'after-routine', routineId: value.routineId, outcome };
+}
 export const RUN_STATUSES = ['running', 'done', 'failed'];
 export const MAX_RUNS = 5;
 
@@ -79,18 +108,21 @@ function cleanRuns(value) {
     status: run.status,
     sessionId: typeof run.sessionId === 'string' ? run.sessionId.slice(0, 128) : null,
     error: typeof run.error === 'string' ? run.error.slice(0, 200) : null,
+    ...(typeof run.scheduledFor === 'string' ? { scheduledFor: run.scheduledFor } : {}),
   }));
 }
 
 function cleanRoutine(value, existing) {
   const title = clean(value.title ?? existing?.title, 80);
   const prompt = clean(value.prompt ?? existing?.prompt, 1000);
-  const time = value.time ?? existing?.time;
+  const repeatIn = value.repeat ?? existing?.repeat ?? 'weekly';
+  if (!REPEATS.includes(repeatIn)) throw new CrewError('bad_request', `repeat must be one of ${REPEATS.join(', ')}.`);
+  const isEvent = repeatIn === 'event';
+  const time = value.time ?? existing?.time ?? (isEvent ? '00:00' : undefined);
   if (title === '') throw new CrewError('bad_request', 'Routine title is required.');
   if (prompt === '') throw new CrewError('bad_request', 'Routine prompt is required.');
   if (parseTime(time) === null) throw new CrewError('bad_request', 'Routine time must be HH:MM (24h).');
-  const repeatIn = value.repeat ?? existing?.repeat ?? 'weekly';
-  if (!REPEATS.includes(repeatIn)) throw new CrewError('bad_request', `repeat must be one of ${REPEATS.join(', ')}.`);
+  const trigger = isEvent ? cleanTrigger(value.trigger ?? existing?.trigger) : null;
   const daysIn = value.days ?? existing?.days ?? WEEKDAYS;
   const days = Array.isArray(daysIn) ? [...new Set(daysIn.filter((d) => WEEKDAYS.includes(d)))].sort() : WEEKDAYS;
   if (repeatIn === 'weekly' && days.length === 0) throw new CrewError('bad_request', 'Pick at least one weekday.');
@@ -109,14 +141,17 @@ function cleanRoutine(value, existing) {
     days: days.length > 0 ? days : WEEKDAYS,
     dayOfMonth: repeatIn === 'monthly' ? dayOfMonth : null,
     date: repeatIn === 'once' ? date : null,
+    trigger,
     enabled: typeof value.enabled === 'boolean' ? value.enabled : existing?.enabled ?? true,
     lastRunAt: existing?.lastRunAt ?? null,
+    since: Number.isNaN(Date.parse(existing?.since)) ? null : existing.since,
     runs: cleanRuns(existing?.runs),
   };
 }
 
 /** Whether `routine` is scheduled on the local day of `date`. */
 export function routineDueOn(routine, date) {
+  if (routine.repeat === 'event') return false;
   if (routine.repeat === 'once') return routine.date === localDate(date);
   if (routine.repeat === 'monthly') {
     const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
@@ -124,6 +159,32 @@ export function routineDueOn(routine, date) {
   }
   return routine.days.includes(date.getDay());
 }
+
+/** A daily briefing from last week is no longer worth running; a one-time reminder always is. */
+const MAX_LATE_DAYS = 7;
+
+/** The latest moment up to `now` when `routine` should have run, or null when there is none worth running. */
+export function lastSlot(routine, now) {
+  if (routine.repeat === 'event') return null;
+  const minutes = parseTime(routine.time);
+  const slotOn = (year, month, day) => new Date(year, month, day, Math.floor(minutes / 60), minutes % 60);
+  if (routine.repeat === 'once') {
+    const [year, month, day] = routine.date.split('-').map(Number);
+    const slot = slotOn(year, month - 1, day);
+    return slot <= now ? slot : null;
+  }
+  for (let back = 0; back <= MAX_LATE_DAYS; back += 1) {
+    const slot = slotOn(now.getFullYear(), now.getMonth(), now.getDate() - back);
+    if (slot <= now && routineDueOn(routine, slot)) return slot;
+  }
+  return null;
+}
+
+const LATE_MS = 10 * 60_000;
+export const isLate = (slot, now) => now - slot > LATE_MS;
+
+const SCHEDULE_FIELDS = ['time', 'repeat', 'days', 'dayOfMonth', 'date', 'trigger'];
+const scheduleOf = (routine) => JSON.stringify(SCHEDULE_FIELDS.map((field) => routine[field]));
 
 export const SIDEBAR_LAYOUTS = ['standard', 'compact', 'grid'];
 export const DEFAULT_SIDEBAR_LAYOUT = 'compact';
@@ -240,8 +301,8 @@ export function exportProfile(agent) {
     style: agent.style,
     voice: agent.voice,
     avatar: { ...agent.avatar },
-    routines: agent.routines.map(({ title, prompt, time, repeat, days, dayOfMonth, date, enabled }) => ({
-      title, prompt, time, repeat, days: [...days], ...(dayOfMonth ? { dayOfMonth } : {}), ...(date ? { date } : {}), enabled,
+    routines: agent.routines.map(({ title, prompt, time, repeat, days, dayOfMonth, date, trigger, enabled }) => ({
+      title, prompt, time, repeat, days: [...days], ...(dayOfMonth ? { dayOfMonth } : {}), ...(date ? { date } : {}), ...(trigger ? { trigger: { ...trigger } } : {}), enabled,
     })),
   };
 }
@@ -284,12 +345,50 @@ function uniqueName(crew, base) {
 }
 
 export function createCrewOps(now = () => new Date()) {
+  /** A routine that is new, switched on, or moved to another time counts from now, so it never runs for a time before that. */
+  function startClock(routine, previous) {
+    if (!routine.enabled || (previous?.enabled && scheduleOf(previous) === scheduleOf(routine))) return routine;
+    if (routine.repeat === 'once' && lastSlot(routine, now())) throw new CrewError('past_date', 'That date and time have already passed.');
+    routine.since = now().toISOString();
+    return routine;
+  }
+
+  /** An after-routine trigger must follow a routine that exists, and a chain of them must not loop back. */
+  function checkTrigger(crew, routine) {
+    if (routine.trigger?.kind !== 'after-routine') return;
+    const all = new Map(crew.agents.flatMap((agent) => agent.routines.map((r) => [r.id, r])));
+    all.set(routine.id, routine);
+    let source = all.get(routine.trigger.routineId);
+    if (!source) throw new CrewError('not_found', 'The routine this one follows does not exist.');
+    for (let hops = 0; source; hops += 1) {
+      if (source.id === routine.id || hops > MAX_ROUTINES * MAX_AGENTS) throw new CrewError('bad_request', 'A routine cannot follow itself, directly or through other routines.');
+      source = source.trigger?.kind === 'after-routine' ? all.get(source.trigger.routineId) : null;
+    }
+  }
+
   return {
     seed(crew) {
       if (crew.seeded) return false;
       crew.seeded = true;
       if (crew.agents.length === 0) for (const starter of STARTER_AGENTS) crew.agents.push(buildAgent(starter));
+      this.resume(crew, now());
       return true;
+    },
+    /** After a start: give routines saved by older versions a starting point, and close runs the last process left open. */
+    resume(crew, startedAt) {
+      let changed = 0;
+      for (const routine of crew.agents.flatMap((agent) => agent.routines)) {
+        if (!routine.since) {
+          routine.since = routine.lastRunAt ?? now().toISOString();
+          changed += 1;
+        }
+        for (const run of routine.runs) {
+          if (run.status !== 'running' || new Date(run.at) >= startedAt) continue;
+          Object.assign(run, { status: 'failed', error: 'The harness closed before the answer.' });
+          changed += 1;
+        }
+      }
+      return changed;
     },
     create(crew, value) {
       if (crew.agents.length >= MAX_AGENTS) throw new CrewError('limit', `At most ${MAX_AGENTS} agents.`);
@@ -383,7 +482,8 @@ export function createCrewOps(now = () => new Date()) {
       const agent = crew.agents.find((a) => a.id === agentId);
       if (!agent) throw new CrewError('not_found', `No agent with id ${agentId}.`);
       if (agent.routines.length >= MAX_ROUTINES) throw new CrewError('limit', `At most ${MAX_ROUTINES} routines per agent.`);
-      const routine = cleanRoutine(value);
+      const routine = startClock(cleanRoutine(value));
+      checkTrigger(crew, routine);
       agent.routines.push(routine);
       return routine;
     },
@@ -391,7 +491,13 @@ export function createCrewOps(now = () => new Date()) {
       const agent = crew.agents.find((a) => a.id === agentId);
       const index = agent ? agent.routines.findIndex((r) => r.id === routineId) : -1;
       if (index === -1) throw new CrewError('not_found', 'No such routine.');
-      agent.routines[index] = cleanRoutine(patch, agent.routines[index]);
+      const previous = agent.routines[index];
+      const routine = cleanRoutine(patch, previous);
+      // A one-time routine that already ran was switched off by its run, and a new date switches it on again.
+      const hasRunOnce = previous.repeat === 'once' && !previous.enabled && previous.runs.length > 0;
+      if (hasRunOnce && patch.enabled === undefined && scheduleOf(previous) !== scheduleOf(routine)) routine.enabled = true;
+      checkTrigger(crew, routine);
+      agent.routines[index] = startClock(routine, previous);
       return agent.routines[index];
     },
     removeRoutine(crew, agentId, routineId) {
@@ -404,27 +510,50 @@ export function createCrewOps(now = () => new Date()) {
     primary(crew) {
       return crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden) ?? null;
     },
-    /** Add a run to a routine's history, newest first. */
+    /**
+     * Add a run to a routine's history, newest first. `slot` is the scheduled time it answers for;
+     * **Run now** has none, so a test never takes the place of the scheduled run.
+     */
     recordRun(crew, agentId, routineId, run) {
       const routine = crew.agents.find((a) => a.id === agentId)?.routines.find((r) => r.id === routineId);
       if (!routine) return null;
-      const entry = { at: now().toISOString(), status: run.status, sessionId: run.sessionId ?? null, error: run.error ? String(run.error).slice(0, 200) : null };
+      const entry = {
+        at: now().toISOString(), status: run.status, sessionId: run.sessionId ?? null, error: run.error ? String(run.error).slice(0, 200) : null,
+        ...(run.slot && isLate(run.slot, now()) ? { scheduledFor: run.slot.toISOString() } : {}),
+      };
       routine.runs = [entry, ...routine.runs].slice(0, MAX_RUNS);
       if (run.status !== 'failed') routine.lastRunAt = entry.at;
-      if (routine.repeat === 'once' && run.status !== 'failed') routine.enabled = false;
+      if (run.slot && !run.willRetry) {
+        routine.since = run.slot.toISOString();
+        // Unless the user moved it to another day while this run was being sent.
+        if (routine.repeat === 'once' && lastSlot(routine, run.slot)?.getTime() === run.slot.getTime()) routine.enabled = false;
+      }
       return entry;
     },
-    /** Close running runs in `sessionId` once the agent answers there. Returns how many changed. */
+    /** Close running runs in `sessionId` once the agent answers there. Returns the routines whose run ended, with their agent. */
     finishRuns(crew, sessionId, status = 'done') {
-      let changed = 0;
+      const finished = [];
       for (const agent of crew.agents) {
         for (const routine of agent.routines) {
+          let ended = false;
           for (const run of routine.runs) {
-            if (run.status === 'running' && run.sessionId === sessionId) { run.status = status; changed += 1; }
+            if (run.status === 'running' && run.sessionId === sessionId) { run.status = status; ended = true; }
           }
+          if (ended) finished.push({ agent, routine });
         }
       }
-      return changed;
+      return finished;
+    },
+    /** Switched-on event routines that follow `routineId` and want this `status` (done or failed). */
+    followers(crew, routineId, status) {
+      return crew.agents.flatMap((agent) => agent.routines.filter((r) => r.enabled && r.trigger?.kind === 'after-routine'
+        && r.trigger.routineId === routineId && (r.trigger.outcome === 'any' || r.trigger.outcome === status)).map((routine) => ({ agent, routine })));
+    },
+    /** Switched-on routines that run when the harness opens and have not run today. */
+    startupRoutines(crew, date = now()) {
+      const today = localDate(date);
+      return crew.agents.flatMap((agent) => agent.routines.filter((r) => r.enabled && r.trigger?.kind === 'startup'
+        && !(r.lastRunAt && localDate(new Date(r.lastRunAt)) === today)).map((routine) => ({ agent, routine })));
     },
     setLastMessage(crew, agentId, text) {
       const agent = crew.agents.find((a) => a.id === agentId);
@@ -432,22 +561,12 @@ export function createCrewOps(now = () => new Date()) {
       agent.lastMessage = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, 280), at: now().toISOString() };
       return agent.lastMessage;
     },
-    /** Routines due at `date` (local time) that have not run in this minute. */
+    /** Routines whose latest scheduled time has not run yet, including one missed while the harness was closed. */
     dueRoutines(crew, date = now()) {
-      const minute = date.getHours() * 60 + date.getMinutes();
-      const stamp = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-      const due = [];
-      for (const agent of crew.agents) {
-        for (const routine of agent.routines) {
-          if (!routine.enabled || !routineDueOn(routine, date) || parseTime(routine.time) !== minute) continue;
-          if (routine.lastRunAt) {
-            const last = new Date(routine.lastRunAt);
-            if (`${last.getFullYear()}-${last.getMonth()}-${last.getDate()}` === stamp) continue;
-          }
-          due.push({ agent, routine });
-        }
-      }
-      return due;
+      return crew.agents.flatMap((agent) => agent.routines.flatMap((routine) => {
+        const slot = routine.enabled && routine.since ? lastSlot(routine, date) : null;
+        return slot && slot > new Date(routine.since) ? [{ agent, routine, slot }] : [];
+      }));
     },
   };
 }
@@ -498,7 +617,9 @@ export function agentContextText(agent, crew, date = new Date()) {
   const when = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const lines = ['<grok-mode-agent>', `Local time: ${when}, ${dayPart(date.getHours())} (around ${String(date.getHours()).padStart(2, '0')}:00).`];
   const active = agent.routines.filter((r) => r.enabled);
-  if (active.length > 0) lines.push(`Your active routines: ${active.map((r) => `"${r.title}" at ${r.time}`).join('; ')}.`);
+  const whenText = (r) => r.trigger?.kind === 'startup' ? 'when the harness opens'
+    : r.trigger ? `after "${crew.agents.flatMap((a) => a.routines).find((x) => x.id === r.trigger.routineId)?.title ?? 'another routine'}"` : `at ${r.time}`;
+  if (active.length > 0) lines.push(`Your active routines: ${active.map((r) => `"${r.title}" ${whenText(r)}`).join('; ')}.`);
   const primary = crew.agents.find((a) => a.primary) ?? crew.agents.find((a) => !a.hidden);
   if (primary && primary.id === agent.id) {
     lines.push('You are the user\'s primary agent: their first contact, who knows the team and routes work. Answer what you can; when a teammate is clearly better at it, delegate with agent_message and keep the user posted.');

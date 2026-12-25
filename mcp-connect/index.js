@@ -12,7 +12,7 @@ import { createDraft, describeTarget, fillTokens, mapTemplate, omitEmpty, reveal
 import { McpConnectError } from './errors.js';
 import { createHostKit, pluginDataFile } from './host-kit.js';
 import { parseText, suggestName } from './parse.js';
-import { readRegistry, searchRegistry } from './registry.js';
+import { browseRegistry, readRegistry, searchRegistry } from './registry.js';
 import { createServers } from './servers.js';
 import { scanApps } from './sources.js';
 
@@ -180,9 +180,10 @@ export function apply(ctx, config = {}) {
       if (!item) throw new McpConnectError('not_found', 'This server is not in the catalog.');
       return { ok: true, drafts: [openDraft(item.entry, { title: item.name, catalogId: id })] };
     },
+    browse: async ({ query, cursor }) => ({ ok: true, ...await browseRegistry({ query, cursor }) }),
     search: async ({ query }) => ({ ok: true, results: await searchRegistry(query) }),
-    async registry({ id, version }) {
-      const { entry, title } = await readRegistry(id, version);
+    async registry({ registry, id, version }) {
+      const { entry, title } = await readRegistry(registry, id, version);
       return { ok: true, drafts: [openDraft(entry, { title, catalogId: `registry:${id}` })] };
     },
     scan: async () => ({ ok: true, apps: await scan() }),
@@ -193,7 +194,7 @@ export function apply(ctx, config = {}) {
   };
 
   kit.route('/api/mcp-connect/servers', {
-    GET: () => ({ ok: true, servers: servers.list(), catalog: CATALOG.map(({ id, name: title, auth }) => ({ id, name: title, auth })) }),
+    GET: () => ({ ok: true, unreadable: servers.unreadable(), servers: servers.list(), catalog: CATALOG.map(({ id, name: title, auth }) => ({ id, name: title, auth })) }),
     POST: dispatch(changes),
   });
   kit.route('/api/mcp-connect/drafts', { POST: dispatch(readers) });

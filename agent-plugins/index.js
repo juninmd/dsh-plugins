@@ -4,11 +4,13 @@
  * the harness's own skill registry, MCP manager, and agent loop.
  */
 
+import { dirname, join } from 'node:path';
 import { createServers, provideSkills } from './components.js';
 import { AgentPluginError } from './errors.js';
 import { connectHooks } from './hooks.js';
 import { createHostKit, pluginDataFile } from './host-kit.js';
 import { createLibrary, runsCommands } from './library.js';
+import { createMarketplace } from './marketplace.js';
 
 export const name = 'agent-plugins';
 export const inject = ['webServer', 'connection', 'agents', 'skills', 'mcpManager', 'subprocess', 'credentials'];
@@ -18,10 +20,13 @@ export function apply(ctx, config = {}) {
   /** plugin -> the last failure of each of its hooks, until that hook works again. */
   const hookFailures = new WeakMap();
   let announceSkills = () => {};
+  const file = typeof config.stateFile === 'string' && config.stateFile !== '' ? config.stateFile : pluginDataFile(name, 'plugins.json');
+  const marketplace = createMarketplace({ file: join(dirname(file), 'marketplaces.json'), logger: ctx.logger });
   const library = createLibrary({
-    file: typeof config.stateFile === 'string' && config.stateFile !== '' ? config.stateFile : pluginDataFile(name, 'plugins.json'),
+    file,
     subprocess: ctx.subprocess,
     logger: ctx.logger,
+    locate: marketplace.locate,
     onChange(before, after) {
       if (before) servers.stop(before);
       if (after) servers.start(after);
@@ -100,7 +105,7 @@ export function apply(ctx, config = {}) {
   }
 
   const actions = {
-    inspect: async ({ source }) => ({ review: viewReview(await library.inspect(source)) }),
+    inspect: async ({ source, market }) => ({ review: viewReview(await (market ? library.inspectListed(market) : library.inspect(source))) }),
     discard: ({ reviewId }) => library.discard(reviewId),
     install: (body) => library.install(body).then(() => undefined),
     enable: ({ name: plugin, enabled }) => library.setEnabled(plugin, enabled === true),
@@ -125,16 +130,35 @@ export function apply(ctx, config = {}) {
 
   const list = () => library.records().map(viewOf).sort((a, b) => a.title.localeCompare(b.title));
 
-  createHostKit(ctx, {
+  /** The panel tells an installed plugin by its `source`, written the same way here and in its own list. */
+  const viewEntry = ({ list: from, name: plugin, title, description, author, category, source }) => ({ market: { list: from, plugin }, title, description, author, category, source: sourceText(source) });
+
+  const marketActions = {
+    async browse(request) {
+      const { entries, ...page } = await marketplace.browse(request);
+      return { ...page, entries: entries.map(viewEntry) };
+    },
+    add: async ({ repository }) => ({ list: await marketplace.add(repository) }),
+    remove: ({ list: id }) => marketplace.remove(id),
+  };
+
+  const kit = createHostKit(ctx, {
     plugin: name,
     knownErrors: [AgentPluginError],
-    statuses: { not_found: 404, review_expired: 410, name_taken: 409, timeout: 504, repository_unavailable: 502, clone_failed: 502 },
-  }).route('/api/agent-plugins/packages', {
-    GET: () => ({ ok: true, plugins: list() }),
+    statuses: { not_found: 404, review_expired: 410, name_taken: 409, name_kept: 409, timeout: 504, repository_unavailable: 502, clone_failed: 502, marketplace_unavailable: 502 },
+  });
+  kit.route('/api/agent-plugins/packages', {
+    GET: () => ({ ok: true, unreadable: library.unreadable(), plugins: list() }),
     async POST({ body }) {
       if (!Object.hasOwn(actions, body.action)) throw new AgentPluginError('bad_request', `action must be ${Object.keys(actions).join(', ')}.`);
       const result = await actions[body.action](body);
-      return { ok: true, ...result, plugins: list() };
+      return { ok: true, ...result, unreadable: library.unreadable(), plugins: list() };
+    },
+  });
+  kit.route('/api/agent-plugins/marketplace', {
+    async POST({ body }) {
+      if (!Object.hasOwn(marketActions, body.action)) throw new AgentPluginError('bad_request', `action must be ${Object.keys(marketActions).join(', ')}.`);
+      return { ok: true, ...await marketActions[body.action](body), unreadable: marketplace.unreadable() };
     },
   });
 

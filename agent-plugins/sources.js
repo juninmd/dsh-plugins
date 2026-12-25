@@ -1,8 +1,8 @@
 /** Where a plugin comes from: a git repository over HTTPS or a folder of this computer. */
 
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { AgentPluginError } from './errors.js';
 
 const CLONE_TIMEOUT_MS = 120_000;
@@ -27,6 +27,11 @@ export function parseSource(input) {
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new AgentPluginError('folder_missing', `There is no folder ${text}.`);
     return { kind: 'folder', folder };
   }
+  return parseRepository(text);
+}
+
+/** The git half of `parseSource`. It never looks at this computer's disk, so it is safe for an address somebody else wrote. */
+export function parseRepository(text) {
   const address = /^\w[\w.-]*\/\w[\w.-]*(#.+)?$/.test(text) ? `https://github.com/${text}` : text;
   if (!/^https:\/\//i.test(address) || !URL.canParse(address)) throw new AgentPluginError('invalid_source', HELP);
   const url = new URL(address);
@@ -45,8 +50,11 @@ export function parseSource(input) {
   return { kind: 'git', url: url.href.replace(/\/$/, ''), ...(ref ? { ref } : {}), ...(path ? { path } : {}) };
 }
 
-/** Download one version of a repository into `folder`; answers its commit. */
-export async function cloneRepository(subprocess, { url, ref }, folder) {
+/** Folder names git takes literally when asked for only that folder. */
+const isPlainPath = (path) => /^[\w@][\w@.+/ -]*$/.test(path) && !path.split('/').includes('..');
+
+/** Download one version of a repository into `folder`, only `path` when the server allows it; answers its commit. */
+export async function cloneRepository(subprocess, { url, ref, path = '.', sha }, folder) {
   const deadline = AbortSignal.timeout(CLONE_TIMEOUT_MS);
   let git;
   try {
@@ -70,18 +78,36 @@ export async function cloneRepository(subprocess, { url, ref }, folder) {
     if (deadline.aborted) throw new AgentPluginError('timeout', 'The download took too long.');
     return { exitCode, stdout: child.collected.stdout.readFrom(0).text.trim(), stderr: child.collected.stderr.readFrom(0).text.trim() };
   }
-  const { exitCode, stderr } = await run('clone', '--quiet', '--depth', '1', '--no-recurse-submodules', ...(ref ? ['--branch', ref] : []), '--', url, folder);
-  if (exitCode !== 0) {
+  async function must(...args) {
+    const { exitCode, stderr } = await run(...args);
+    if (exitCode === 0) return;
     const last = stderr.split('\n').filter((line) => /^(fatal|error|remote):/.test(line)).at(-1) ?? stderr.split('\n').at(-1);
     if (/not found|does not (exist|appear)|could not read Username|Authentication failed|403|terminal prompts disabled/i.test(stderr) && !/Remote branch/.test(stderr)) {
       throw new AgentPluginError('repository_unavailable', `The repository does not exist or git has no access to it. ${last}`);
     }
     throw new AgentPluginError('clone_failed', last || 'git could not download the repository.');
   }
+  const isPartial = isPlainPath(path);
+  const isLate = isPartial || sha !== undefined;
+  await must('clone', '--quiet', '--depth', '1', '--no-recurse-submodules', ...(isLate ? ['--no-checkout'] : []), ...(isPartial ? ['--filter=blob:none', '--sparse'] : []),
+    ...(ref && !sha ? ['--branch', ref] : []), '--', url, folder);
+  if (isPartial) await must('-C', folder, 'sparse-checkout', 'set', path);
+  if (sha) await must('-C', folder, 'fetch', '--quiet', '--depth', '1', '--no-recurse-submodules', 'origin', sha);
+  if (isLate) await must('-C', folder, 'checkout', '--quiet', '--detach', sha ?? 'HEAD');
+  // The folder may be a link to another one, which only the whole repository has.
+  if (isPartial && !existsSync(join(folder, path))) await must('-C', folder, 'sparse-checkout', 'disable');
   return (await run('-C', folder, 'rev-parse', 'HEAD')).stdout;
 }
 
-/** Whether two sources are the same plugin, whatever its version. */
+/** Whether two sources are the same plugin, whatever its version. A list may move its plugin to another address. */
 export function isSameSource(left, right) {
+  if (left.market && left.market.list === right.market?.list && left.market.plugin === right.market.plugin) return true;
   return left.kind === right.kind && left.folder === right.folder && left.url === right.url && join(left.path ?? '.') === join(right.path ?? '.');
+}
+
+/** A plugin name for a source with no manifest: `anthropics-skills`, or the last folder of a longer address. */
+export function nameOfSource({ folder, url, path }) {
+  const isWhole = !path || join(path) === '.';
+  const words = folder ? [basename(folder)] : isWhole ? new URL(url).pathname.replace(/\.git$/, '').split('/').slice(-2) : [basename(path)];
+  return words.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64).replace(/-$/, '') || 'skills';
 }

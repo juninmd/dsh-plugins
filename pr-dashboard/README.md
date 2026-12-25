@@ -14,6 +14,10 @@ Both GitHub and GitLab are supported, including self-managed servers on custom d
 
 Each row shows the result of CI. A strip at the top lists what changed since you last opened the panel: a review was requested, CI failed, changes were requested, or it was approved. A dot marks the panel in the sidebar while there is news.
 
+A list with six or more pull requests can be searched by title, repository, number, or author, and narrowed to one repository or to the ones that are ready to merge, failing in CI, in conflict, with changes requested, or drafts. The filter applies to both lists and ends when the panel closes.
+
+![The list narrowed to what is ready to merge](../docs/evidence/pr-filtro/prontos-depois.png)
+
 ## Use
 
 1. Open **Pull requests** in the sidebar.
@@ -34,7 +38,7 @@ Tokens are validated against the provider when a server is added or its token/UR
 - The Host queries the provider APIs every 5 minutes while DeepSeek Harness is open in a browser, when the panel loads, when you press **Refresh**, and when the agent calls the `pr_dashboard` tool. Results are cached for 60 seconds; **Refresh** bypasses the cache.
 - At most 300 items are fetched per server in each list (three pages of 100). A note appears when a server has more. With several servers, each list can therefore contain more than 300 rows in total.
 - One account is supported per server. Use **Edit** on the server to replace its token; changing the token may change the account. A saved token is reused only on the same server address (scheme, host, and port); moving a server to another address requires entering a token again, so a token is never sent to a server it was not issued for.
-- News is found by comparing two readings, so it needs DeepSeek Harness open in a browser. The Host forgets the last reading when it restarts, and what happened meanwhile is not reported.
+- News is found by comparing two readings, so it needs DeepSeek Harness open in a browser. The last reading is kept in `$DSH_HOME/data/pr-dashboard/readings.json`, so what happened while the harness was closed appears as news when you open it again. The file has the titles and addresses of the latest news, and never a token.
 - CI of the first 100 merge requests of each GitLab list is read. A token that cannot read CI still lists everything, without the CI badge.
 - Provider calls go directly from the Host to the configured server URL. A server certificate that the Host cannot verify makes the connection fail; the error is reported beside the server name.
 - When the plugin is disabled, the panel disappears and the Host stops answering its routes. Saved server records remain in the credentials store until removed; the panel does not read them while disabled.
