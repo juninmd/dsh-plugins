@@ -127,3 +127,10 @@ test('a digest shows which of its items are done', async (t) => {
   findAll(tree, (node) => node.props.role === 'tab')[1].props.onClick();
   assert.match(textOf(await done.client.renderPanel('pt')), /Nada pendente/);
 });
+
+test('a damaged file of digests is announced with its place', async (t) => {
+  const { client, press } = await setup(t, hostState({ unreadable: { file: '/data/digests.json.unreadable-1', original: 'digests.json' } }));
+  await press();
+  const [notice] = findAll(await client.renderSlot('shell.overlay', {}, 'pt'), (node) => node.props.role === 'alert');
+  assert.match(textOf([notice]), /Nada foi apagado.*\/data\/digests\.json\.unreadable-1/);
+});

@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { button, connect, findAll, loadClient, textOf } from '../../test/support/client.mjs';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { nodeHook, skill, start, temp, writeFiles, writePlugin } from './support.mjs';
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 30); });
 const labelled = (tree, label) => findAll(tree, (node) => node.props['aria-label'] === label)[0];
 
-async function open() {
-  const app = start();
+async function open({ saved } = {}) {
+  const stateFile = join(temp(), 'plugins.json');
+  if (saved !== undefined) writeFileSync(stateFile, saved);
+  const app = start({ stateFile });
   connect(app.host);
   const client = await loadClient('agent-plugins');
   async function click(node) {
@@ -84,5 +88,14 @@ test('a folder of skills is called a collection', async () => {
   const text = textOf(await review(writeFiles(temp(), { 'skills/good/SKILL.md': skill('good') })));
   assert.match(text, /Collection of skills/);
   assert.doesNotMatch(text, /Made for/);
+  client.dispose();
+});
+
+test('a damaged list of plugins is announced with the place of the file', async () => {
+  const { client, stateFile } = await open({ saved: '{' });
+  await client.renderPanel();
+  await settle();
+  const [notice] = findAll(await client.renderPanel(), (node) => node.props.role === 'alert');
+  assert.ok(textOf([notice]).includes(stateFile));
   client.dispose();
 });

@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -62,6 +63,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
       },
     };
 
@@ -194,6 +196,11 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
       }
 
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
+      }
+
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
       function glyph(size, children) {
         return h('svg', {
@@ -218,7 +225,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -304,6 +311,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'The address now has another plugin in place of this one.',
       errorReviewExpired: 'This review expired. Enter the address again.',
       errorNameTaken: 'Another plugin with this name is installed. Remove it first.',
+      errorNameKept: 'The list of plugins that could not be read may have one with this name, and its files are still here. Repair that list, or delete it to install this one.',
       errorConfirmCommands: 'Confirm the commands before they run.',
       errorUnsupportedVersion: 'This plugin uses a version of the format that is not supported yet.',
       errorNoSignin: 'This server does not use a browser sign-in.',
@@ -394,6 +402,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'O endereço agora tem outro plugin no lugar deste.',
       errorReviewExpired: 'Esta revisão expirou. Informe o endereço de novo.',
       errorNameTaken: 'Já existe outro plugin instalado com este nome. Remova-o antes.',
+      errorNameKept: 'A lista de plugins que não pôde ser lida pode ter um com este nome, e os arquivos dele ainda estão aqui. Conserte essa lista, ou apague para instalar este.',
       errorConfirmCommands: 'Confirme os comandos antes que eles rodem.',
       errorUnsupportedVersion: 'Este plugin usa uma versão do formato que ainda não é suportada.',
       errorNoSignin: 'Este servidor não usa login no navegador.',
@@ -461,6 +470,7 @@ window.__ModuleLoader__.load({
     function Panel({ t }) {
       const id = useId();
       const [plugins, setPlugins] = useState(null);
+      const [unreadable, setUnreadable] = useState(null);
       const [source, setSource] = useState('');
       const [review, setReview] = useState(null);
       const [filter, setFilter] = useState('');
@@ -473,9 +483,14 @@ window.__ModuleLoader__.load({
       async function send(body) {
         const result = await requestJson(API, { body });
         setPlugins(result.plugins);
+        setUnreadable(result.unreadable);
         return result;
       }
-      const refresh = async () => setPlugins((await requestJson(API)).plugins);
+      async function refresh() {
+        const state = await requestJson(API);
+        setPlugins(state.plugins);
+        setUnreadable(state.unreadable);
+      }
 
       /** Run one request; `key` names the control that shows progress. */
       async function run(key, request) {
@@ -626,6 +641,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'agp-headMain' },
               h('h1', { className: 'agp-title' }, t('title')),
               h('p', { className: 'agp-sub' }, t('subtitle')))),
+          h(kit.Unreadable, { t, unreadable }),
           notice ? h('p', { className: 'agp-banner', role: 'status' }, notice) : null,
           error ? h('p', { className: 'agp-banner agp-bannerError', role: 'alert' }, error) : null,
           h('form', { className: 'agp-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void inspect(); } },

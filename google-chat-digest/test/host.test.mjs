@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLIENT, createFakeGoogle } from '../../homolog/fake-google.mjs';
@@ -417,4 +417,24 @@ test('a click on the panel marks an item, and a gone one is refused', async (t) 
   const marked = await post({ action: 'done', id: item.id, isDone: true });
   assert.deepEqual([marked.pending.length, marked.done[0].id], [0, item.id]);
   assert.equal((await post({ action: 'done', id: 'nope:0:0', isDone: true })).error.code, 'item_gone');
+});
+
+test('a damaged file of digests does not stop the plugin, and changing the times keeps it', async (t) => {
+  const file = newFile();
+  writeFileSync(file, '{"version":1,"digests":[{"id":"old"}');
+  const { get, post } = await setup(t, { file });
+  const state = await get();
+  assert.deepEqual([state.times, state.digests, state.unreadable.original], [DEFAULT_TIMES, [], 'digests.json']);
+  await post({ action: 'times', times: ['07:00', '12:00', '19:00'] });
+  assert.match(readFileSync((await get()).unreadable.file, 'utf8'), /"old"/);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).times, ['07:00', '12:00', '19:00']);
+});
+
+test('digests without times or with a broken entry count as damaged', async (t) => {
+  for (const [times, digests] of [[undefined, []], [['9h'], []], [DEFAULT_TIMES, [null]], [DEFAULT_TIMES, [{ id: 'a', to: 'b', topics: [{}] }]]]) {
+    const file = newFile();
+    writeFileSync(file, JSON.stringify({ version: 1, times, digests }));
+    const state = await (await setup(t, { file })).get();
+    assert.deepEqual([state.times, state.digests, state.unreadable?.original], [DEFAULT_TIMES, [], 'digests.json']);
+  }
 });

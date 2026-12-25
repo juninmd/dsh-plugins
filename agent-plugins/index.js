@@ -128,13 +128,13 @@ export function apply(ctx, config = {}) {
   createHostKit(ctx, {
     plugin: name,
     knownErrors: [AgentPluginError],
-    statuses: { not_found: 404, review_expired: 410, name_taken: 409, timeout: 504, repository_unavailable: 502, clone_failed: 502 },
+    statuses: { not_found: 404, review_expired: 410, name_taken: 409, name_kept: 409, timeout: 504, repository_unavailable: 502, clone_failed: 502 },
   }).route('/api/agent-plugins/packages', {
-    GET: () => ({ ok: true, plugins: list() }),
+    GET: () => ({ ok: true, unreadable: library.unreadable(), plugins: list() }),
     async POST({ body }) {
       if (!Object.hasOwn(actions, body.action)) throw new AgentPluginError('bad_request', `action must be ${Object.keys(actions).join(', ')}.`);
       const result = await actions[body.action](body);
-      return { ok: true, ...result, plugins: list() };
+      return { ok: true, ...result, unreadable: library.unreadable(), plugins: list() };
     },
   });
 

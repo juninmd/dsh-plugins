@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { button, connect, findAll, loadClient, textOf } from '../../test/support/client.mjs';
 import { createHost } from '../../test/support/host.mjs';
 import { apply } from '../index.js';
 
-async function open() {
+async function open({ saved } = {}) {
   const host = createHost();
-  apply(host.ctx, { stateFile: join(mkdtempSync(join(tmpdir(), 'mcp-connect-')), 'servers.json') });
+  const stateFile = join(mkdtempSync(join(tmpdir(), 'mcp-connect-')), 'servers.json');
+  if (saved !== undefined) writeFileSync(stateFile, saved);
+  apply(host.ctx, { stateFile });
   connect(host);
-  return { host, client: await loadClient('mcp-connect') };
+  return { host, stateFile, client: await loadClient('mcp-connect') };
 }
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 20); });
 const type = (node, value) => node.props.onChange({ target: { value } });
@@ -83,5 +85,15 @@ test('unreadable text is explained and kept for correction', async () => {
 test('every catalog entry has a description and a sign-in label in both languages', async () => {
   const { client } = await open();
   for (const locale of ['en', 'pt']) assert.ok(textOf(await client.renderPanel(locale)).includes('Playwright')); // `t` throws on a missing text
+  client.dispose();
+});
+
+test('a damaged list of servers is announced with the place of the file', async () => {
+  const { client, stateFile } = await open({ saved: '{' });
+  await client.renderPanel();
+  await settle();
+  const [notice] = findAll(await client.renderPanel(), (node) => node.props.role === 'alert');
+  assert.ok(textOf([notice]).includes(stateFile));
+  assert.match(textOf([notice]), /Nothing was deleted.*servers\.json/);
   client.dispose();
 });
