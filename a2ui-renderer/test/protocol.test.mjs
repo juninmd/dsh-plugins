@@ -7,7 +7,6 @@ import {
   deletePointer,
   getPointer,
   parseMessages,
-  resolveValue,
   sanitizeUrl,
   setPointer,
 } from '../protocol.js';
@@ -23,15 +22,6 @@ test('RFC 6901 JSON Pointer get/set/delete and prototype-pollution guard', () =>
   assert.equal(getPointer(model, '/user/name'), undefined);
   assert.throws(() => setPointer({}, '/__proto__/polluted', true), A2UIProtocolError);
   assert.throws(() => getPointer({}, '/constructor/prototype'), A2UIProtocolError);
-});
-
-test('resolveValue handles paths, literals, and fallbacks', () => {
-  const model = { count: 42, label: 'Ready' };
-  assert.equal(resolveValue(model, { path: '/count' }), 42);
-  assert.equal(resolveValue(model, { path: '/missing' }, 'default'), 'default');
-  assert.equal(resolveValue(model, { literalString: 'hi' }), 'hi');
-  assert.equal(resolveValue(model, { literalNumber: 7 }), 7);
-  assert.equal(resolveValue(model, { literalBoolean: false }), false);
 });
 
 test('sanitizeUrl allows http/https/mailto and blocks javascript/data', () => {
@@ -205,4 +195,86 @@ test('a batch that fails halfway changes nothing', () => {
     { createSurface: { surfaceId: 'other' } }, { createSurface: { surfaceId: 's' } }, { updateComponents: { surfaceId: 's', components: 'bad' } },
   ]));
   assert.deepEqual(store.listSurfaces(), before);
+});
+
+test('one object may hold several messages, a list may hold JSON text, and nothing at all is an error', () => {
+  const store = createA2UIStore();
+  const both = { createSurface: { surfaceId: 's' }, updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } };
+  assert.equal(store.applyBatch(both).length, 2);
+  assert.equal(store.applyBatch([JSON.stringify(both)]).length, 2);
+  assert.equal(store.listSurfaces()[0].components.length, 1);
+  for (const nothing of [[], '', '[]']) assert.throws(() => store.applyBatch(nothing), { code: 'invalid_payload' });
+});
+
+test('a root that arrives after its children takes over from the first component', () => {
+  const store = createA2UIStore();
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'title', component: 'Text', text: 'Report' }] } });
+  assert.equal(store.listSurfaces()[0].rootId, 'title');
+  store.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Column', children: ['title'] }] } });
+  assert.equal(store.listSurfaces()[0].rootId, 'root');
+});
+
+test('the version may be written as in the specification', () => {
+  const store = createA2UIStore();
+  store.applyMessage({ version: '1.0', createSurface: { surfaceId: 's' } });
+  assert.equal(store.listSurfaces()[0].version, 'v1.0');
+  assert.throws(() => store.applyMessage({ version: '2.0', createSurface: { surfaceId: 's' } }), { code: 'unsupported_version' });
+});
+
+test('prose, empty items, and empty messages in a list do not cost the ones that are right', () => {
+  const create = { createSurface: { surfaceId: 's' } };
+  const update = { updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } };
+  const drawn = (input) => {
+    const store = createA2UIStore();
+    store.applyBatch(input);
+    return store.listSurfaces()[0].components.length;
+  };
+  assert.equal(drawn(['Here is the UI', create, null, update]), 1);
+  assert.equal(drawn({ ...create, ...update, deleteSurface: {}, updateDataModel: {} }), 1);
+  assert.throws(() => drawn([create, '{"updateComponents": {']), { code: 'invalid_json' }, 'a broken message is still an error');
+  assert.throws(() => drawn(['only words']), { code: 'invalid_payload' });
+});
+
+test('an object that deletes and draws the same surface leaves it drawn', () => {
+  const store = createA2UIStore();
+  store.applyMessage({ createSurface: { surfaceId: 's', dataModel: { old: 1 } } });
+  store.applyBatch({ createSurface: { surfaceId: 's' }, updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text' }] }, deleteSurface: { surfaceId: 's' } });
+  assert.deepEqual(store.listSurfaces().map(({ components, dataModel }) => [components.length, dataModel]), [[1, {}]]);
+});
+
+test('a chat keeps its renamed surface, and its title, after the other chat deletes the original', () => {
+  const store = createA2UIStore();
+  const draw = (sessionId, title) => {
+    const ids = store.applyBatch([{ createSurface: { surfaceId: 'dashboard', ...(title ? { title } : {}) } }], { sessionId }).map(({ surfaceId }) => surfaceId);
+    store.markDrawn(ids, { sessionId, at: 1 });
+  };
+  const send = (sessionId, message) => store.applyBatch(message, { sessionId });
+  draw('A', 'Sales');
+  draw('B', 'Servers');
+  draw('B');
+  assert.deepEqual(store.listSurfaces().map(({ surfaceId, title }) => [surfaceId, title]), [['dashboard', 'Sales'], ['dashboard-2', 'Servers']]);
+  send('A', { deleteSurface: { surfaceId: 'dashboard' } });
+  send('B', { updateDataModel: { surfaceId: 'dashboard', path: '/up', value: 3 } });
+  assert.deepEqual(store.listSurfaces().map(({ surfaceId, dataModel }) => [surfaceId, dataModel]), [['dashboard-2', { up: 3 }]]);
+  send('B', { deleteSurface: { surfaceId: 'dashboard' } });
+  assert.deepEqual(store.listSurfaces(), []);
+});
+
+test('a root that arrives after a restart still takes over', () => {
+  const before = createA2UIStore();
+  before.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'title', component: 'Text' }] } });
+  const after = createA2UIStore();
+  after.restore(JSON.parse(JSON.stringify(before.listSurfaces())));
+  assert.equal(after.listSurfaces()[0].rootId, 'title');
+  after.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Column', children: ['title'] }] } });
+  assert.equal(after.listSurfaces()[0].rootId, 'root');
+});
+
+test('updates in the same millisecond still have their own time', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const store = createA2UIStore();
+  store.applyMessage({ createSurface: { surfaceId: 's' } });
+  const times = [1, 2, 3].map((value) => store.applyMessage({ updateDataModel: { surfaceId: 's', path: '/n', value } }).surface.updatedAt);
+  assert.equal(new Set(times).size, 3);
+  assert.deepEqual([...times].sort(), times);
 });

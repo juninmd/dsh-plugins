@@ -7,6 +7,7 @@ import {
   McpClientError,
   SPEC_2025,
   MAX_ETAG_ENTRIES,
+  MAX_LIST_PAGES,
   SPEC_2026,
   createMcpClient,
   extractToolUiUri,
@@ -258,4 +259,76 @@ test('a legacy server that never answers the initialized notification does not h
     new Promise((resolve) => setTimeout(resolve, 2000, 'hung')),
   ]);
   assert.equal(outcome.tools?.length, 1);
+});
+
+/** A server that answers its list in `pages`, and what it was asked. */
+function paged(pages, field = 'tools') {
+  const cursors = [];
+  const fetchImpl = async (_url, init) => {
+    const { id, params } = JSON.parse(init.body);
+    cursors.push(params.cursor);
+    const at = Number(params.cursor ?? 0);
+    const etag = `"${at}"`;
+    if (init.headers['if-none-match'] === etag) return new Response(null, { status: 304 });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id, result: { [field]: pages[at].items, nextCursor: pages[at].next } }), { headers: { 'content-type': 'application/json', etag } });
+  };
+  return { cursors, client: createMcpClient({ fetchImpl }) };
+}
+const plainServer = { id: 's1', url: 'https://mcp.example.com/mcp', protocolVersion: SPEC_2026, extensions: {} };
+
+test('a list in pages is read to the end, and says it is cached only when every page is', async () => {
+  const pages = [{ items: [{ name: 'a' }, { name: 'b' }], next: '1' }, { items: [], next: '2' }, { items: [{ name: 'c' }] }];
+  const { client, cursors } = paged(pages);
+  const first = await client.listTools(plainServer);
+  assert.deepEqual([first.tools.map(({ name }) => name), first.cached], [['a', 'b', 'c'], false]);
+  assert.deepEqual(cursors, [undefined, '1', '2'], 'the first request has no cursor');
+  const again = await client.listTools(plainServer);
+  assert.deepEqual([again.tools.length, again.cached], [3, true]);
+  const resources = paged([{ items: [{ uri: 'a://1' }], next: '1' }, { items: [{ uri: 'a://2' }], next: '' }], 'resources');
+  assert.equal((await resources.client.listResources(plainServer)).resources.length, 2);
+});
+
+test('a server that repeats a cursor, or always has one more page, does not hold the list', async () => {
+  const loop = paged([{ items: [{ name: 'a' }], next: '1' }, { items: [{ name: 'b' }], next: '1' }]);
+  assert.equal((await loop.client.listTools(plainServer)).tools.length, 2);
+  const same = paged([{ items: [{ name: 'a' }], next: '0' }]);
+  assert.equal((await same.client.listTools(plainServer)).tools.length, 1, 'the same page again adds nothing');
+  const endless = paged(Array.from({ length: MAX_LIST_PAGES + 5 }, (_item, index) => ({ items: [{ name: `t${index}` }], next: String(index + 1) })));
+  assert.equal((await endless.client.listTools(plainServer)).tools.length, MAX_LIST_PAGES);
+});
+
+test('a later page that fails leaves the tools already read, and the list says it is incomplete', async () => {
+  let page = 0;
+  const reply = (id, body) => new Response(JSON.stringify({ jsonrpc: '2.0', id, ...body }), { headers: { 'content-type': 'application/json' } });
+  const fetchImpl = async (_url, init) => {
+    const { id } = JSON.parse(init.body);
+    page += 1;
+    return page % 2 === 1 ? reply(id, { result: { tools: [{ name: 'a' }], nextCursor: 'p2' } }) : reply(id, { error: { code: -32602, message: 'Invalid cursor' } });
+  };
+  const { tools, incomplete } = await createMcpClient({ fetchImpl }).listTools(plainServer);
+  assert.deepEqual([tools.map(({ name }) => name), incomplete], [['a'], true]);
+  await assert.rejects(createMcpClient({ fetchImpl: async (_url, init) => reply(JSON.parse(init.body).id, { error: { code: 1, message: 'no' } }) }).listTools(plainServer), { code: 'rpc_error' });
+
+  // Pages that each take their time do not add up without end.
+  let count = 0;
+  const slow = async (_url, init) => {
+    await new Promise((resolve) => { setTimeout(resolve, 15); });
+    count += 1;
+    return reply(JSON.parse(init.body).id, { result: { tools: [{ name: `t${count}` }], nextCursor: String(count) } });
+  };
+  const started = Date.now();
+  assert.equal((await createMcpClient({ fetchImpl: slow, timeoutMs: 40 }).listTools(plainServer)).incomplete, true);
+  assert.ok(Date.now() - started < 600);
+});
+
+test('a tool has longer to answer than the other requests, and still has an end', async () => {
+  const fetchImpl = (_url, init) => new Promise((resolve, reject) => {
+    const { id } = JSON.parse(init.body);
+    const timer = setTimeout(() => resolve(new Response(JSON.stringify({ jsonrpc: '2.0', id, result: { content: [] } }), { headers: { 'content-type': 'application/json' } })), 80);
+    init.signal.addEventListener('abort', () => { clearTimeout(timer); reject(init.signal.reason); });
+  });
+  const patient = createMcpClient({ fetchImpl, timeoutMs: 20, callTimeoutMs: 2000 });
+  assert.deepEqual((await patient.callTool(plainServer, 'slow')).result, { content: [] });
+  await assert.rejects(patient.listTools(plainServer), { code: 'timeout' });
+  await assert.rejects(createMcpClient({ fetchImpl, callTimeoutMs: 20 }).callTool(plainServer, 'slow'), { code: 'timeout' });
 });

@@ -2,7 +2,7 @@
 
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { AgentPluginError } from './errors.js';
 
 const CLONE_TIMEOUT_MS = 120_000;
@@ -84,4 +84,11 @@ export async function cloneRepository(subprocess, { url, ref }, folder) {
 /** Whether two sources are the same plugin, whatever its version. */
 export function isSameSource(left, right) {
   return left.kind === right.kind && left.folder === right.folder && left.url === right.url && join(left.path ?? '.') === join(right.path ?? '.');
+}
+
+/** A plugin name for a source with no manifest: `anthropics-skills`, or the last folder of a longer address. */
+export function nameOfSource({ folder, url, path }) {
+  const isWhole = !path || join(path) === '.';
+  const words = folder ? [basename(folder)] : isWhole ? new URL(url).pathname.replace(/\.git$/, '').split('/').slice(-2) : [basename(path)];
+  return words.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64).replace(/-$/, '') || 'skills';
 }

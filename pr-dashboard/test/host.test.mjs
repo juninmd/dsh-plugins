@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { apply } from '../index.js';
 import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
 
+const stateFile = () => join(mkdtempSync(join(tmpdir(), 'pr-dashboard-')), 'readings.json');
 const makeRequest = (method, url, body, headers) => makeReq(method, body, headers, url);
 
 async function callRoute(route, request) {
@@ -62,7 +66,7 @@ function overviewFixture() {
 
 test('Host registers the panel routes and the shared agent tool', async () => {
   const { ctx, routes, tools } = createHost();
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   assert.equal(routes.has('/api/pr-dashboard/overview'), true);
   assert.equal(routes.has('/api/pr-dashboard/hosts'), true);
   const tool = tools.get('pr_dashboard');
@@ -88,7 +92,7 @@ test('Host registers the panel routes and the shared agent tool', async () => {
 test('routes reject untrusted or unauthenticated requests', async () => {
   const { ctx, routes } = createHost();
   ctx.connection.requestRejection = () => 401;
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const response = await callRoute(routes.get('/api/pr-dashboard/overview'),
     makeRequest('GET', '/api/pr-dashboard/overview'));
   assert.equal(response.statusCode, 401);
@@ -97,7 +101,7 @@ test('routes reject untrusted or unauthenticated requests', async () => {
 
 test('a saved host, overview, cache, tool, and deletion stay consistent without leaking tokens', async () => {
   const { ctx, records, routes, tools } = createHost();
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const tool = tools.get('pr_dashboard');
   const calls = [];
   const originalFetch = globalThis.fetch;
@@ -156,7 +160,7 @@ test('a saved host, overview, cache, tool, and deletion stay consistent without 
 
 test('host writes require JSON, a known action, and a token when no saved one exists', async () => {
   const { ctx, routes } = createHost();
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const route = routes.get('/api/pr-dashboard/hosts');
   let response = await callRoute(route, makeRequest('POST', '/api/pr-dashboard/hosts', { action: 'save' }, { 'content-type': 'text/plain' }));
   assert.equal(response.statusCode, 415);
@@ -183,7 +187,7 @@ test('a host mutation during an in-flight overview prevents caching the stale sn
       token: 'secret-token',
     },
   });
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const originalFetch = globalThis.fetch;
   let resolveOverview;
   let markStarted;
@@ -229,7 +233,7 @@ test('a host mutation during an in-flight overview prevents caching the stale sn
 
 test('moving a saved host to another origin needs a new token, so the old one never reaches the new server', async () => {
   const { ctx, records, routes } = createHost();
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const route = routes.get('/api/pr-dashboard/hosts');
   const seen = [];
   const originalFetch = globalThis.fetch;
@@ -264,7 +268,7 @@ test('an answer that a later one overtook does not make known changes news again
     kind: 'grant',
     payload: { v: 1, provider: 'github', baseUrl: 'https://ghe.acme.com', label: 'GHE', account: 'octo', token: 'secret-token' },
   });
-  apply(ctx);
+  apply(ctx, { stateFile: stateFile() });
   const withChecks = (state) => {
     const fixture = overviewFixture();
     fixture.data.authored.nodes[0].commits = { nodes: [{ commit: { statusCheckRollup: { state } } }] };

@@ -193,7 +193,7 @@ export function apply(ctx, config = {}) {
   };
 
   kit.route('/api/mcp-connect/servers', {
-    GET: () => ({ ok: true, servers: servers.list(), catalog: CATALOG.map(({ id, name: title, auth }) => ({ id, name: title, auth })) }),
+    GET: () => ({ ok: true, unreadable: servers.unreadable(), servers: servers.list(), catalog: CATALOG.map(({ id, name: title, auth }) => ({ id, name: title, auth })) }),
     POST: dispatch(changes),
   });
   kit.route('/api/mcp-connect/drafts', { POST: dispatch(readers) });

@@ -1,6 +1,6 @@
 {
   "name": "@local/mcp-client",
-  "version": "1.2.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.3", "dsh": ">=0.2.2" },

@@ -19,13 +19,13 @@ const SAVE_DELAY_MS = 300;
 const MAX_MESSAGE_CHARS = 8000;
 
 const CATALOG = [
-  'Components are flat: { id, component, ...props }; the one with id "root" is drawn, and `children` lists ids. Any value can be { path: "/pointer" } into the dataModel.',
-  'Layout: Column, Row, Card, Modal (children); Tabs (tabs: [{ label, child }]); Divider.',
-  'Content: Heading, Text, Badge (text, variant success|warn|error); Image (url, alt); List (items);',
+  'Components are flat: { id, component, ...props }; the one with id "root" is drawn, and `children` lists ids. Any value can be { path: "/pointer" } into the dataModel, or { call: "formatString", args: { value: "Hi ${/name}" } } (also formatNumber, formatCurrency, formatDate, pluralize).',
+  'Layout: Column, Row (justify, align), Card, List (children: ids, or { componentId, path } to repeat one component for each item of a list, with paths such as "name" relative to the item); Modal (trigger, content: ids); Tabs (tabs: [{ label, child }]); Divider.',
+  'Content: Heading, Text (simple Markdown), Badge (text, variant success|warn|error); Icon (name, such as check, warning, person, calendarToday, mail); Image (url, alt), Video, AudioPlayer (url, description);',
   'Metric (label, value, delta, tone success|error, hint); ProgressBar (label, value, max; without max, up to 1 is a fraction and larger is a percentage);',
-  'Table (columns: [{ key, label, type: text|number }], rows: [{...}], caption; the user can sort it);',
+  'Table (columns: [{ key, label, type: text|number }], rows: [{...}], caption; the user can sort it; text shows a number as it is, such as a year or an id);',
   'Chart (kind bar|line|area|pie|donut, title, unit, labels: [...], series: [{ name, values: [...] }], stacked; or data: [{ label, value }]).',
-  'Input: TextField, TextArea, CheckBox, DateTimeInput (label, value: { path }); Select (+ options: [{ label, value }]); Button (label, variant primary|danger, action: { name, context }).',
+  'Input: TextField, TextArea, CheckBox, DateTimeInput (label, value: { path }); Select (+ options: [{ label, value }] or a list of texts); ChoicePicker (options, value: a list, variant mutuallyExclusive|multipleSelection, displayStyle checkbox|chips); Slider (min, max, steps); any of them, and Button, takes checks: [{ condition: { call: "required|email|length|numeric", args }, message }]; Button (label, variant primary|danger, action: { name, context }).',
 ].join(' ');
 
 function readSaved(file, logger) {
@@ -149,9 +149,9 @@ export function apply(ctx, config = {}) {
     },
     required: ['messages'],
     async execute(args, exec) {
-      const results = store.applyBatch(args.messages);
-      const drawn = [...new Set(results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents').map(({ surfaceId }) => surfaceId))];
       const sessionId = exec?.agent?.session?.id ?? exec?.agent?.id;
+      const results = store.applyBatch(args.messages, { sessionId });
+      const drawn = [...new Set(results.filter(({ type }) => type === 'createSurface' || type === 'updateComponents').map(({ surfaceId }) => surfaceId))];
       if (sessionId) store.markDrawn(drawn, { sessionId, at: Date.now() });
       changed();
       return {

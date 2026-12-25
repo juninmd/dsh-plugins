@@ -44,7 +44,7 @@ Run `node homolog/fake-google.mjs` and point the plugin at it in `$DSH_HOME/prof
 - id: google-chat-digest
   config:
     chatUrl: http://127.0.0.1:4950/mcp
-    google: { authorize: 'http://127.0.0.1:4950/auth', token: 'http://127.0.0.1:4950/token', revoke: 'http://127.0.0.1:4950/revoke' }
+    google: { authorize: 'http://127.0.0.1:4950/auth', exchange: 'http://127.0.0.1:4950/token', revoke: 'http://127.0.0.1:4950/revoke' }
 ```
 
 Connect with the client `123-abc.apps.googleusercontent.com` and the secret `fake-secret`.

@@ -8,7 +8,8 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, renameSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { pluginDataFile, writeJsonAtomic } from './host-kit.js';
 import { DEFAULT_MODE, DEFAULT_STYLE, MAX_INSTRUCTION_CHARS, isMode, isStyle } from './personas.js';
 import { emptyCrew, parseCrew } from './crew.js';
@@ -84,8 +85,8 @@ function emptyState() {
 
 function parseState(text) {
   const raw = JSON.parse(text);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('the file does not hold a grok-mode state');
   const state = emptyState();
-  if (!raw || typeof raw !== 'object') return state;
   if (isMode(raw.mode)) state.mode = raw.mode;
   if (isStyle(raw.style)) state.style = raw.style;
   if (typeof raw.followUps === 'boolean') state.followUps = raw.followUps;
@@ -109,18 +110,45 @@ function parseState(text) {
   return state;
 }
 
+/** The latest unreadable file still beside `file`; its time makes the names sort by age. */
+function keptBeside(file) {
+  try {
+    const prefix = `${basename(file)}.unreadable-`;
+    const latest = readdirSync(dirname(file)).filter((name) => name.startsWith(prefix)).sort().at(-1);
+    return latest ? join(dirname(file), latest) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createStore({ file = defaultStateFile(), now = () => new Date() } = {}) {
   let state = emptyState();
   let loadError = null;
+  /** Where the unreadable file went once something was saved in its place, also by an earlier start. */
+  let keptAs = null;
   try {
     state = parseState(readFileSync(file, 'utf8'));
   } catch (error) {
     if (error && error.code !== 'ENOENT') loadError = error;
   }
+  if (!loadError) keptAs = keptBeside(file);
   const listeners = new Set();
   let queue = Promise.resolve();
 
   function persist() {
+    // A person can still repair agents and memories that did not load, so the first save must not replace them.
+    if (loadError && !keptAs) {
+      const copy = `${file}.unreadable-${now().toISOString().replace(/[:.]/g, '-')}`;
+      renameSync(file, copy);
+      try {
+        writeJsonAtomic(file, state);
+      } catch (error) {
+        renameSync(copy, file);
+        throw error;
+      }
+      keptAs = copy;
+      return;
+    }
     writeJsonAtomic(file, state);
   }
 
@@ -188,6 +216,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
   return {
     file,
     loadError,
+    get keptAs() { return keptAs; },
     get mode() { return state.mode; },
     get followUps() { return state.followUps; },
     get style() { return state.style; },

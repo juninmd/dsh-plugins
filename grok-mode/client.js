@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
         dismiss: 'Dismiss',
       },
       pt: {
@@ -55,6 +56,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
         dismiss: 'Fechar',
       },
     };
@@ -196,6 +198,11 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
+      }
+
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
       function glyph(size, children) {
         return h('svg', {
@@ -220,7 +227,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -230,6 +237,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personality, long-term memory, and research superpowers for every session.',
       loading: 'Loading…',
       loadFailed: 'Could not load Grok mode.',
+      unreadableKept: 'The saved agents and memories could not be read, so Grok mode started over. Nothing was deleted: the old file is at {file}. To bring it back, repair it, close the harness, and rename it to {original}. If you no longer need it, delete it and this notice goes away.',
+      unreadableBlocked: 'The saved agents and memories could not be read, and changes made now are not saved. Check the permissions of {file} and restart the harness.',
       retry: 'Retry',
       saveFailed: 'Could not save the change.',
       errorNotFound: 'This item no longer exists. Reload the page.',
@@ -414,6 +423,10 @@ window.__ModuleLoader__.load({
       routinePrompt: 'What should the agent do?',
       routinePromptPh: 'e.g. Search the news about AI and open source, and give me the 5 most important items with links.',
       routineAdd: 'Add routine',
+      routineEdit: 'Edit routine',
+      routineSave: 'Save routine',
+      errorPastDate: 'That date and time have already passed. Edit the routine and choose another.',
+      routineLate: 'late, was due {when}',
       routineRunNow: 'Run now',
       routineDelete: 'Delete routine',
       routineStarted: '“{title}” started. Open the chat to follow it.',
@@ -487,6 +500,8 @@ window.__ModuleLoader__.load({
       subtitle: 'Personalidade, memória de longo prazo e superpoderes de pesquisa em todas as sessões.',
       loading: 'Carregando…',
       loadFailed: 'Não foi possível carregar o Modo Grok.',
+      unreadableKept: 'Não foi possível ler os agentes e as memórias salvos, então o Modo Grok começou do zero. Nada foi apagado: o arquivo antigo está em {file}. Para recuperar, conserte o arquivo, feche o harness e renomeie para {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
+      unreadableBlocked: 'Não foi possível ler os agentes e as memórias salvos, e o que você mudar agora não será salvo. Confira as permissões de {file} e reinicie o harness.',
       retry: 'Tentar de novo',
       saveFailed: 'Não foi possível salvar a alteração.',
       errorNotFound: 'Este item não existe mais. Recarregue a página.',
@@ -671,6 +686,10 @@ window.__ModuleLoader__.load({
       routinePrompt: 'O que o agente deve fazer?',
       routinePromptPh: 'ex.: Pesquise as notícias de IA e open source e me traga as 5 mais importantes com links.',
       routineAdd: 'Adicionar rotina',
+      routineEdit: 'Editar rotina',
+      routineSave: 'Salvar rotina',
+      errorPastDate: 'Essa data e hora já passaram. Edite a rotina e escolha outra.',
+      routineLate: 'atrasada, era para {when}',
       routineRunNow: 'Executar agora',
       routineDelete: 'Excluir rotina',
       routineStarted: '“{title}” começou. Abra a conversa para acompanhar.',
@@ -1295,13 +1314,15 @@ window.__ModuleLoader__.load({
           agent ? null : h('span', { className: 'grk-muted' }, t('agentCreateHelp'))));
     }
 
-    function RoutineForm({ t, agent, onDone }) {
+    /** Creates a routine, or edits `routine`. */
+    function RoutineForm({ t, agent, routine: saved, onDone }) {
       const fid = useId();
       const names = weekdayNames();
       const [form, setForm] = useState(() => {
         const tomorrow = new Date(Date.now() + 86400000);
         const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-        return { title: '', time: '08:00', prompt: '', repeat: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, date: iso };
+        return { title: '', time: '08:00', prompt: '', repeat: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], dayOfMonth: 1, date: iso,
+          ...(saved ? { title: saved.title, time: saved.time, prompt: saved.prompt, repeat: saved.repeat, days: saved.days, dayOfMonth: saved.dayOfMonth ?? 1, date: saved.date ?? iso } : {}) };
       });
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState('');
@@ -1312,7 +1333,7 @@ window.__ModuleLoader__.load({
         try {
           const { dayOfMonth, date, ...base } = form;
           const routine = form.repeat === 'monthly' ? { ...base, dayOfMonth: Number(dayOfMonth) } : form.repeat === 'once' ? { ...base, date } : base;
-          await crewAct({ action: 'add-routine', agentId: agent.id, routine });
+          await crewAct(saved ? { action: 'update-routine', agentId: agent.id, routineId: saved.id, patch: routine } : { action: 'add-routine', agentId: agent.id, routine });
           onDone();
         } catch (failure) {
           setError(kit.errorText(failure, t));
@@ -1339,7 +1360,7 @@ window.__ModuleLoader__.load({
         h('textarea', { id: `${fid}-p`, className: 'grk-textarea', required: true, maxLength: 1000, value: form.prompt, placeholder: t('routinePromptPh'), onChange: (e) => setForm({ ...form, prompt: e.target.value }) }),
         error ? h('div', { className: 'grk-alert', role: 'alert' }, error) : null,
         h('div', { className: 'grk-actions' },
-          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || (form.repeat === 'weekly' && form.days.length === 0) }, t('routineAdd')),
+          h('button', { type: 'submit', className: 'grk-btn grk-btnPrimary', disabled: busy || (form.repeat === 'weekly' && form.days.length === 0) }, t(saved ? 'routineSave' : 'routineAdd')),
           h('button', { type: 'button', className: 'grk-btn', onClick: onDone }, t('cancel'))));
     }
 
@@ -1402,15 +1423,17 @@ window.__ModuleLoader__.load({
     }
 
     function RoutineList({ t, agent, crew, busy, run, compact, setNotice }) {
-      return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
+      const [editing, setEditing] = useState('');
+      return h('ul', { className: 'grk-routines' }, agent.routines.map((routine) => (editing === routine.id ? h('li', { key: routine.id }, h(RoutineForm, { t, agent, routine, onDone: () => setEditing('') })) : h('li', { key: routine.id, className: 'grk-routine', 'data-enabled': routine.enabled ? 'true' : 'false' },
         h('div', { className: 'grk-routineText' },
           h('div', { className: 'grk-routineTitle' }, routine.title),
           h('div', { className: 'grk-muted' }, routineWhen(t, routine), routine.enabled ? '' : ` · ${routine.repeat === 'once' && routine.runs && routine.runs.some((r) => r.status === 'done') ? t('onceDone') : t('paused')}`),
           !compact && routine.runs && routine.runs[0] ? h('div', { className: 'grk-runLine', 'data-run': routine.runs[0].status },
-            t('lastRun', { status: t(`run_${routine.runs[0].status}`), when: shortTime(routine.runs[0].at) })) : null),
+            t('lastRun', { status: t(`run_${routine.runs[0].status}`), when: shortTime(routine.runs[0].at) }), routine.runs[0].scheduledFor ? ` (${t('routineLate', { when: shortTime(routine.runs[0].scheduledFor) })})` : '') : null),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineRunNow'), 'aria-label': `${t('routineRunNow')}: ${routine.title}`, disabled: busy !== '' || !crew.schedulerReady, onClick: () => { void run(`run-${routine.id}`, { action: 'run-routine', agentId: agent.id, routineId: routine.id }, () => setNotice(t('routineStarted', { title: routine.title }))); } }, '▶'),
+        compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineEdit'), 'aria-label': `${t('routineEdit')}: ${routine.title}`, disabled: busy !== '', onClick: () => setEditing(routine.id) }, '✎'),
         compact ? null : h('button', { type: 'button', className: 'grk-iconBtn', title: t('routineDelete'), 'aria-label': `${t('routineDelete')}: ${routine.title}`, disabled: busy !== '', onClick: () => { void run(`del-${routine.id}`, { action: 'delete-routine', agentId: agent.id, routineId: routine.id }); } }, '✕'),
-        h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } }))));
+        h(Toggle, { checked: routine.enabled, label: `${routine.title}: ${routine.enabled ? t('on') : t('off')}`, disabled: busy !== '', onChange: (value) => { void run(`tg-${routine.id}`, { action: 'update-routine', agentId: agent.id, routineId: routine.id, patch: { enabled: value } }); } })))));
     }
 
     /** Shared busy/error/notice handling for agent actions. */
@@ -1676,6 +1699,7 @@ span.grk-headChip { cursor: default; }
 .grk-routine:first-child { border-top: 0; }
 .grk-routine[data-enabled='false'] .grk-routineTitle { color: var(--dsw-alias-label-secondary); }
 .grk-routineText { flex: 1; min-width: 0; }
+.grk-routine .grk-iconBtn { width: 24px; margin: 0 -2px; }
 .grk-routineTitle { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grk-iconBtn { width: 26px; height: 26px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; }
 @media (hover: hover) { .grk-iconBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); } }
@@ -2120,6 +2144,8 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
           .filter((m) => owner === 'all' || (owner === 'shared' ? !m.agentId : m.agentId === owner))
           .filter((m) => needle === '' || m.text.toLowerCase().includes(needle) || m.tags.some((tag) => tag.includes(needle)));
         body = [
+          state.unreadable ? h('div', { key: 'unreadable', className: 'grk-alert', role: 'alert', style: { marginTop: 16, overflowWrap: 'anywhere' } },
+            t(state.unreadable.isSaving ? 'unreadableKept' : 'unreadableBlocked', { file: state.unreadable.file, original: state.unreadable.original })) : null,
           state.privateMode ? h('div', { key: 'banner', className: 'grk-banner', role: 'status' },
             h('span', null, '🕶️ ', t('privateBanner')),
             h('button', { type: 'button', className: 'grk-btn', disabled: busy, onClick: () => { void act({ action: 'set-private', value: false }); } }, t('privateOff'))) : null,

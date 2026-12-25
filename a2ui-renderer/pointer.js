@@ -159,24 +159,3 @@ export function deletePointer(model, pointer) {
   else delete target[last];
   return copies[0];
 }
-
-/**
- * Resolve a dynamic binding (`{ path: "/..." }`) or literal value.
- */
-export function resolveValue(dataModel, binding, fallback = undefined) {
-  if (binding === undefined || binding === null) return fallback;
-  if (isPlainObject(binding) && typeof binding.path === 'string') {
-    const resolved = getPointer(dataModel, binding.path);
-    return resolved === undefined ? fallback : resolved;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalString')) {
-    return binding.literalString;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalNumber')) {
-    return binding.literalNumber;
-  }
-  if (isPlainObject(binding) && Object.prototype.hasOwnProperty.call(binding, 'literalBoolean')) {
-    return binding.literalBoolean;
-  }
-  return binding;
-}

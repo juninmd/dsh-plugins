@@ -42,6 +42,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
         dismiss: 'Dismiss',
       },
       pt: {
@@ -61,6 +62,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
         dismiss: 'Fechar',
       },
     };
@@ -202,6 +204,11 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
+      }
+
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
       function glyph(size, children) {
         return h('svg', {
@@ -226,7 +233,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -256,6 +263,15 @@ window.__ModuleLoader__.load({
       subjects: 'Subjects',
       priority: 'Needs attention',
       actions: 'To do',
+      tabs: 'What to show',
+      tabDigests: 'Digests',
+      tabPending: 'To do',
+      noPending: 'Nothing to do. What your conversations ask of you appears here, from every saved digest.',
+      pendingHint: 'From the last {n} digest(s). Marking here changes nothing in Google Chat.',
+      pendingMore: 'Showing {n} of {total}. The others appear as you finish these.',
+      doneTitle: 'Done ({n})',
+      doneMore: 'The last {n}. To undo an older one, open its digest.',
+      errorItemGone: 'This item left the list with its digest.',
       sources: 'Open in Chat:',
       direct: 'Direct: {name}',
       copy: 'Copy',
@@ -274,7 +290,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Finish the sign-in on Google\'s page. This panel updates by itself.',
       pasteAddress: 'The page did not open after the sign-in? Paste its address here',
       finish: 'Finish',
-      cancel: 'Cancel',
       reconnect: 'Google no longer accepts this access. Sign in again to go back to receiving digests.',
       times: 'Times of the day',
       timeN: 'Time {n}',
@@ -332,6 +347,15 @@ window.__ModuleLoader__.load({
       subjects: 'Assuntos',
       priority: 'Pede atenção',
       actions: 'Pendências',
+      tabs: 'O que mostrar',
+      tabDigests: 'Resumos',
+      tabPending: 'Pendências',
+      noPending: 'Nada pendente. O que as suas conversas pedem a você aparece aqui, de todos os resumos salvos.',
+      pendingHint: 'Dos últimos {n} resumo(s). Marcar aqui não muda nada no Google Chat.',
+      pendingMore: 'Mostrando {n} de {total}. As outras aparecem conforme você termina estas.',
+      doneTitle: 'Feitas ({n})',
+      doneMore: 'As últimas {n}. Para desfazer uma mais antiga, abra o resumo dela.',
+      errorItemGone: 'Este item saiu da lista junto com o resumo dele.',
       sources: 'Abrir no Chat:',
       direct: 'Direta: {name}',
       copy: 'Copiar',
@@ -350,7 +374,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Termine o login na página do Google. Este painel se atualiza sozinho.',
       pasteAddress: 'A página não abriu depois do login? Cole aqui o endereço dela',
       finish: 'Concluir',
-      cancel: 'Cancelar',
       reconnect: 'O Google não aceita mais este acesso. Entre de novo para voltar a receber os resumos.',
       times: 'Horários do dia',
       timeN: 'Horário {n}',
@@ -407,7 +430,15 @@ window.__ModuleLoader__.load({
 .gcd-topicHead h3 { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
 .gcd-emoji { font-size: 18px; line-height: 22px; }
 .gcd-actionsBox { padding: 2px 0 2px 12px; border-left: 3px solid var(--dsw-alias-state-success-primary); }
-.gcd-actionsBox ul { margin: 4px 0 0; padding-left: 18px; }
+.gcd-actionsBox ul { margin: 6px 0 0; }
+.gcd-pending { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gcd-page details .gcd-pending { margin-top: 10px; }
+.gcd-action { display: flex; align-items: flex-start; gap: 10px; }
+.gcd-checkbox { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.gcd-checkbox:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.gcd-actionText { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.gcd-action[data-done] .gcd-actionText > :first-child { color: var(--dsw-alias-label-secondary); text-decoration: line-through; }
+@media (pointer: coarse) { .gcd-checkbox { width: 22px; height: 22px; } }
 .gcd-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 8px; }
 .gcd-mediaItem { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; color: var(--dsw-alias-label-primary); text-decoration: none; font-size: 12px; line-height: 18px; }
 .gcd-mediaItem img { display: block; width: 100%; height: 110px; object-fit: cover; background: var(--dsw-alias-bg-layer-2); }
@@ -506,8 +537,54 @@ window.__ModuleLoader__.load({
         h('span', null, h('span', { 'aria-hidden': true }, MEDIA_EMOJI[item.kind]), ` ${item.name}`));
     }
 
-    function Topic({ t, topic }) {
-      const labels = { code: { copyLabel: t('copy'), copiedLabel: t('copied') }, footnotes: t('footnotes') };
+    const labelsOf = (t) => ({ code: { copyLabel: t('copy'), copiedLabel: t('copied') }, footnotes: t('footnotes') });
+    const sourceLink = (t, source) => h('a', { key: source.url, className: 'gcd-link', href: source.url, ...external },
+      source.direct ? t('direct', { name: source.conversation }) : source.conversation);
+
+    /** One pending item with its box. The text has links, so it names the box instead of being its label. */
+    function ActionItem({ t, id, text, isDone, onDone, children }) {
+      const textId = useId();
+      return h('li', { className: 'gcd-action', 'data-done': isDone ? '' : undefined },
+        h('input', { type: 'checkbox', className: 'gcd-checkbox', checked: isDone, 'aria-labelledby': textId, onChange: (event) => onDone(id, event.target.checked) }),
+        h('div', { className: 'gcd-actionText' }, h('div', { id: textId }, h(MarkdownText, { text, labels: labelsOf(t) })), children));
+    }
+
+    /** What the conversations ask of the user, gathered from every saved digest. */
+    function Pending({ t, host, onDone }) {
+      const lists = useRef(null);
+      const focusAt = useRef(null);
+      const boxes = () => [...(lists.current?.querySelectorAll?.('.gcd-checkbox') ?? [])];
+      // A marked item leaves its list, so the focus goes to the one that took its place.
+      useEffect(() => {
+        if (focusAt.current === null) return;
+        const left = boxes();
+        left[Math.min(focusAt.current, left.length - 1)]?.focus();
+        focusAt.current = null;
+      }, [host.pending]);
+      const mark = (id, isDone) => {
+        focusAt.current = boxes().indexOf(document.activeElement);
+        if (focusAt.current === -1) focusAt.current = null;
+        void onDone(id, isDone);
+      };
+      const item = (isDone) => ({ id, text, to, topic, emoji, priority, sources }) => h(ActionItem, { key: id, t, id, text, isDone, onDone: mark },
+        h('div', { className: 'gcd-sources' },
+          priority === 'high' && !isDone ? h('span', { className: 'gcd-badge', 'data-tone': 'warn' }, t('priority')) : null,
+          h('span', null, `${emoji} ${topic} · ${moment(to)}`),
+          sources.map((source) => sourceLink(t, source))));
+      return h('div', { ref: lists, className: 'gcd-stack' },
+        host.pending.length === 0 ? h('p', { className: 'gcd-empty' }, t('noPending')) : [
+          h('p', { key: 'hint', className: 'gcd-hint' }, t('pendingHint', { n: host.digests.length })),
+          h('ul', { key: 'list', className: 'gcd-pending' }, host.pending.map(item(false))),
+          host.pendingCount > host.pending.length ? h('p', { key: 'more', className: 'gcd-hint' }, t('pendingMore', { n: host.pending.length, total: host.pendingCount })) : null,
+        ],
+        host.done.length > 0 ? h('details', null,
+          h('summary', { className: 'gcd-label' }, t('doneTitle', { n: host.doneIds.length })),
+          host.doneIds.length > host.done.length ? h('p', { className: 'gcd-hint' }, t('doneMore', { n: host.done.length })) : null,
+          h('ul', { className: 'gcd-pending' }, host.done.map(item(true)))) : null);
+    }
+
+    function Topic({ t, topic, idOf, isDone, onDone }) {
+      const labels = labelsOf(t);
       return h('li', { className: 'gcd-card gcd-topic', 'data-priority': topic.priority },
         h('div', { className: 'gcd-topicHead' },
           h('span', { className: 'gcd-emoji', 'aria-hidden': true }, topic.emoji),
@@ -517,13 +594,13 @@ window.__ModuleLoader__.load({
         topic.media.length > 0 ? h('div', { className: 'gcd-media' }, topic.media.map((item) => h(Media, { key: `${item.url}${item.name}`, item }))) : null,
         topic.actions.length > 0 ? h('div', { className: 'gcd-actionsBox' },
           h('strong', null, h('span', { 'aria-hidden': true }, '✅ '), t('actions')),
-          h('ul', null, topic.actions.map((action, index) => h('li', { key: index }, h(MarkdownText, { text: action, labels }))))) : null,
+          h('ul', { className: 'gcd-pending' }, topic.actions.map((text, index) => h(ActionItem, { key: index, t, id: idOf(index), text, isDone: isDone(idOf(index)), onDone })))) : null,
         topic.sources.length > 0 ? h('div', { className: 'gcd-sources' }, t('sources'),
-          topic.sources.map((source) => h('a', { key: source.url, className: 'gcd-link', href: source.url, ...external },
-            source.direct ? t('direct', { name: source.conversation }) : source.conversation))) : null);
+          topic.sources.map((source) => sourceLink(t, source))) : null);
     }
 
-    function Digest({ t, host, report }) {
+    function Digest({ t, host, report, onDone }) {
+      const isDone = (key) => host.doneIds.includes(key);
       const id = useId();
       const [picked, setPicked] = useState(null);
       const [digest, setDigest] = useState(null);
@@ -556,7 +633,7 @@ window.__ModuleLoader__.load({
           digest.headline ? h('p', { className: 'gcd-headline' }, digest.headline) : null,
           h('p', { className: 'gcd-hint' }, t(digest.messageCount === 1 ? 'periodOne' : 'period', { from: moment(digest.from), to: moment(digest.to), n: digest.messageCount })),
           digest.incomplete ? h('p', { className: 'gcd-hint' }, t('incomplete')) : null,
-          h('ul', { className: 'gcd-topics', 'aria-label': t('subjects') }, digest.topics.map((topic, index) => h(Topic, { key: index, t, topic })))),
+          h('ul', { className: 'gcd-topics', 'aria-label': t('subjects') }, digest.topics.map((topic, index) => h(Topic, { key: index, t, topic, idOf: (at) => `${digest.id}:${index}:${at}`, isDone, onDone })))),
       ];
     }
 
@@ -632,7 +709,9 @@ window.__ModuleLoader__.load({
 
     function Panel({ t, onClose }) {
       const { host, error: loadError } = useStore();
+      const id = useId();
       const [settings, setSettings] = useState(false);
+      const [tab, setTab] = useState('digests');
       const [busy, setBusy] = useState(false);
       const [failure, setFailure] = useState(null);
       const closeButton = useRef(null);
@@ -666,6 +745,7 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const onDone = (item, isDone) => act('done', { id: item, isDone });
       const connected = host?.account.state === 'connected';
       // While Google is refusing the access, the form below already says what to do.
       const routineError = host && !host.running && !(host.account.state === 'expired' && host.error?.code === 'signin_expired') ? host.error : null;
@@ -680,6 +760,7 @@ window.__ModuleLoader__.load({
           host && !settings ? iconButton('settings', t('settings'), () => { setFailure(null); setSettings(true); }) : null,
           onClose ? iconButton('close', t('close'), onClose, { ref: closeButton }) : null),
         h('div', { className: 'gcd-body' },
+          h(kit.Unreadable, { t, unreadable: host?.unreadable }),
           error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' },
             h('span', null, errorText(error, t)),
             failure ? h('button', { type: 'button', className: 'gcd-bannerClose', 'aria-label': t('dismiss'), onClick: () => setFailure(null) }, '×') : null) : null,
@@ -688,7 +769,12 @@ window.__ModuleLoader__.load({
               : [
                 connected ? h('p', { key: 'status', className: 'gcd-hint', role: 'status' }, host.running ? t('running') : t('nextRun', { time: moment(host.nextRunAt) }))
                   : h(Setup, { key: 'setup', t, account: host.account, act, busy }),
-                connected || host.digests.length > 0 ? h(Digest, { key: 'digest', t, host, report: setFailure }) : null,
+                host.digests.length > 0 ? h(kit.Tabs, {
+                  key: 'tabs', id, label: t('tabs'), value: tab, onChange: setTab,
+                  items: [{ id: 'digests', label: t('tabDigests') }, { id: 'pending', label: t('tabPending'), count: host.pendingCount }],
+                }) : null,
+                connected || host.digests.length > 0 ? h('div', { key: 'view', className: 'gcd-stack', ...(host.digests.length > 0 ? kit.tabPanelProps(id, tab) : {}) },
+                  tab === 'pending' && host.digests.length > 0 ? h(Pending, { t, host, onDone }) : h(Digest, { t, host, report: setFailure, onDone })) : null,
               ]));
     }
 

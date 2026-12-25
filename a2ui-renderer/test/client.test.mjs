@@ -215,3 +215,296 @@ test('what the user typed reaches the chat also when the button has a context', 
   assert.deepEqual(sent.map(JSON.parse), [{ id: 7 }, { context: { id: 7 }, dataModel: { note: 'hi' } }]);
   client.dispose();
 });
+
+test('numbers keep small values, and years and ids have no thousands separator', async () => {
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['table', 'metric'] },
+    { id: 'table', component: 'Table', columns: [{ key: 'year', label: 'Founded', type: 'text' }, { key: 'pr', label: 'PR' }, { key: 'lines', label: 'Lines' }], rows: [{ year: 2024, pr: 1313, lines: 1500 }] },
+    { id: 'metric', component: 'Metric', label: 'Cost', value: 0.0042 },
+  ]);
+  assert.match(textOf(await client.renderPanel()), /2024\s*1313\s*1,500/);
+  assert.match(textOf(await client.renderPanel()), /0\.0042/);
+  client.dispose();
+});
+
+test('only whole numbers under the name of a year or an id go without separators', async () => {
+  const cells = async (key, label, ...values) => {
+    const { client } = await open([{ id: 'root', component: 'Table', columns: [{ key, label }], rows: values.map((value) => ({ [key]: value })) }]);
+    const found = findAll(await client.renderPanel(), (node) => node.type === 'td').map((node) => textOf(node.children).trim());
+    client.dispose();
+    return found;
+  };
+  for (const [key, label] of [['userId', undefined], ['prNumber', undefined], ['order_id', 'Pedido'], ['x', 'Ano'], ['x', '#']]) assert.deepEqual(await cells(key, label, 12345), ['12345'], key + label);
+  assert.deepEqual(await cells('x', 'Receita por ano', 1234567.891), ['1,234,567.89']);
+  assert.deepEqual(await cells('x', '# of sales', 1234567), ['1,234,567']);
+  assert.deepEqual(await cells('cost', 'Cost per year', 0.1 + 0.2), ['0.3']);
+  assert.deepEqual(await cells('total', undefined, 1234567.891, 'n/a'), ['1,234,567.89', 'n/a']);
+  const { client } = await open([{ id: 'root', component: 'Metric', label: 'Ano', value: 2026 }]);
+  assert.match(textOf(await client.renderPanel()), /Ano\s+2026/);
+  client.dispose();
+});
+
+test('a form drawn again under the same name starts without what was typed in the old one', async () => {
+  const { host, client } = await open([{ id: 'root', component: 'TextField', label: 'Name', value: { path: '/value' } }], { value: '' });
+  const input = async () => findAll(await client.renderPanel(), (node) => node.type === 'input')[0];
+  (await input()).props.onChange({ target: { value: 'Ana' } });
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  await host.call('POST', '/api/a2ui/messages', { messages: [
+    { createSurface: { surfaceId: 's1', dataModel: { value: '10' } } },
+    { updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'TextField', label: 'Price', value: { path: '/value' } }] } },
+  ] });
+  button(await client.renderPanel(), 'Refresh').props.onClick();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  await input();
+  assert.equal((await input()).props.value, '10');
+  client.dispose();
+});
+
+test('an empty cell does not turn a column of numbers into text', async () => {
+  const { client } = await open([{ id: 'root', component: 'Table', columns: [{ key: 'total', label: 'Total' }], rows: [{ total: 1200 }, { total: null }, { total: -10 }, { total: 900 }, { total: -5 }] }]);
+  byClass(await client.renderPanel(), 'a2ui-sort')[0].props.onClick();
+  const cells = findAll(await client.renderPanel(), (node) => node.type === 'td').map((node) => textOf(node.children).trim());
+  assert.deepEqual(cells, ['-10', '-5', '900', '1,200', '']);
+  client.dispose();
+});
+
+test('a select asks for a choice, takes plain texts and bound options, and sends the value as declared', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['size', 'port', 'ok'] },
+    { id: 'size', component: 'Select', value: { path: '/size' }, options: ['small', 'large'] },
+    { id: 'port', component: 'Select', value: { path: '/port' }, options: { path: '/ports' } },
+    { id: 'ok', component: 'Button', label: 'Go', action: { name: 'go' } },
+  ], { ports: [{ label: 'Web', value: 80 }] });
+  const selects = async () => findAll(await client.renderPanel(), (node) => node.type === 'select');
+  const [size, port] = await selects();
+  assert.match(textOf(size.children), /^\s*Choose….*small.*large/);
+  size.props.onChange({ target: { value: 'large' } });
+  port.props.onChange({ target: { value: '80' } });
+  assert.doesNotMatch(textOf((await selects())[1].children), /Choose/);
+  button(await client.renderPanel(), 'Go').props.onClick();
+  await client.renderPanel();
+  const [{ dataModel }] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([dataModel.size, dataModel.port], ['large', 80]);
+  client.dispose();
+});
+
+test('an update by the agent keeps what the user is typing', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['note', 'build'] },
+    { id: 'note', component: 'TextField', value: { path: '/note' } },
+    { id: 'build', component: 'ProgressBar', label: 'Build', value: { path: '/done' }, max: { path: '/total' } },
+  ], { note: '', done: 1, total: 4 });
+  const row = () => client.renderSlot('tool.call.toolview', rowOf(JSON.stringify({ ok: true, surfaces: [{ surfaceId: 's1' }], drawn: ['s1'] })));
+  const input = async () => findAll(await row(), (node) => node.type === 'input')[0];
+  await row();
+  (await input()).props.onChange({ target: { value: 'half written' } });
+  await host.tools.get('a2ui_render').execute({ messages: [{ updateDataModel: { surfaceId: 's1', path: '/done', value: 3 } }] });
+  await client.renderSlot('tool.call.toolview', { phase: 'preparing', block: {} });
+  assert.match(textOf(await row()), /Build \(75%\)/);
+  assert.equal((await input()).props.value, 'half written');
+  client.dispose();
+});
+
+test('an action whose event is only a word keeps its name and context', async () => {
+  const { host, client } = await open([{ id: 'root', component: 'Button', label: 'Go', action: { name: 'approve', event: 'click', context: { id: 7 } } }]);
+  button(await client.renderPanel(), 'Go').props.onClick();
+  await client.renderPanel();
+  const [action] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([action.name, action.context], ['approve', { id: 7 }]);
+  client.dispose();
+});
+
+test('a card and a button may name one child, and an action may be an event, as in the specification', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Card', child: 'ok' },
+    { id: 'ok', component: 'Button', child: 'label', action: { event: { name: 'approve', context: { id: 7 } } } },
+    { id: 'label', component: 'Text', text: 'Approve' },
+  ]);
+  const tree = await client.renderPanel();
+  button(tree, 'Approve').props.onClick();
+  await client.renderPanel();
+  const [action] = (await host.call('GET', '/api/a2ui/actions')).json().actions;
+  assert.deepEqual([action.name, action.context], ['approve', { id: 7 }]);
+  client.dispose();
+});
+
+test('one component repeats for each item, reads its fields, and writes back to the right one', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['list', 'send'] },
+    { id: 'list', component: 'List', children: { componentId: 'row', path: '/items' } },
+    { id: 'row', component: 'Row', children: ['nth', 'name', 'qty'] },
+    { id: 'nth', component: 'Text', text: { '@call': 'formatString', args: { value: '${@index(offset: 1)}. ${name}' } } },
+    { id: 'name', component: 'TextField', value: { '@path': 'name' } },
+    { id: 'qty', component: 'Slider', label: 'Boxes', max: 10, steps: 10, value: { path: 'qty' } },
+    { id: 'send', component: 'Button', label: 'Send', action: { event: { name: 'save', context: { items: { path: '/items' } } } } },
+  ], { items: [{ name: 'Tea', qty: 1 }, { name: 'Rice', qty: 2 }] });
+  const tree = await client.renderPanel();
+  assert.match(textOf(tree), /1\. Tea.*2\. Rice/s);
+  const inputs = findAll(tree, (node) => node.type === 'input');
+  assert.deepEqual(inputs.map(({ props }) => props.value), ['Tea', 1, 'Rice', 2]);
+  assert.equal(inputs[1].props.step, 1);
+  inputs[2].props.onChange({ target: { value: 'Beans' } });
+  inputs[3].props.onChange({ target: { value: '7' } });
+  button(await client.renderPanel(), 'Send').props.onClick();
+  await client.renderPanel();
+  const { actions } = JSON.parse(await host.tools.get('a2ui_actions').execute({}, {}));
+  assert.deepEqual(actions[0].context.items, [{ name: 'Tea', qty: 1 }, { name: 'Beans', qty: 7 }]);
+  client.dispose();
+});
+
+test('a choice picker keeps a list: one value, or several in the order of the options', async () => {
+  const options = [{ label: 'Red', value: 'r' }, { label: 'Green', value: 'g' }, { label: 'Blue', value: 'b' }];
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['one', 'many', 'seen'] },
+    { id: 'one', component: 'ChoicePicker', label: 'One', options, value: { path: '/one' }, displayStyle: 'chips' },
+    { id: 'many', component: 'ChoicePicker', label: 'Many', options, value: { path: '/many' }, variant: 'multipleSelection', filterable: true },
+    { id: 'seen', component: 'Text', text: { call: 'formatString', args: { value: '${/one} ${/many}' } } },
+  ], { one: ['r'], many: ['b'] });
+  const picks = (tree, type) => findAll(tree, (node) => node.props.type === type);
+  picks(await client.renderPanel(), 'radio')[1].props.onChange();
+  picks(await client.renderPanel(), 'checkbox')[0].props.onChange();
+  const both = await client.renderPanel();
+  assert.match(textOf(both), /\["g"\] \["r","b"\]/);
+  picks(both, 'checkbox')[2].props.onChange();
+  picks(await client.renderPanel(), 'search')[0].props.onChange({ target: { value: 'gre' } });
+  const tree = await client.renderPanel();
+  assert.match(textOf(tree), /\["g"\] \["r"\]/);
+  assert.equal(picks(tree, 'checkbox').length, 1, 'the filter leaves what matches');
+  client.dispose();
+});
+
+test('checks explain a field once it was touched, and keep the button off until they hold', async () => {
+  const check = (call, message) => [{ condition: { '@call': call, args: { value: { '@path': '/email' } } }, message }];
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['email', 'send'] },
+    { id: 'email', component: 'TextField', label: 'Email', value: { '@path': '/email' }, '@checks': check('email', 'Not an address') },
+    { id: 'send', component: 'Button', label: 'Send', checks: check('required', 'Type the email first'), action: { name: 'x' } },
+  ], { email: '' });
+  const before = await client.renderPanel();
+  assert.doesNotMatch(textOf(before), /Not an address/);
+  assert.match(textOf(before), /Type the email first/);
+  assert.equal(button(before, 'Send').props.disabled, true);
+  findAll(before, (node) => node.type === 'input')[0].props.onChange({ target: { value: 'ana' } });
+  const wrong = await client.renderPanel();
+  assert.match(textOf(wrong), /Not an address/);
+  assert.equal(findAll(wrong, (node) => node.type === 'input')[0].props['aria-invalid'], 'true');
+  assert.equal(button(wrong, 'Send').props.disabled, false);
+  client.dispose();
+});
+
+test('text takes simple Markdown and leaves HTML and links as text', async () => {
+  const { client } = await open([{ id: 'root', component: 'Text', text: '## Title\nA **bold** `x_y`, 2 * 3 * 4\n- one\n- two\n<b>no</b> [a](https://b.dev)' }]);
+  const tree = await client.renderPanel();
+  const plain = await open([{ id: 'root', component: 'Text', text: ' - Qty: ' }]);
+  const all = (type) => findAll(byClass(tree, 'a2ui-marked'), (node) => node.type === type).map((node) => textOf(node.children));
+  assert.deepEqual([all('h3'), all('strong'), all('code'), all('li'), all('em'), all('a')], [['Title'], ['bold'], ['x_y'], ['one', 'two'], [], []]);
+  assert.equal(findAll(await plain.client.renderPanel(), (node) => node.type === 'li').length, 0, 'a dash inside a sentence is not a list');
+  plain.client.dispose();
+  assert.match(textOf(tree), /<b>no<\/b> \[a\]\(https:\/\/b\.dev\)/);
+  client.dispose();
+});
+
+test('a button opens an address in a new tab, and never one that runs code', async (t) => {
+  const opened = [];
+  const link = (id, url) => ({ id, component: 'Button', label: id, action: { functionCall: { call: 'openUrl', args: { url } } } });
+  const { client } = await open([{ id: 'root', component: 'Row', children: ['good', 'bad'] }, link('good', { path: '/url' }), link('bad', 'javascript:alert(1)')], { url: 'https://a.dev/x' });
+  globalThis.window.open = (...args) => opened.push(args);
+  t.after(() => { delete globalThis.window.open; });
+  const tree = await client.renderPanel();
+  button(tree, 'good').props.onClick();
+  assert.equal(button(tree, 'bad').props.disabled, true);
+  assert.deepEqual(opened, [['https://a.dev/x', '_blank', 'noopener,noreferrer']]);
+  client.dispose();
+});
+
+test('icons, an icon button, and a dialog are drawn with names a reader can hear', async () => {
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['ok', 'none', 'btn', 'dialog'] },
+    { id: 'ok', component: 'Icon', name: 'check' }, { id: 'none', component: 'Icon', name: 'constructor' },
+    { id: 'btn', component: 'Button', child: 'cart', action: { name: 'buy' } }, { id: 'cart', component: 'Icon', name: 'shoppingCart' },
+    { id: 'dialog', component: 'Modal', trigger: 'more', content: 'details' },
+    { id: 'more', component: 'Button', label: 'More', action: { name: 'more' } }, { id: 'details', component: 'Text', text: 'Details' },
+  ]);
+  const tree = await client.renderPanel();
+  assert.equal(byClass(tree, 'a2ui-icon').length, 2);
+  assert.equal(findAll(tree, (node) => node.type === 'button' && node.props['aria-label'] === 'shopping cart').length, 1);
+  const [dialog] = findAll(tree, (node) => node.type === 'dialog');
+  assert.match(textOf(dialog.children), /Details\s+Close/);
+  client.dispose();
+});
+
+test('a moment with a time zone fills the date field in the time of this computer', async () => {
+  const at = '2026-12-24T18:05:00Z';
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['both', 'day', 'time'] },
+    { id: 'both', component: 'DateTimeInput', enableDate: true, enableTime: true, value: { path: '/at' } },
+    { id: 'day', component: 'DateTimeInput', enableDate: true, value: { path: '/at' } },
+    { id: 'time', component: 'DateTimeInput', enableDate: false, enableTime: true, value: '18:05:30' },
+  ], { at });
+  const inputs = findAll(await client.renderPanel(), (node) => node.type === 'input').map(({ props }) => [props.type, props.value]);
+  assert.equal(new Date(inputs[0][1]).toISOString(), '2026-12-24T18:05:00.000Z');
+  assert.deepEqual(inputs, [
+    ['datetime-local', inputs[0][1]], ['date', '2026-12-24'], ['time', '18:05'],
+  ]);
+  client.dispose();
+});
+
+test('a value typed on one item does not move to the item that takes its place', async () => {
+  const update = async (host, client, items) => {
+    await host.call('POST', '/api/a2ui/messages', { messages: { updateDataModel: { surfaceId: 's1', path: '/items', value: items } } });
+    button(await client.renderPanel(), 'Refresh').props.onClick();
+    await client.renderPanel();
+    return findAll(await client.renderPanel(), (node) => node.type === 'input').map(({ props }) => props.value);
+  };
+  for (const id of [undefined, 1]) {
+    const { host, client } = await open([
+      { id: 'root', component: 'List', children: { componentId: 'qty', path: '/items' } }, { id: 'qty', component: 'TextField', value: { path: 'qty' } },
+    ], { items: [{ id, name: 'Apples', qty: '1' }, { id: id && 2, name: 'Rice', qty: '2' }] });
+    findAll(await client.renderPanel(), (node) => node.type === 'input')[0].props.onChange({ target: { value: '50' } });
+    assert.deepEqual(await update(host, client, [{ id, name: 'Apples', qty: '1' }, { id: id && 3, name: 'Tea', qty: '9' }]), ['50', '9'], 'the same item keeps it');
+    assert.deepEqual(await update(host, client, [{ id: id && 2, name: 'Rice', qty: '2' }]), ['2']);
+    assert.deepEqual(await update(host, client, []), []);
+    client.dispose();
+  }
+});
+
+test('lists inside lists stop at the node budget', async () => {
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: { componentId: 'a', path: '/i' } }, { id: 'a', component: 'Column', children: { componentId: 'b', path: '/i' } },
+    { id: 'b', component: 'Column', children: { componentId: 'c', path: '/i' } }, { id: 'c', component: 'Text', text: 'x' },
+  ], { i: Array.from({ length: 500 }, (_item, n) => n) });
+  assert.ok(findAll(await client.renderPanel(), () => true).length < 6000);
+  client.dispose();
+});
+
+test('a moment with a zone goes back with one, and a slider nobody touched says so', async () => {
+  const { host, client } = await open([
+    { id: 'root', component: 'Column', children: ['at', 'level', 'go'] },
+    { id: 'at', component: 'DateTimeInput', enableDate: true, enableTime: true, value: { path: '/at' } },
+    { id: 'level', component: 'Slider', label: 'Level', max: 100, value: { path: '/level' } },
+    { id: 'go', component: 'Button', child: 'row', action: { name: 'go' } },
+    { id: 'row', component: 'Row', children: ['icon', 'words'] }, { id: 'icon', component: 'Icon', name: 'check' }, { id: 'words', component: 'Text', text: 'Buy now' },
+  ], { at: '2026-01-10T13:00:00Z' });
+  const tree = await client.renderPanel();
+  assert.match(textOf(tree), /Level\s+Not chosen/);
+  const [moment, slider] = findAll(tree, (node) => node.type === 'input');
+  assert.equal(slider.props.step, 1);
+  moment.props.onChange({ target: { value: '2026-01-10T11:00' } });
+  const [go] = findAll(await client.renderPanel(), (node) => node.type === 'button' && textOf(node.children).trim() === 'Buy now');
+  assert.equal(go.props['aria-label'], undefined);
+  go.props.onClick();
+  await client.renderPanel();
+  const { actions } = JSON.parse(await host.tools.get('a2ui_actions').execute({}, {}));
+  assert.deepEqual(actions[0].dataModel, { at: new Date('2026-01-10T11:00').toISOString() });
+  client.dispose();
+});
+
+test('a dialog opens from the keyboard whatever its trigger is', async () => {
+  const { client } = await open([
+    { id: 'root', component: 'Column', children: ['one', 'two'] }, { id: 'say', component: 'Text', text: 'Details' }, { id: 'in', component: 'Text', text: 'Inside' },
+    { id: 'one', component: 'Modal', trigger: 'say', content: 'in' }, { id: 'two', component: 'Modal', content: 'in' },
+  ]);
+  const labels = findAll(await client.renderPanel(), (node) => node.type === 'button').map((node) => textOf(node.children).trim());
+  assert.ok(labels.includes('Details') && labels.includes('Open'), labels.join());
+  client.dispose();
+});

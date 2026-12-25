@@ -1,6 +1,6 @@
 # Agent Plugins (`@local/agent-plugins`)
 
-Installs agent plugins in DeepSeek Harness, in the open [Agent Plugins](https://agent-plugins.org) format or made for Claude Code, Codex, or Cursor. One package brings skills, commands, MCP servers, and hooks.
+Installs agent plugins in DeepSeek Harness, in the open [Agent Plugins](https://agent-plugins.org) format or made for Claude Code, Codex, or Cursor. Repositories that only hold skills work too. One package brings skills, commands, MCP servers, and hooks.
 
 ![Three plugins installed, two of them from the AWS repository](../docs/evidence/agent-plugins/installed-pt.png)
 
@@ -8,7 +8,7 @@ Installs agent plugins in DeepSeek Harness, in the open [Agent Plugins](https://
 
 1. Open **Agent Plugins** in the sidebar.
 2. Enter a GitHub repository (`awslabs/agent-plugins`), the https address of any git repository, or the full path of a folder. `owner/repo#tag` and GitHub addresses with `/tree/<branch>/<folder>` work too.
-3. Read the review and press **Install**. A repository with several plugins lists them all.
+3. Read the review and press **Install**. A repository with several plugins lists them all, 20 at a time with a search.
 
 Nothing runs before step 3. The review shows every command with its arguments and environment, and a plugin that has commands needs **Install and allow the commands**.
 
@@ -48,6 +48,12 @@ Versions 1.0.0 and 1.1.0 of the format are supported. A part that cannot be used
 ![A plugin made for Claude Code in the review](../docs/evidence/rivals-2026-12-24/agent-plugins-claude.png)
 
 The panel names every part it left out. Hooks of these formats expect the tools and events of their app, so running them here would only look like protection. A repository that lists plugins kept in other repositories is not followed: enter the address of the plugin you want.
+
+A repository of skills with no manifest, such as `anthropics/skills` or `openai/skills`, is one plugin named after its address (`openai-skills`) with every skill it holds under `skills/`. To install only one, enter its address with `/tree/<branch>/skills/<skill>`.
+
+![A long list of plugins, searched in the review](../docs/evidence/agent-plugins-reais/lista-depois.png)
+
+Two differences are settled for you: a name such as `clean_gone` becomes `clean-gone`, and a description with `: ` does not need quotes.
 
 ## Safety
 

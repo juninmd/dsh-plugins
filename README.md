@@ -90,7 +90,7 @@ Installs plugins of the open [Agent Plugins](https://agent-plugins.org) format, 
 
 Proposals, most valuable first. The first three replace our own code with features the harness now ships (checked on 0.3.0-rc.4).
 
-1. **Routines on `dsh-schedule`**: a routine whose time passed while the harness was closed would run on the next start (today it is skipped), and our own timer could go.
+1. **Routines on `dsh-schedule`**: our own timer for Grok mode's routines could go.
 2. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to review and merge actions.
 3. **MCP on top of the official manager**: the harness registers each MCP tool natively; this plugin would keep what it lacks, Tasks and MCP Apps.
 4. **Better agent voice**: use the harness's text-to-speech for **Listen**, instead of the browser's voices.

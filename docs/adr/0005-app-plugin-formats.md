@@ -17,6 +17,8 @@ Most published agent plugins still use the format of one app. ADR 0003 refused t
 - **One set of checks.** A server entry is translated to the open format and goes through the same `checkServer`, so `${credential:…}`, plain http, and programs outside the package are refused in both.
 - **No value is invented.** A server that needs `${API_TOKEN}` or `${user_config.key}` is left out with that reason. The variable is not read from the environment of the harness, because the package chooses its name and where it is sent.
 - A package that also has the open format is read in the open format.
+- **A repository of skills needs no manifest.** Many public ones have none. It becomes one plugin named after its address, because the name is also its folder, its state, and the prefix of its servers. It has skills only, so nothing runs on install.
+- **A folder that lists plugins is searched for them,** even when it also describes itself as a plugin. It is offered on its own only when it brings a skill or a server.
 - Shell lines inside a command (`` !`git status` ``) stay as text, so the agent runs them under the harness's own confirmation, or not at all.
 
 ## Alternatives
@@ -29,5 +31,5 @@ Most published agent plugins still use the format of one app. ADR 0003 refused t
 
 ## Consequences
 
-- The apps change their formats without a version field. An unknown server field skips that server instead of guessing.
+- The apps change their formats without a version field. An unknown server field skips that server instead of guessing. Fields that change neither what runs nor who may use it (a title, an icon, a note, a startup time) are listed in `IGNORED_SERVER_FIELDS` and do not cost the server.
 - To roll back, install version 1.0.1: plugins of these formats then show an error and nothing of them runs.
