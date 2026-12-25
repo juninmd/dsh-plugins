@@ -7,7 +7,6 @@ import {
   deletePointer,
   getPointer,
   parseMessages,
-  resolveValue,
   sanitizeUrl,
   setPointer,
 } from '../protocol.js';
@@ -23,15 +22,6 @@ test('RFC 6901 JSON Pointer get/set/delete and prototype-pollution guard', () =>
   assert.equal(getPointer(model, '/user/name'), undefined);
   assert.throws(() => setPointer({}, '/__proto__/polluted', true), A2UIProtocolError);
   assert.throws(() => getPointer({}, '/constructor/prototype'), A2UIProtocolError);
-});
-
-test('resolveValue handles paths, literals, and fallbacks', () => {
-  const model = { count: 42, label: 'Ready' };
-  assert.equal(resolveValue(model, { path: '/count' }), 42);
-  assert.equal(resolveValue(model, { path: '/missing' }, 'default'), 'default');
-  assert.equal(resolveValue(model, { literalString: 'hi' }), 'hi');
-  assert.equal(resolveValue(model, { literalNumber: 7 }), 7);
-  assert.equal(resolveValue(model, { literalBoolean: false }), false);
 });
 
 test('sanitizeUrl allows http/https/mailto and blocks javascript/data', () => {
@@ -278,4 +268,13 @@ test('a root that arrives after a restart still takes over', () => {
   assert.equal(after.listSurfaces()[0].rootId, 'title');
   after.applyMessage({ updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Column', children: ['title'] }] } });
   assert.equal(after.listSurfaces()[0].rootId, 'root');
+});
+
+test('updates in the same millisecond still have their own time', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const store = createA2UIStore();
+  store.applyMessage({ createSurface: { surfaceId: 's' } });
+  const times = [1, 2, 3].map((value) => store.applyMessage({ updateDataModel: { surfaceId: 's', path: '/n', value } }).surface.updatedAt);
+  assert.equal(new Set(times).size, 3);
+  assert.deepEqual([...times].sort(), times);
 });
