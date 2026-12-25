@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { serverName } from '../components.js';
-import { parseSource } from '../sources.js';
+import { parseRepository, parseSource } from '../sources.js';
 import { commit, nodeHook, schema, serveRepositories, skill, start, temp, writeFiles, writePlugin } from './support.mjs';
 
 const remote = { type: 'streamable-http', url: 'https://mcp.example/mcp' };
@@ -14,6 +14,7 @@ test('sources: accepts what people copy and refuses the rest', () => {
   assert.deepEqual(parseSource('https://github.com/a/b/tree/main/plugins/x/'), { kind: 'git', url: 'https://github.com/a/b', ref: 'main', path: 'plugins/x' });
   assert.throws(() => parseSource('https://me:token@git.example/a'), { code: 'source_has_password' });
   assert.throws(() => parseSource('/no/such/folder'), { code: 'folder_missing' });
+  assert.throws(() => parseRepository(temp()), { code: 'invalid_source' }, 'an address from a list never reaches a folder of this computer');
   for (const text of ['', 'http://git.example/a', 'ext::sh -c id', 'file:///etc', 'git@github.com:a/b', '--upload-pack=x', 'a/b#--upload-pack=x', './relative',
     'a/b#%E0%A4%A', 'https://github.com/a/b/tree/%E0%A4%A', 'https://github.com/a/b/tree/main/%E0%A4%A']) {
     assert.throws(() => parseSource(text), { code: 'invalid_source' }, text);

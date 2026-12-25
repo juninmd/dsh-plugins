@@ -1,15 +1,24 @@
 /**
- * Finds servers in the official MCP Registry (https://registry.modelcontextprotocol.io)
- * and turns one into the same kind of entry a pasted configuration gives.
+ * Finds servers in two public registries that speak the same API, and turns one
+ * into the same kind of entry a pasted configuration gives:
  *
- * Anyone can publish there. The registry checks who owns a name, not what the
- * server does, so nothing from it connects before the user reviews it.
+ * - `github`: GitHub's MCP Registry (https://github.com/mcp), the most starred first.
+ * - `official`: the MCP Registry (https://registry.modelcontextprotocol.io). Anyone can publish there.
+ *
+ * Both say who owns a name, not what the server does, so nothing from them
+ * connects before the user reviews it.
  */
 
 import { McpConnectError } from './errors.js';
 import { fetchWithDeadline } from './host-kit.js';
 
-const API = 'https://registry.modelcontextprotocol.io/v0.1/servers';
+const REGISTRIES = {
+  github: 'https://api.mcp.github.com/v0.1/servers',
+  official: 'https://registry.modelcontextprotocol.io/v0.1/servers',
+};
+/** GitHub sends the whole page of each repository along, so a page is about 1 MB. */
+const GITHUB_PAGE = 24;
+const GITHUB_DETAILS = 'io.modelcontextprotocol.registry/publisher-provided';
 const TIMEOUT_MS = 15_000;
 const MAX_RESULTS = 30;
 /** The API refuses shorter searches. */
@@ -23,9 +32,10 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const listOf = (value) => (Array.isArray(value) ? value.filter(isObject) : []);
 const textOf = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 
-async function request(path) {
+async function request(registry, path) {
+  if (!Object.hasOwn(REGISTRIES, registry)) throw new McpConnectError('bad_request', `registry must be ${Object.keys(REGISTRIES).join(' or ')}.`);
   try {
-    return await fetchWithDeadline(`${API}${path}`, { headers: { accept: 'application/json' } }, { ErrorClass: McpConnectError, timeoutMs: TIMEOUT_MS }, async (response) => {
+    return await fetchWithDeadline(`${REGISTRIES[registry]}${path}`, { headers: { accept: 'application/json' } }, { ErrorClass: McpConnectError, timeoutMs: TIMEOUT_MS }, async (response) => {
       if (response.status === 404) throw new McpConnectError('not_found', 'The registry no longer has this server.');
       if (!response.ok) throw new McpConnectError('registry_unavailable', `The registry answered HTTP ${response.status}.`);
       return response.json();
@@ -132,34 +142,55 @@ function closeness({ name }, query) {
   return isDomain && publisher.includes(query) ? 0 : -1;
 }
 
-/** Servers whose name has the words, the closest first. */
+const activeServers = (page) => listOf(page?.servers)
+  .filter((item) => isObject(item.server) && typeof item.server.name === 'string' && (item._meta?.['io.modelcontextprotocol.registry/official']?.status ?? 'active') === 'active')
+  .map(({ server }) => server);
+
+function viewOf(server, { kind }) {
+  const details = server._meta?.[GITHUB_DETAILS]?.github;
+  const stars = details?.stargazerCount;
+  return {
+    id: server.name,
+    version: String(server.version),
+    title: textOf(server.title) || textOf(details?.displayName) || shortName(server.name),
+    about: textOf(server.description).slice(0, 300),
+    kind,
+    ...(Number.isSafeInteger(stars) ? { stars } : {}),
+  };
+}
+
+/** A page of GitHub's registry, the most starred first; without words, all of it. `next` asks for the following page. */
+export async function browseRegistry({ query = '', cursor = '' } = {}) {
+  const search = String(query).trim();
+  if (search.length > 100) throw new McpConnectError('bad_request', 'The search is too long.');
+  const page = await request('github', `?${new URLSearchParams({ limit: String(GITHUB_PAGE), version: 'latest', ...(search ? { search } : {}), ...(cursor ? { cursor: String(cursor) } : {}) })}`);
+  const results = activeServers(page).flatMap((server) => {
+    const found = toEntry(server);
+    return found ? [viewOf(server, found)] : [];
+  });
+  return { results, next: textOf(page?.metadata?.nextCursor) };
+}
+
+/** Servers of the official registry whose name has the words, the closest first. */
 export async function searchRegistry(text) {
   const query = String(text ?? '').trim().toLowerCase().replace(/\s+/g, '-');
   if (query.length < MIN_QUERY || query.length > 100) throw new McpConnectError('short_query', `Type at least ${MIN_QUERY} letters.`);
   // The second search finds servers called that; the first is full of publishers whose address has the word, like `io.github`.
-  const pages = await Promise.all([query, `/${query}`].map((search) => request(`?${new URLSearchParams({ search, version: 'latest', limit: '100' })}`)));
-  const servers = new Map(pages.flatMap((page) => listOf(page?.servers))
-    .filter((item) => isObject(item.server) && typeof item.server.name === 'string' && (item._meta?.['io.modelcontextprotocol.registry/official']?.status ?? 'active') === 'active')
-    .map(({ server }) => [server.name, server]));
+  const pages = await Promise.all([query, `/${query}`].map((search) => request('official', `?${new URLSearchParams({ search, version: 'latest', limit: '100' })}`)));
+  const servers = new Map(pages.flatMap(activeServers).map((server) => [server.name, server]));
   return [...servers.values()]
     .map((server) => ({ server, rank: closeness(server, query), found: toEntry(server) }))
     .filter(({ rank, found }) => rank >= 0 && found)
     .sort((a, b) => b.rank - a.rank || a.server.name.length - b.server.name.length || (a.server.name < b.server.name ? -1 : 1))
     .slice(0, MAX_RESULTS)
-    .map(({ server, found }) => ({
-      id: server.name,
-      version: String(server.version),
-      title: textOf(server.title) || shortName(server.name),
-      about: textOf(server.description).slice(0, 300),
-      kind: found.kind,
-    }));
+    .map(({ server, found }) => viewOf(server, found));
 }
 
 /** The entry of one server, read again so that the reviewed version is the one that connects. */
-export async function readRegistry(id, version) {
+export async function readRegistry(registry, id, version) {
   if (typeof id !== 'string' || typeof version !== 'string') throw new McpConnectError('bad_request', 'id and version are required.');
-  const { server } = await request(`/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`);
+  const { server } = await request(registry, `/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`);
   const found = isObject(server) && server.name === id ? toEntry(server) : undefined;
   if (!found) throw new McpConnectError('not_found', 'The registry no longer has this server.');
-  return { entry: found.entry, title: textOf(server.title) || found.entry.name };
+  return { entry: found.entry, title: viewOf(server, found).title };
 }
