@@ -110,7 +110,7 @@ test('state route reads, mutates, validates, and enforces the connection fence',
   assert.equal(res.statusCode, 400);
 
   res = makeRes();
-  await handler(makeReq('POST', 'x'.repeat(300000)), res);
+  await handler(makeReq('POST', 'x'.repeat(1100000)), res);
   assert.equal(res.statusCode, 413);
 
   res = makeRes();

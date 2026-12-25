@@ -77,6 +77,22 @@ Version 1.3.0 brings the agents closer to xAI's Grok Bot ([how it works](https:/
 |---|---|
 | ![Profile](../docs/evidence/grok-mode/profile-memory-pt.png) | ![Memory](../docs/evidence/grok-mode/memory-owner-pt.png) |
 
+### Pictures and event routines (1.6.0)
+
+- **Your own picture as the avatar.** In **Edit**, **Use a photo** takes a PNG, JPEG, WebP, or GIF. The panel crops the middle square and shrinks it to a small WebP (at most 24,000 characters as a data URL), so it lives in the state file and never leaves the computer. The shape sets its corners. The picture shows in the sidebar, the profile, the chat header, and in notifications, and it breathes while the agent works. **Remove photo** goes back to the drawn face. Exported profiles carry the picture.
+- **Routines that start on an event.** Besides weekly, monthly, and once, a routine can repeat **when something happens**:
+  - **after another routine ends** (when it is done, when it fails, or either way). The new run gets the other agent's last reply, so "when Radar's research is done, Mika sums it up in 3 lines" works across agents. A routine cannot follow itself, directly or through others, and at most 10 runs can start each other every 10 minutes;
+  - **when the harness opens**, once a day, for a greeting or a "what was left from yesterday".
+  In the chat, `agent_routine_create` takes `on: "after-routine"` with `afterAgent` and `afterRoutine` (title or id), or `on: "startup"`.
+
+| Your own picture | A routine that follows Radar's |
+|---|---|
+| ![Picture](../docs/evidence/grok-mode/photo-edit-pt.png) | ![Event routine](../docs/evidence/grok-mode/event-routine-form-pt.png) |
+
+| Mika starts as soon as Radar is done, with its reply | Routines after another one and on opening |
+|---|---|
+| ![Chain](../docs/evidence/grok-mode/event-routine-chain-pt.png) | ![Startup](../docs/evidence/grok-mode/event-routine-startup-pt.png) |
+
 ## Bot settings, import and export
 
 **Grok mode** opens on four tabs: **Agents**, **Personality**, **Memory**, and **Appearance**.
@@ -165,7 +181,7 @@ Changes apply to every session from the next model step. A running session recei
 | `agent_delete` | Delete an agent. Requires `confirm: true`, which the model sets only when the user asked. |
 | `agent_export` | Return profiles as portable JSON, for all agents or the ones named. |
 | `agent_import` | Import profiles from JSON (rename, replace, or skip on name conflicts); routines arrive paused. |
-| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt; weekly on weekdays, monthly on a day, or once on a date) to the agent of this chat or to a named one. |
+| `agent_routine_create` | Add a routine (title, `HH:MM`, prompt; weekly on weekdays, monthly on a day, once on a date, or on an event: after another routine or when the harness opens) to the agent of this chat or to a named one. |
 | `agent_routine_update` | Pause, resume, run now, edit, or delete a routine by title or id. |
 | `agent_message` | Hand a task to a teammate agent, queued in its own chat (8 hand-offs every 10 minutes at most). |
 

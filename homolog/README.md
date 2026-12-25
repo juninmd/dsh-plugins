@@ -93,6 +93,12 @@ Sixth run (2026-12-22, closer to Grok Bot):
 - With notifications on and the window unfocused, the browser notification quoted Radar's reply.
 - Hiding Radar took it out of the sidebar, and showing it brought it back.
 
+Twelfth run (2026-12-25, grok-mode 1.6.0, pictures and event routines), pt-BR:
+- **Edit > Use a photo** on Mika and Radar: the state kept WebP data URLs of about 3 to 4 thousand characters, shown in the sidebar, profile, and chat header.
+- A Mika routine set to start after Radar's "Lançamentos de modelos abertos": **Run now** on Radar's routine, and Mika's chat got the routine with Radar's last reply quoted; both runs ended "concluída".
+- `CALL agent_routine_create {"on":"startup",…}` in Mika's chat, then a harness restart: the routine ran once on the first scheduler tick.
+- Found and fixed: the harness gives every element `corner-shape: superellipse(1.5)`, so round pictures came out as squircles; round shapes now set `corner-shape: round`.
+
 Eleventh run (2026-12-24, Google Chat digest), pt-BR, light, dark, and at 390px, against `fake-google.mjs`:
 - Setup, a wrong secret explained, sign-in, and the first digest; the injected picture and link of the scripted answer did not reach the page.
 - A time set one minute ahead ran by itself. The button toggled the sidebar over a chat and over **Plugins** without changing either.

@@ -88,7 +88,7 @@ export function apply(ctx, config = {}) {
     knownErrors: [StoreError, CrewError],
     statuses: ERROR_STATUSES,
     toolError: errorView,
-    maxBodyBytes: 256 * 1024, // room to import a full crew: 24 agents with long personas and routines
+    maxBodyBytes: 1024 * 1024, // room to import a full crew: 24 agents with long personas, routines, and pictures
   });
 
   /* ---------- prompt ---------- */
