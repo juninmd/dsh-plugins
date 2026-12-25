@@ -20,7 +20,7 @@ Open **Connect MCP** in the sidebar and choose one way in:
 
 2. **Catalog**: GitHub, Notion, Linear, Sentry, Jira & Confluence, Supabase, Context7, DeepWiki, Hugging Face, Microsoft Learn, Playwright, and Filesystem.
 3. **Search the MCP Registry**: the [official public list](https://registry.modelcontextprotocol.io), with thousands of servers. The owner of a domain comes first (`com.notion/mcp` for "notion"), and a result always opens a review before it connects.
-4. **Import from my apps**: Claude Desktop, Claude Code (user scope), Cursor, VS Code, Windsurf, and Gemini CLI, with their headers and environment variables. The files are read only when you press the button.
+4. **Import from my apps**: Claude Desktop, Claude Code (user scope), Cursor, VS Code, Windsurf, Gemini CLI, and Codex CLI, with their headers and environment variables. The files are read only when you press the button.
 
 An address that needs nothing else connects at once. Otherwise a form asks only for what is missing: `<your key>`, `YOUR_API_KEY`, `${input:token}`, `/path/to/folder`, and empty keys become fields.
 
@@ -49,7 +49,8 @@ An address that needs nothing else connects at once. Otherwise a form asks only 
 
 - Needs DeepSeek Harness 0.3.0-rc.4 or newer, for its MCP manager.
 - Servers that only speak the old HTTP+SSE transport are not supported by the harness.
-- Codex's TOML file is not imported; the harness's experimental **Connectors** tab does that.
+- Codex's `config.toml` is read from `$CODEX_HOME` (or `~/.codex`); profiles are not applied.
+- The harness's experimental **Connectors** tab imports other apps that are not listed here.
 - Turning the plugin off disconnects its servers; turning it on brings them back. Remove the servers before uninstalling, so their credentials are deleted too.
 - The MCP Registry searches names only, not descriptions. Servers that need a `.mcpb` bundle, NuGet, or Cargo are not listed.
 - For Tasks and MCP Apps, use [MCP Client](../mcp-client/README.md).
