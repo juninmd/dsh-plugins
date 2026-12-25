@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SECTION_NAME, STATE_PATH, apply } from '../index.js';
-import { createCrewOps, defaultAvatar, emptyCrew, parseCrew, assistantText } from '../crew.js';
+import { MAX_AVATAR_IMAGE_CHARS, createCrewOps, defaultAvatar, emptyCrew, exportProfiles, parseCrew, assistantText } from '../crew.js';
 import { installCrew } from '../crew-host.js';
 import { createStore } from '../store.js';
 import { createHost, makeReq, makeRes } from '../../test/support/host.mjs';
@@ -361,7 +361,7 @@ test('routines repeat weekly, monthly (short months use their last day), or once
   assert.deepEqual(ops.dueRoutines(crew, new Date(2026, 2, 2, 9, 0)).map((d) => d.routine.title), ['Consulta']);
   ops.recordRun(crew, agent.id, once.id, { status: 'running', sessionId: 's1', slot: new Date(2026, 2, 2, 9, 0) });
   assert.equal(once.enabled, false, 'a one-time routine pauses after it runs');
-  assert.equal(ops.finishRuns(crew, 's1', 'done'), 1);
+  assert.deepEqual(ops.finishRuns(crew, 's1', 'done').map((f) => f.routine.title), ['Consulta']);
   assert.equal(once.runs[0].status, 'done');
   assert.throws(() => ops.addRoutine(crew, agent.id, { title: 'x', prompt: 'y', time: '09:00', repeat: 'monthly' }), /dayOfMonth/);
   assert.throws(() => ops.addRoutine(crew, agent.id, { title: 'x', prompt: 'y', time: '09:00', repeat: 'once', date: '2026-02-30' }), /YYYY-MM-DD/);
@@ -500,4 +500,95 @@ test('a run that was sent is not sent again when its history cannot be saved', a
     await crew.tick();
   }
   assert.equal(sessions.calls.prompt.length, 1);
+});
+
+test('an avatar can carry a small picture of the user\'s own, which export keeps and a bad one never reaches the file', () => {
+  const ops = createCrewOps();
+  const crew = emptyCrew();
+  const image = `data:image/png;base64,${Buffer.from('fake png bytes').toString('base64')}`;
+  const agent = ops.create(crew, { name: 'Lia', avatar: { color: '#ec4899', face: 'wink', shape: 'round', image } });
+  assert.equal(agent.avatar.image, image);
+  assert.equal(exportProfiles([agent]).agents[0].avatar.image, image);
+  for (const bad of ['https://example.com/a.png', 'data:image/svg+xml;base64,PHN2Zz4=', `data:image/png;base64,${'A'.repeat(MAX_AVATAR_IMAGE_CHARS)}`, 'data:image/png;base64,<script>']) {
+    assert.equal(ops.create(crew, { name: `X${crew.agents.length}`, avatar: { image: bad } }).avatar.image, undefined, bad.slice(0, 30));
+  }
+  assert.equal(ops.update(crew, agent.id, { avatar: { face: 'cool' } }).avatar.image, image, 'changing the face keeps the picture');
+  const cleared = ops.update(crew, agent.id, { avatar: { image: null } });
+  assert.equal(cleared.avatar.image, undefined);
+  assert.equal(cleared.avatar.face, 'cool');
+});
+
+test('event routines follow another routine or the harness opening, never by the clock and never in a loop', () => {
+  let clock = new Date(2026, 11, 25, 9, 0);
+  const ops = createCrewOps(() => clock);
+  const crew = emptyCrew();
+  const radar = ops.create(crew, { name: 'Radar' });
+  const mika = ops.create(crew, { name: 'Mika' });
+  const research = ops.addRoutine(crew, radar.id, { title: 'Pesquisa', prompt: 'p', time: '08:00' });
+  const digest = ops.addRoutine(crew, mika.id, { title: 'Resumo', prompt: 'resuma', repeat: 'event', trigger: { kind: 'after-routine', routineId: research.id } });
+  const alarm = ops.addRoutine(crew, mika.id, { title: 'Alerta', prompt: 'avise', repeat: 'event', trigger: { kind: 'after-routine', routineId: research.id, outcome: 'failed' } });
+  const hello = ops.addRoutine(crew, mika.id, { title: 'Bom dia', prompt: 'oi', repeat: 'event', trigger: { kind: 'startup' } });
+  assert.equal(digest.time, '00:00');
+  assert.throws(() => ops.addRoutine(crew, mika.id, { title: 'x', prompt: 'y', repeat: 'event' }), /trigger\.kind/);
+  assert.throws(() => ops.addRoutine(crew, mika.id, { title: 'x', prompt: 'y', repeat: 'event', trigger: { kind: 'after-routine', routineId: 'r_00000000' } }), /does not exist/);
+  assert.throws(() => ops.updateRoutine(crew, radar.id, research.id, { repeat: 'event', trigger: { kind: 'after-routine', routineId: digest.id } }), /cannot follow itself/);
+  assert.throws(() => ops.updateRoutine(crew, mika.id, digest.id, { trigger: { kind: 'after-routine', routineId: digest.id } }), /cannot follow itself/);
+
+  clock = new Date(2026, 11, 26, 9, 0);
+  assert.deepEqual(ops.dueRoutines(crew).map(({ routine }) => routine.title), ['Pesquisa'], 'event routines have no time');
+  assert.deepEqual(ops.followers(crew, research.id, 'done').map(({ routine }) => routine.title), ['Resumo']);
+  assert.deepEqual(ops.followers(crew, research.id, 'failed').map(({ routine }) => routine.title), ['Alerta']);
+  ops.updateRoutine(crew, mika.id, digest.id, { enabled: false });
+  assert.deepEqual(ops.followers(crew, research.id, 'done'), [], 'a paused follower does not run');
+
+  assert.deepEqual(ops.startupRoutines(crew).map(({ routine }) => routine.title), ['Bom dia']);
+  ops.recordRun(crew, mika.id, hello.id, { status: 'running', sessionId: 's1' });
+  assert.deepEqual(ops.startupRoutines(crew), [], 'once a day');
+  clock = new Date(2026, 11, 27, 9, 0);
+  assert.deepEqual(ops.startupRoutines(crew).map(({ routine }) => routine.title), ['Bom dia']);
+
+  const saved = parseCrew(JSON.parse(JSON.stringify(crew)));
+  assert.deepEqual(saved.agents[1].routines.map((r) => r.trigger), [
+    { kind: 'after-routine', routineId: research.id, outcome: 'done' }, { kind: 'after-routine', routineId: research.id, outcome: 'failed' }, { kind: 'startup' },
+  ]);
+  assert.equal(exportProfiles([mika]).agents[0].routines[2].trigger.kind, 'startup');
+  assert.equal(alarm.enabled, true);
+});
+
+test('when a routine ends, the routines that follow it start with its last reply; a startup routine runs once', async () => {
+  const sessions = fakeSessions();
+  const env = createHost({ sessions });
+  const store = createStore({ file: join(mkdtempSync(join(tmpdir(), 'grok-crew-')), 'state.json') });
+  let clock = new Date(2026, 11, 25, 9, 0);
+  const crew = installCrew(env.ctx, store, { now: () => clock, startedAt: new Date(2026, 11, 25, 8, 0) });
+  await flush();
+  const [mika, radar] = store.crew.agents;
+  const research = radar.routines[0];
+  const run = async (name, args, session) => JSON.parse(await env.tools.get(name).execute(args, { agent: { id: session } }));
+  await env.commands.get('agent').handler({ agent: { id: 's-m' }, rawInput: 'Mika' });
+  const made = await run('agent_routine_create', { title: 'Resumo da pesquisa', prompt: 'Resuma para mim em 3 linhas.', on: 'after-routine', afterAgent: 'Radar', afterRoutine: 'modelos abertos' }, 's-m');
+  assert.equal(made.ok, true, JSON.stringify(made));
+  assert.deepEqual(made.routine.trigger, { kind: 'after-routine', routineId: research.id, outcome: 'done' });
+
+  const { sessionId } = await crew.handleAction({ action: 'run-routine', agentId: radar.id, routineId: research.id });
+  const event = env.listeners.get('session/event');
+  event({ header: { id: sessionId } }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Saiu o Qwen 4, lidera em código.' }] } } });
+  await flush();
+  event({ header: { id: sessionId } }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+  for (let i = 0; i < 5; i += 1) await flush();
+  const sent = sessions.calls.prompt.at(-1);
+  assert.equal(sent.sessionId, 's-m');
+  assert.match(sent.content[0].text, /^\[Routine: Resumo da pesquisa\]/);
+  assert.match(sent.content[0].text, /routine "Lançamentos de modelos abertos" of Radar finished\. Its last reply: "Saiu o Qwen 4, lidera em código\."/);
+
+  // made before this start: runs on the first tick, once
+  await store.mutateCrew((c) => { createCrewOps(() => new Date(2026, 11, 24, 9, 0)).addRoutine(c, mika.id, { title: 'Ao abrir', prompt: 'Bom dia!', repeat: 'event', trigger: { kind: 'startup' } }); });
+  await run('agent_routine_create', { title: 'Nova', prompt: 'x', on: 'startup' }, 's-m');
+  const before = sessions.calls.prompt.length;
+  await crew.tick();
+  await crew.tick();
+  const opened = sessions.calls.prompt.slice(before).map((p) => p.content[0].text.split('\n')[0]);
+  assert.deepEqual(opened, ['[Routine: Ao abrir]'], 'one made after this start waits for the next one');
+  assert.match(sessions.calls.prompt.at(-1).content[0].text, /the user just opened the harness/);
+  clock = new Date(2026, 11, 25, 9, 1);
 });
