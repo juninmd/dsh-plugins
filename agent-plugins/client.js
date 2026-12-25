@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -62,6 +63,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -117,11 +119,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -129,6 +134,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -141,10 +149,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -191,7 +201,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -263,7 +273,11 @@ window.__ModuleLoader__.load({
       stateRetrying: 'Retrying…',
       stateNeedsSignin: 'Sign-in needed',
       stateFailed: 'Failed',
-      toolCount: '{n} tool(s)',
+      loading: 'Loading plugins…',
+      retry: 'Retry',
+      signingIn: 'Opening…',
+      toolCount: '{n} tools',
+      toolCountOne: '1 tool',
       signIn: 'Sign in',
       openSignIn: 'Open the sign-in page',
       signInWaiting: 'Finish signing in on the page that opened. This list updates by itself.',
@@ -349,7 +363,11 @@ window.__ModuleLoader__.load({
       stateRetrying: 'Tentando de novo…',
       stateNeedsSignin: 'Falta entrar',
       stateFailed: 'Falhou',
-      toolCount: '{n} ferramenta(s)',
+      loading: 'Carregando plugins…',
+      retry: 'Tentar novamente',
+      signingIn: 'Abrindo…',
+      toolCount: '{n} ferramentas',
+      toolCountOne: '1 ferramenta',
       signIn: 'Entrar',
       openSignIn: 'Abrir a página de login',
       signInWaiting: 'Termine o login na página que abriu. Esta lista se atualiza sozinha.',
@@ -523,7 +541,7 @@ window.__ModuleLoader__.load({
         if (result.review) setReview(result.review);
         else if (result.upToDate) setNotice(t('upToDate', { name: plugin.title }));
       });
-      const signIn = (plugin, server) => run(`signin:${plugin.name}`, async () => {
+      const signIn = (plugin, server) => run(`signin:${plugin.name}:${server.name}`, async () => {
         const result = await send({ action: 'signin', name: plugin.name, server: server.name });
         const url = result.plugins.find(({ name }) => name === plugin.name)?.servers.find(({ name }) => name === server.name)?.signInUrl;
         // The list also shows this address as a link, for browsers that block the new tab.
@@ -532,18 +550,19 @@ window.__ModuleLoader__.load({
 
       function renderServer(plugin, server) {
         const state = STATE[server.state];
+        const signing = busy === `signin:${plugin.name}:${server.name}`;
         const action = (label, onClick) => button(label, onClick, { 'aria-label': `${label}: ${server.name}` });
         return h('div', { className: 'agp-stack' },
           h('div', { className: 'agp-line' },
             h('strong', null, server.name),
             state ? h('span', { className: 'agp-badge', 'data-tone': state.tone }, t(state.key)) : null,
-            server.toolCount === undefined ? null : h('span', { className: 'agp-hint' }, t('toolCount', { n: server.toolCount })),
-            server.state === 'needs_signin' ? action(t('signIn'), () => signIn(plugin, server)) : null,
+            server.toolCount === undefined ? null : h('span', { className: 'agp-hint' }, t(server.toolCount === 1 ? 'toolCountOne' : 'toolCount', { n: server.toolCount })),
+            server.state === 'needs_signin' ? action(signing ? t('signingIn') : t('signIn'), () => signIn(plugin, server)) : null,
             server.state === 'failed' || server.state === 'retrying' ? action(t('reconnect'), () => change(plugin, 'reconnect', { server: server.name })) : null),
           h('div', { className: 'agp-target' }, server.target),
-          server.signInFailed ? h('p', { className: 'agp-error' }, t('signInFailed')) : null,
+          server.signInFailed ? h('p', { className: 'agp-error', role: 'alert' }, t('signInFailed')) : null,
           !server.signInFailed && isSignInUrl(server.signInUrl) ? h('div', { className: 'agp-line' },
-            h('span', { className: 'agp-hint' }, t('signInWaiting')),
+            h('span', { className: 'agp-hint', role: 'status' }, t('signInWaiting')),
             h('a', { className: 'agp-btn agp-link', href: server.signInUrl, target: '_blank', rel: 'noopener noreferrer' }, t('openSignIn'))) : null,
           server.detail ? h(Details, { label: t('details') }, h('pre', { className: 'agp-pre' }, server.detail)) : null);
       }
@@ -564,17 +583,23 @@ window.__ModuleLoader__.load({
           heading(item, item.isDone ? h('span', { className: 'agp-badge', 'data-tone': 'success' }, t('isInstalled')) : null),
           item.description ? h('p', { className: 'agp-text' }, item.description) : null,
           replaced,
-          item.runsCommands && !item.isDone ? h('p', { className: 'agp-text agp-warn' }, t('runWarning')) : null,
+          item.runsCommands && !item.isDone ? h('p', { className: 'agp-text agp-warn', role: 'note' }, t('runWarning')) : null,
           h(Components, { t, plugin: item, isReview: !item.isDone, renderServer: (server) => renderServer(item, { name: server.name, target: server.target }) }),
           item.isDone ? null : h('div', { className: 'agp-actions' }, button(label, () => install(item), { variant: ' agp-btnPrimary', 'aria-label': `${label}: ${item.title}` })));
       }
 
       function pluginActions(plugin) {
         if (confirming === plugin.name) {
-          return h('div', { className: 'agp-actions', role: 'group' },
-            h('span', { className: 'agp-hint' }, t(plugin.isLinked ? 'confirmRemoveLinked' : 'confirmRemove', { name: plugin.title })),
-            button(t('confirmYes'), () => change(plugin, 'remove'), { variant: ' agp-btnDanger' }),
-            button(t('cancel'), () => setConfirming('')));
+          const confirmText = t(plugin.isLinked ? 'confirmRemoveLinked' : 'confirmRemove', { name: plugin.title });
+          return h('div', {
+            className: 'agp-actions',
+            role: 'group',
+            'aria-label': confirmText,
+            onKeyDown: (event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); setConfirming(''); } },
+          },
+          h('span', { className: 'agp-hint' }, confirmText),
+          button(t('confirmYes'), () => change(plugin, 'remove'), { variant: ' agp-btnDanger', 'aria-label': `${t('confirmYes')}: ${plugin.title}` }),
+          button(t('cancel'), () => setConfirming(''), { autoFocus: true }));
         }
         const action = (label, onClick, options) => button(label, onClick, { 'aria-label': `${label}: ${plugin.title}`, ...options });
         return h('div', { className: 'agp-actions' },
@@ -600,8 +625,12 @@ window.__ModuleLoader__.load({
             h('div', { className: 'agp-headMain' },
               h('h1', { className: 'agp-title' }, t('title')),
               h('p', { className: 'agp-sub' }, t('subtitle')))),
-          notice ? h('p', { className: 'agp-banner', role: 'status' }, notice) : null,
-          error ? h('p', { className: 'agp-banner agp-bannerError', role: 'alert' }, error) : null,
+          notice ? h('p', { className: 'agp-banner agp-bannerSuccess', role: 'status' },
+            h('span', null, notice),
+            h('button', { type: 'button', className: 'agp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
+          error ? h('p', { className: 'agp-banner agp-bannerError', role: 'alert' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'agp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setError('') }, '×')) : null,
           h('form', { className: 'agp-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void inspect(); } },
             h('label', { className: 'agp-label', htmlFor: `${id}-source` }, t('sourceLabel')),
             h('div', { className: 'agp-line' },
@@ -618,8 +647,12 @@ window.__ModuleLoader__.load({
             review.packages.length > 1 ? h('p', { className: 'agp-hint' }, t('reviewCount', { n: review.packages.length })) : null,
             h('div', { className: 'agp-stack' }, review.packages.map(renderPackage))) : null,
           h('h2', { className: 'agp-section' }, t('yourPlugins')),
-          plugins === null ? null : h('div', { className: 'agp-stack' },
-            plugins.length === 0 ? h('div', { className: 'agp-empty' }, t('noPlugins')) : plugins.map(renderPlugin))));
+          plugins === null
+            ? (error
+              ? h('div', { className: 'agp-empty' }, h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', disabled: working, onClick: () => { void run('load', refresh); } }, t('retry')))
+              : h('p', { className: 'agp-hint', role: 'status' }, t('loading')))
+            : h('div', { className: 'agp-stack' },
+              plugins.length === 0 ? h('div', { className: 'agp-empty' }, t('noPlugins')) : plugins.map(renderPlugin))));
     }
 
     return {

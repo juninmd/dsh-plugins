@@ -93,7 +93,7 @@ test('panel: a found server is reviewed before anything reaches it, and an optio
   findAll(await client.renderPanel(), ({ props }) => props.type === 'search')[0].props.onChange({ target: { value: 'db-mcp' } });
   (await forms()).find(({ props }) => props.role === 'search').props.onSubmit({ preventDefault() {} });
   await settle();
-  assert.match(textOf(await client.renderPanel()), /1 result\(s\) db-mcp Runs here \(Node\.js\) io\.github\.ana\/db-mcp 1\.0\.0/);
+  assert.match(textOf(await client.renderPanel()), /1 result db-mcp Runs here \(Node\.js\) io\.github\.ana\/db-mcp 1\.0\.0/);
   button(await client.renderPanel(), 'Review').props.onClick();
   await settle();
   const form = (await forms()).find((node) => textOf([node]).includes('From the dashboard.'));
