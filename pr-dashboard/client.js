@@ -38,6 +38,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        dismiss: 'Dismiss',
       },
       pt: {
         errorUnauthorized: 'O servidor recusou o token (401).',
@@ -56,6 +57,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        dismiss: 'Fechar',
       },
     };
 
@@ -111,11 +113,14 @@ window.__ModuleLoader__.load({
     .${p}-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
     .${p}-btnDanger { color: var(--dsw-alias-state-error-primary); }
     @media (hover: hover) { .${p}-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); } }
-    .${p}-btnPrimary, .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
-    @media (pointer: coarse) { .${p}-btn { min-height: 40px; height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
+    .${p}-btnPrimary { background: var(--dsw-alias-label-primary); border-color: transparent; color: var(--dsw-alias-bg-base); }
+    .${p}-btnPrimary:active:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.82; }
+    @media (hover: hover) { .${p}-btnPrimary:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.9; } }
+    @media (pointer: coarse) { .${p}-btn, .${p}-tab, .${p}-input { min-height: 40px; } .${p}-btn { height: auto; padding-block: 8px; } .${p}-input { font-size: 16px; } }
     .${p}-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto; }
-    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
-    .${p}-tab[aria-selected='true'] { border-bottom-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    .${p}-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+    .${p}-tab[aria-selected='true'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+    @media (hover: hover) { .${p}-tab:hover:not([aria-selected='true']) { color: var(--dsw-alias-label-primary); } }
     .${p}-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px 4px 0 0; }
     .${p}-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
     .${p}-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1; font-weight: 500; white-space: nowrap; }
@@ -123,6 +128,9 @@ window.__ModuleLoader__.load({
     .${p}-badge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
     .${p}-badge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
     .${p}-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .${p}-bannerClose { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1; opacity: 0.7; cursor: pointer; }
+    .${p}-bannerClose:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; opacity: 1; }
+    @media (hover: hover) { .${p}-bannerClose:hover { opacity: 1; background: var(--dsw-alias-bg-layer-2); } }
     .${p}-bannerError { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
     .${p}-bannerSuccess { border-color: var(--dsw-alias-state-success-primary); }
     .${p}-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
@@ -135,10 +143,12 @@ window.__ModuleLoader__.load({
     .${p}-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
     .${p}-input { height: 36px; min-width: 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
     .${p}-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+    .${p}-input:disabled { opacity: 0.6; cursor: default; }
     .${p}-input[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
     .${p}-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.75; }
     .${p}-textarea { height: auto; min-height: 88px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .${p}-pre { margin: 0; padding: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .${p}-page [role='tabpanel']:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 8px; }
     `;
     }
 
@@ -185,7 +195,7 @@ window.__ModuleLoader__.load({
 
       /** Props that tie a tab's content to its button in `Tabs`. */
       function tabPanelProps(id, tab) {
-        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` };
+        return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
@@ -282,8 +292,11 @@ window.__ModuleLoader__.load({
       hostsEdit: 'Edit',
       hostsRemove: 'Remove',
       hostsConfirmRemove: 'Remove {name}?',
-      hostsConfirm: 'Remove',
+      hostsConfirm: 'Yes, remove',
       hostsCancel: 'Cancel',
+      allHostsFailed: 'No server responded. Check the errors above or edit your servers.',
+      showToken: 'Show token',
+      hideToken: 'Hide token',
       hostsAdd: 'Add server',
       hostsNone: 'No servers connected yet.',
       formAddTitle: 'Add server',
@@ -395,8 +408,11 @@ window.__ModuleLoader__.load({
       hostsEdit: 'Editar',
       hostsRemove: 'Remover',
       hostsConfirmRemove: 'Remover {name}?',
-      hostsConfirm: 'Remover',
+      hostsConfirm: 'Sim, remover',
       hostsCancel: 'Cancelar',
+      allHostsFailed: 'Nenhum servidor respondeu. Confira os erros acima ou edite seus servidores.',
+      showToken: 'Mostrar token',
+      hideToken: 'Ocultar token',
       hostsAdd: 'Adicionar servidor',
       hostsNone: 'Nenhum servidor conectado ainda.',
       formAddTitle: 'Adicionar servidor',
@@ -498,19 +514,20 @@ window.__ModuleLoader__.load({
 
     const STYLES = `${kitStyles('prd')}
 .prd-news { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--dsw-alias-brand-primary); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
-.prd-newsTitle { margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 500; }
+.prd-newsHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.prd-newsTitle { margin: 0; font-size: 13px; line-height: 20px; font-weight: 500; }
 .prd-newsItem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 20px; }
 .prd-check { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; cursor: pointer; }
 @media (hover: hover) {
-  .prd-tab:hover { color: var(--dsw-alias-label-primary); }
   .prd-rowTitle:hover { color: var(--dsw-alias-brand-primary); text-decoration: underline; text-underline-offset: 3px; }
 }
 .prd-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.prd-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
-.prd-rowMain { display: flex; flex: 1 1 320px; flex-direction: column; gap: 4px; min-width: 0; }
+.prd-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
+.prd-rowMain { display: flex; flex: 1 1 240px; flex-direction: column; gap: 4px; min-width: 0; }
 .prd-rowTitle { color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--dsw-alias-border-l2); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .prd-rowTitle:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 2px; }
-.prd-rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.prd-rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.prd-metaSep { opacity: 0.45; user-select: none; }
 .prd-provider { font-weight: 500; }
 .prd-repo { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
 .prd-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -521,13 +538,17 @@ window.__ModuleLoader__.load({
 .prd-chip[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
 .prd-chip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 @media (pointer: coarse) { .prd-chip { height: 40px; border-radius: 20px; } }
+@media (max-width: 560px) { .prd-badges { justify-content: flex-start; } }
 .prd-emptyTitle { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; }
 .prd-emptyText { margin: 0; max-width: 560px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .prd-bannerText { margin: 0; overflow-wrap: anywhere; }
 .prd-errors { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
-.prd-error { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--dsw-alias-state-error-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; }
+.prd-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-state-error-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); font-size: 13px; line-height: 20px; }
+.prd-errorMain { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
 .prd-errorTitle { font-weight: 500; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 .prd-errorText { color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.prd-tokenWrap { display: flex; gap: 8px; align-items: stretch; }
+.prd-tokenWrap .prd-input { flex: 1 1 auto; }
 .prd-loading { padding: 24px 0; margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
 .prd-help { margin: 0; max-width: 680px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
 .prd-fetched { margin: -8px 0 12px; }
@@ -641,12 +662,14 @@ window.__ModuleLoader__.load({
       }, []);
     }
 
-    function News({ events, t }) {
+    function News({ events, t, onDismiss }) {
       if (events.length === 0) return null;
       const hidden = events.length - MAX_NEWS;
       return h('section', { className: 'prd-news', 'aria-labelledby': 'prd-news' },
-        h('h2', { id: 'prd-news', className: 'prd-newsTitle' }, t('newsTitle')),
-        h('ul', { className: 'prd-list' }, events.slice(0, MAX_NEWS).map((event) => h('li', { key: event.at, className: 'prd-newsItem' },
+        h('div', { className: 'prd-newsHead' },
+          h('h2', { id: 'prd-news', className: 'prd-newsTitle' }, t('newsTitle')),
+          onDismiss ? h('button', { type: 'button', className: 'prd-bannerClose', 'aria-label': t('dismiss'), onClick: onDismiss }, '×') : null),
+        h('ul', { className: 'prd-list' }, events.slice(0, MAX_NEWS).map((event, idx) => h('li', { key: `${event.at}:${event.repo}:${event.number}:${event.kind}:${idx}`, className: 'prd-newsItem' },
           h(StatusBadge, { label: newsText(event, t), tone: NEWS_META[event.kind]?.tone ?? 'idle' }),
           h('a', { className: 'prd-rowTitle', href: event.url, target: '_blank', rel: 'noopener noreferrer' }, event.title),
           h('span', { className: 'prd-repo' }, `${event.repo} ${event.provider === 'gitlab' ? '!' : '#'}${event.number}`)))),
@@ -794,13 +817,17 @@ window.__ModuleLoader__.load({
             title: t('openProvider', { provider }),
           }, item.title),
           h('div', { className: 'prd-rowMeta' },
-            h('span', { className: 'prd-provider' }, provider),
-            h('span', null, item.hostLabel || item.hostBaseUrl || ''),
+            h('span', { className: 'prd-provider' }, item.hostLabel || item.hostBaseUrl || provider),
+            h('span', { className: 'prd-metaSep', 'aria-hidden': true }, '·'),
             h('span', { className: 'prd-repo' }, `${item.repo} ${numberOf(item)}`),
-            item.author ? h('span', null, t('byAuthor', { author: item.author })) : null,
-            item.updatedAt
-              ? h('span', { title: item.updatedAt }, t('updatedAt', { time: timeLabel(item.updatedAt, now, t) }))
-              : null,
+            item.author ? [
+              h('span', { key: 's1', className: 'prd-metaSep', 'aria-hidden': true }, '·'),
+              h('span', { key: 'a' }, t('byAuthor', { author: item.author })),
+            ] : null,
+            item.updatedAt ? [
+              h('span', { key: 's2', className: 'prd-metaSep', 'aria-hidden': true }, '·'),
+              h('time', { key: 't', dateTime: item.updatedAt, title: item.updatedAt }, t('updatedAt', { time: timeLabel(item.updatedAt, now, t) })),
+            ] : null,
           ),
         ),
         badges.length > 0 ? h('div', { className: 'prd-badges' }, badges) : null,
@@ -814,12 +841,15 @@ window.__ModuleLoader__.load({
       const [baseUrl, setBaseUrl] = useState(editing ? initial.baseUrl : DEFAULT_URLS.github);
       const [label, setLabel] = useState(editing && initial.label ? initial.label : '');
       const [token, setToken] = useState('');
+      const [showToken, setShowToken] = useState(false);
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState(null);
       const aliveRef = useRef(true);
+      const formRef = useRef(null);
 
       useEffect(() => {
         aliveRef.current = true;
+        formRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
         return () => { aliveRef.current = false; };
       }, []);
 
@@ -863,11 +893,16 @@ window.__ModuleLoader__.load({
       const providerInvalid = error && error.code === 'invalid_provider';
       const urlHintId = idPrefix + '-url-hint';
       const tokenHintId = idPrefix + '-token-hint';
+      const tokenKeepId = idPrefix + '-token-keep';
 
       return h('form', {
+        ref: formRef,
         className: 'prd-form',
         noValidate: true,
         onSubmit: (event) => { void submit(event); },
+        onKeyDown: (event) => {
+          if (event.key === 'Escape' && !busy) { event.preventDefault(); onCancel(); }
+        },
       },
       h('div', { className: 'prd-formHead' },
         h('h2', { className: 'prd-formTitle' }, t(editing ? 'formEditTitle' : 'formAddTitle'))),
@@ -879,7 +914,7 @@ window.__ModuleLoader__.load({
           className: 'prd-input',
           value: provider,
           onChange: changeProvider,
-          autoFocus: true,
+          autoFocus: !editing,
           disabled: busy,
           'aria-invalid': providerInvalid ? 'true' : undefined,
         },
@@ -917,23 +952,31 @@ window.__ModuleLoader__.load({
         })),
       h('div', { className: 'prd-field' },
         h('label', { className: 'prd-label', htmlFor: idPrefix + '-token' }, t('formToken')),
-        h('input', {
-          id: idPrefix + '-token',
-          className: 'prd-input',
-          type: 'password',
-          value: token,
-          onChange: (event) => setToken(event.target.value),
-          spellCheck: false,
-          autoComplete: 'new-password',
-          disabled: busy,
-          'aria-invalid': tokenInvalid ? 'true' : undefined,
-          'aria-describedby': tokenHintId,
-        }),
+        h('div', { className: 'prd-tokenWrap' },
+          h('input', {
+            id: idPrefix + '-token',
+            className: 'prd-input',
+            type: showToken ? 'text' : 'password',
+            value: token,
+            onChange: (event) => setToken(event.target.value),
+            autoFocus: editing,
+            spellCheck: false,
+            autoComplete: 'new-password',
+            disabled: busy,
+            'aria-invalid': tokenInvalid ? 'true' : undefined,
+            'aria-describedby': editing ? `${tokenHintId} ${tokenKeepId}` : tokenHintId,
+          }),
+          h('button', {
+            type: 'button',
+            className: 'prd-btn',
+            'aria-pressed': showToken ? 'true' : 'false',
+            onClick: () => setShowToken((current) => !current),
+          }, t(showToken ? 'hideToken' : 'showToken'))),
         h('p', { id: tokenHintId, className: 'prd-hint' },
           t(provider === 'github' ? 'formTokenHelpGithub' : 'formTokenHelpGitlab')),
-        editing ? h('p', { className: 'prd-hint' }, t('formTokenKeep')) : null),
+        editing ? h('p', { id: tokenKeepId, className: 'prd-hint' }, t('formTokenKeep')) : null),
       h('div', { className: 'prd-formActions' },
-        h('button', { type: 'submit', className: 'prd-btn', disabled: busy },
+        h('button', { type: 'submit', className: 'prd-btn prd-btnPrimary', disabled: busy },
           busy ? t('formSaving') : t('formSave')),
         h('button', { type: 'button', className: 'prd-btn', onClick: onCancel, disabled: busy }, t('hostsCancel'))));
     }
@@ -1119,44 +1162,50 @@ window.__ModuleLoader__.load({
             host.account
               ? h('div', { className: 'prd-hostMeta' }, t('hostsAccount', { account: host.account }))
               : null,
-            host.tokenSet === false
+            host.tokenSet === false || (host.error && (host.error.code === 'unauthorized' || host.error.code === 'forbidden'))
               ? null
               : h('div', { className: 'prd-hostMeta' }, t('hostsTokenSaved')),
             host.error
               ? h('p', { className: 'prd-formError', role: 'alert' }, kit.errorText(host.error, t))
               : null),
-          h('div', { className: 'prd-hostActions' },
-            confirming ? [
-              h('span', { key: 'question', className: 'prd-confirm' },
-                t('hostsConfirmRemove', { name })),
-              h('button', {
-                key: 'confirm',
-                type: 'button',
-                className: 'prd-btn prd-btnDanger',
-                disabled: removingId === host.id,
-                onClick: () => { void removeHost(host); },
-              }, t('hostsConfirm')),
-              h('button', {
-                key: 'cancel',
-                type: 'button',
-                className: 'prd-btn',
-                disabled: removingId === host.id,
-                onClick: () => setConfirmingId(null),
-              }, t('hostsCancel')),
-            ] : [
-              h('button', {
-                key: 'edit',
-                type: 'button',
-                className: 'prd-btn',
-                onClick: () => startEditHost(host),
-              }, t('hostsEdit')),
-              h('button', {
-                key: 'remove',
-                type: 'button',
-                className: 'prd-btn prd-btnDanger',
-                onClick: () => setConfirmingId(host.id),
-              }, t('hostsRemove')),
-            ]));
+          h('div', {
+            className: 'prd-hostActions',
+            onKeyDown: confirming ? (event) => {
+              if (event.key === 'Escape' && removingId !== host.id) { event.preventDefault(); setConfirmingId(null); }
+            } : undefined,
+          },
+          confirming ? [
+            h('span', { key: 'question', className: 'prd-confirm' },
+              t('hostsConfirmRemove', { name })),
+            h('button', {
+              key: 'confirm',
+              type: 'button',
+              className: 'prd-btn prd-btnDanger',
+              disabled: removingId === host.id,
+              onClick: () => { void removeHost(host); },
+            }, t('hostsConfirm')),
+            h('button', {
+              key: 'cancel',
+              type: 'button',
+              className: 'prd-btn',
+              autoFocus: true,
+              disabled: removingId === host.id,
+              onClick: () => setConfirmingId(null),
+            }, t('hostsCancel')),
+          ] : [
+            h('button', {
+              key: 'edit',
+              type: 'button',
+              className: 'prd-btn',
+              onClick: () => startEditHost(host),
+            }, t('hostsEdit')),
+            h('button', {
+              key: 'remove',
+              type: 'button',
+              className: 'prd-btn prd-btnDanger',
+              onClick: () => setConfirmingId(host.id),
+            }, t('hostsRemove')),
+          ]));
       }
 
       function renderSettings() {
@@ -1176,7 +1225,7 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'prd-formActions' },
               h('button', {
                 type: 'button',
-                className: 'prd-btn',
+                className: 'prd-btn prd-btnPrimary',
                 ref: addButtonRef,
                 onClick: startAddHost,
               }, h(PlusGlyph), t('hostsAdd'))),
@@ -1186,14 +1235,23 @@ window.__ModuleLoader__.load({
       function renderErrors() {
         if (errors.length === 0) return null;
         return h('div', { className: 'prd-errors' },
-          errors.map((error) => h('div', {
-            key: error.hostId,
-            className: 'prd-error',
-            role: 'alert',
-          },
-          h('span', { className: 'prd-errorTitle' },
-            error.label || error.baseUrl || providerName(error.provider, t)),
-          h('span', { className: 'prd-errorText' }, kit.errorText(error, t)))));
+          errors.map((error) => {
+            const match = hosts.find((item) => item.id === error.hostId);
+            return h('div', {
+              key: error.hostId,
+              className: 'prd-error',
+              role: 'alert',
+            },
+            h('div', { className: 'prd-errorMain' },
+              h('span', { className: 'prd-errorTitle' },
+                error.label || error.baseUrl || providerName(error.provider, t)),
+              h('span', { className: 'prd-errorText' }, kit.errorText(error, t))),
+            match ? h('button', {
+              type: 'button',
+              className: 'prd-btn',
+              onClick: () => { setView('settings'); startEditHost(match); },
+            }, t('hostsEdit')) : null);
+          }));
       }
 
       function renderTabs() {
@@ -1230,7 +1288,7 @@ window.__ModuleLoader__.load({
         panelItems.length === 0
           ? (usableHosts.length > 0 || errors.length === 0
             ? h('p', { className: 'prd-emptyText', role: 'status' }, t(emptyKey))
-            : null)
+            : h('p', { className: 'prd-emptyText', role: 'status' }, t('allHostsFailed')))
           : [
             panelItems.length >= MIN_TO_FILTER || isFiltered
               ? h(Filters, { key: 'filters', items: panelItems, found, shown, filter, onChange: setFilter, t }) : null,
@@ -1251,16 +1309,17 @@ window.__ModuleLoader__.load({
           h('p', { className: 'prd-emptyText', role: 'alert' }, kit.errorText(loadError, t)),
           h('button', {
             type: 'button',
-            className: 'prd-btn',
+            className: 'prd-btn prd-btnPrimary',
+            disabled: busy,
             onClick: () => { void refresh(); },
-          }, t('retry')));
+          }, t(busy ? 'refreshing' : 'retry')));
       } else if (hosts.length === 0) {
         content = h('div', { className: 'prd-empty' },
           h('p', { className: 'prd-emptyTitle' }, t('noHostsTitle')),
           h('p', { className: 'prd-emptyText' }, t('noHostsText')),
           h('button', {
             type: 'button',
-            className: 'prd-btn',
+            className: 'prd-btn prd-btnPrimary',
             onClick: openSettings,
           }, h(PlusGlyph), t('addServer')));
       } else {
