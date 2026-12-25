@@ -1,6 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { button, connect, findAll, loadClient, textOf } from '../../test/support/client.mjs';
 import { commit, serveRepositories, skill, start, temp, writeFiles } from './support.mjs';
@@ -53,6 +54,9 @@ test('only entries with a place this can download are offered', async () => {
         { name: 'short-sha', source: { source: 'url', url: 'https://git.example/a', sha: 'main' } },
         { name: 'program', source: { source: 'command', command: 'curl' } },
         { name: 'inline', source: './x', strict: false, skills: ['./one'] },
+        { name: 'number-ref', source: { source: 'github', repo: 'a/e', ref: 123 } },
+        { name: 'hidden-ref', source: { source: 'url', url: 'https://github.com/a/f#v1' } },
+        { name: 'good', source: './plugins/other' },
         { name: 7, source: './x' }, null, 'text',
       ],
     },
@@ -123,8 +127,9 @@ test('a listed plugin installs at the commit of the list, and an update follows 
   assert.equal(entry.source, installed.source, 'the panel marks it as installed');
   assert.equal((await post({ action: 'update', name: 'one' })).upToDate, true);
 
-  // The list approves the next commit and gives the plugin another name.
-  const moved = { renames: { listed: 'renamed' }, plugins: [{ name: 'renamed', source: at('one', { sha: second }) }] };
+  // The list approves the next commit, and gives the plugin another name and another address.
+  const moved = { renames: { listed: 'renamed' }, plugins: [{ name: 'renamed', source: { source: 'url', url: 'https://git.example/moved', path: 'one', sha: second } }] };
+  execFileSync('git', ['clone', '-q', tools, join(repositories, 'moved')]);
   github({ [LIST]: moved });
   const later = start({ stateFile });
   const next = await later.post({ action: 'update', name: 'one' });
@@ -146,6 +151,19 @@ test('a list cannot make a review leave the repository', async () => {
   assert.equal((await post({ action: 'inspect', market: { list: LIST, plugin: 'gone' } })).error.code, 'folder_missing');
   assert.equal((await post({ action: 'inspect', market: { list: LIST, plugin: 'bad-sha' } })).error.code, 'clone_failed');
   assert.equal((await post({ action: 'inspect', market: { list: 'who/knows', plugin: 'gone' } })).error.code, 'not_listed');
+});
+
+test('a folder of a repository that is a link to another one still installs', async () => {
+  const repositories = temp();
+  serveRepositories(repositories);
+  const tools = writeFiles(join(repositories, 'tools'), { 'packages/one/.claude-plugin/plugin.json': { name: 'one' }, 'packages/one/skills/good/SKILL.md': skill('good') });
+  mkdirSync(join(tools, 'plugins'));
+  symlinkSync('../packages/one', join(tools, 'plugins/one'));
+  commit(tools);
+  const { market, post } = open({ [LIST]: { plugins: [{ name: 'one', source: at('plugins/one') }] } });
+  await market({ action: 'add', repository: LIST });
+  const { review } = await post({ action: 'inspect', market: { list: LIST, plugin: 'one' } });
+  assert.deepEqual(review.packages.map(({ name, skills }) => [name, skills.length]), [['one', 1]]);
 });
 
 const settle = (ms = 40) => new Promise((resolve) => { setTimeout(resolve, ms); });

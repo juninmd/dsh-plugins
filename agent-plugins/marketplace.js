@@ -8,7 +8,7 @@
 
 import { AgentPluginError } from './errors.js';
 import { fetchWithDeadline, openStateFile } from './host-kit.js';
-import { parseSource } from './sources.js';
+import { parseRepository, parseSource } from './sources.js';
 
 /** Public lists whose plugins were tried here on 2026-12-25. The first list that has a plugin is the one that shows it. */
 const BUILT_IN = [
@@ -59,11 +59,13 @@ function sourceOf(entry, id, root) {
   if (!path) return undefined;
   const { ref, sha } = isHere ? {} : source;
   if (sha !== undefined && !/^[0-9a-f]{40}$/.test(sha)) return undefined;
+  const address = isHere ? id : source.repo ?? source.url;
+  if (typeof address !== 'string' || (ref !== undefined && typeof ref !== 'string')) return undefined;
   try {
-    const address = isHere ? id : source.repo ?? source.url;
-    const { kind, url } = parseSource(address);
-    if (kind !== 'git') return undefined;
-    if (ref !== undefined) parseSource(`${id}#${encodeURIComponent(ref)}`);
+    const { kind, url, ...rest } = parseRepository(address);
+    // A version or a folder belongs in its own field; one hidden in the address would be lost.
+    if (rest.ref || rest.path) return undefined;
+    if (ref !== undefined) parseRepository(`${id}#${encodeURIComponent(ref)}`);
     return { kind, url: url.startsWith('https://github.com/') ? url.replace(/\.git$/, '') : url, ...(ref ? { ref } : {}), path, ...(sha ? { sha } : {}) };
   } catch (error) {
     if (error instanceof AgentPluginError) return undefined;
@@ -75,9 +77,12 @@ function parseList(data, id) {
   if (!isObject(data) || !Array.isArray(data.plugins)) throw new AgentPluginError('no_marketplace', 'The marketplace.json has no list of plugins.');
   const root = data.metadata?.pluginRoot ?? '.';
   const plugins = data.plugins.slice(0, MAX_ENTRIES).filter((entry) => isObject(entry) && textOf(entry.name) !== '');
+  const names = new Set();
   const entries = plugins.flatMap((entry) => {
     const source = sourceOf(entry, id, root);
-    if (!source) return [];
+    // A plugin is found again by its name, so a second one with the same name could never be picked.
+    if (!source || names.has(entry.name)) return [];
+    names.add(entry.name);
     const { author, interface: look } = entry;
     return [{
       list: id,
@@ -187,7 +192,7 @@ export function createMarketplace({ file, logger }) {
   return {
     browse,
     unreadable: () => stored.unreadable,
-    /** Where a listed plugin is now, also after its list gave it another name. */
+    /** Where a listed plugin is now, also after its list gave it another name. It keeps the name it was picked by, so an update still knows it. */
     async locate({ list, plugin }) {
       if (!lists().some(({ id }) => id === list)) throw new AgentPluginError('not_listed', `The list ${list} is no longer here.`);
       const { entries, renames } = await load(list);
@@ -195,7 +200,7 @@ export function createMarketplace({ file, logger }) {
       for (let step = 0; step < 5 && !entries.some((entry) => entry.name === name) && Object.hasOwn(renames, name); step += 1) name = renames[name];
       const entry = entries.find((item) => item.name === name);
       if (!entry) throw new AgentPluginError('not_listed', `The list ${list} no longer has "${plugin}".`);
-      return { ...entry.source, market: { list, plugin: entry.name } };
+      return { ...entry.source, market: { list, plugin } };
     },
     async add(input) {
       const id = repositoryOf(input);

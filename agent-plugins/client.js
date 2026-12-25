@@ -649,6 +649,15 @@ window.__ModuleLoader__.load({
     function Panel({ t }) {
       const id = useId();
       const [tab, setTab] = useState('plugins');
+      const marketPanel = useRef(null);
+      const [isMarketDue, setIsMarketDue] = useState(false);
+      // The button that opens the marketplace goes away with its tab, so the keyboard moves along.
+      const openMarket = () => { setTab('market'); setIsMarketDue(true); };
+      useEffect(() => {
+        if (!isMarketDue) return;
+        setIsMarketDue(false);
+        marketPanel.current?.focus();
+      }, [isMarketDue]);
       const [plugins, setPlugins] = useState(null);
       const [unreadable, setUnreadable] = useState(null);
       const [source, setSource] = useState('');
@@ -847,7 +856,7 @@ window.__ModuleLoader__.load({
             id, label: t('tabs'), value: tab, onChange: setTab,
             items: [{ id: 'plugins', label: t('tabPlugins'), count: plugins?.length }, { id: 'market', label: t('tabMarket') }],
           }),
-          tab === 'market' ? h('div', kit.tabPanelProps(id, 'market'),
+          tab === 'market' ? h('div', { ...kit.tabPanelProps(id, 'market'), ref: marketPanel },
             h(Market, { t, busy, run, onPick: pick, installed: new Set((plugins || []).map((plugin) => plugin.source)) })) : h('div', { ...kit.tabPanelProps(id, 'plugins'), className: 'agp-stack' },
             h('form', { className: 'agp-card', noValidate: true, onSubmit: (event) => { event.preventDefault(); void inspect(); } },
               h('label', { className: 'agp-label', htmlFor: `${id}-source` }, t('sourceLabel')),
@@ -863,7 +872,7 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'agp-empty' }, h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', disabled: working, onClick: () => { void run('load', refresh); } }, t('retry')))
                 : h('p', { className: 'agp-hint', role: 'status' }, t('loading')))
               : h('div', { className: 'agp-stack' },
-                plugins.length === 0 ? h('div', { className: 'agp-empty' }, h('span', null, t('noPlugins')), h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', onClick: () => setTab('market') }, t('openMarket'))) : plugins.map(renderPlugin)))));
+                plugins.length === 0 ? h('div', { className: 'agp-empty' }, h('span', null, t('noPlugins')), h('button', { type: 'button', className: 'agp-btn agp-btnPrimary', onClick: openMarket }, t('openMarket'))) : plugins.map(renderPlugin)))));
     }
 
     return {

@@ -641,6 +641,15 @@ window.__ModuleLoader__.load({
     function Panel({ t }) {
       const id = useId();
       const [tab, setTab] = useState('servers');
+      const marketPanel = useRef(null);
+      const [isMarketDue, setIsMarketDue] = useState(false);
+      // The button that opens the marketplace goes away with its tab, so the keyboard moves along.
+      const openMarket = () => { setTab('market'); setIsMarketDue(true); };
+      useEffect(() => {
+        if (!isMarketDue) return;
+        setIsMarketDue(false);
+        marketPanel.current?.focus();
+      }, [isMarketDue]);
       const [servers, setServers] = useState([]);
       const [catalog, setCatalog] = useState([]);
       const [unreadable, setUnreadable] = useState(null);
@@ -878,7 +887,7 @@ window.__ModuleLoader__.load({
             id, label: t('tabs'), value: tab, onChange: setTab,
             items: [{ id: 'servers', label: t('tabServers'), count: servers.length }, { id: 'market', label: t('tabMarket') }],
           }),
-          tab === 'market' ? h('div', kit.tabPanelProps(id, 'market'),
+          tab === 'market' ? h('div', { ...kit.tabPanelProps(id, 'market'), ref: marketPanel },
             h('h2', { className: 'mcc-section mcc-first' }, t('recommended')),
             h('div', { className: 'mcc-grid' }, catalog.map(renderCatalog)),
             h('h2', { className: 'mcc-section' }, t('marketTitle')),
@@ -906,7 +915,7 @@ window.__ModuleLoader__.load({
                 button(busy === 'scan' ? t('importing') : t('importApps'), scan))),
             apps ? h('h2', { className: 'mcc-section' }, t('importTitle')) : null,
             apps ? h('div', { className: 'mcc-stack' }, apps.length === 0 ? h('div', { className: 'mcc-empty' }, t('importNone')) : apps.map(renderApp)) : null,
-            servers.length === 0 ? h('div', { className: 'mcc-empty' }, h('span', null, t('noServers')), h('button', { type: 'button', className: 'mcc-btn mcc-btnPrimary', onClick: () => setTab('market') }, t('openMarket'))) : servers.map(renderServer))));
+            servers.length === 0 ? h('div', { className: 'mcc-empty' }, h('span', null, t('noServers')), h('button', { type: 'button', className: 'mcc-btn mcc-btnPrimary', onClick: openMarket }, t('openMarket'))) : servers.map(renderServer))));
     }
 
     return {

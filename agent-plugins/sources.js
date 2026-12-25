@@ -1,6 +1,6 @@
 /** Where a plugin comes from: a git repository over HTTPS or a folder of this computer. */
 
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { AgentPluginError } from './errors.js';
@@ -27,6 +27,11 @@ export function parseSource(input) {
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new AgentPluginError('folder_missing', `There is no folder ${text}.`);
     return { kind: 'folder', folder };
   }
+  return parseRepository(text);
+}
+
+/** The git half of `parseSource`. It never looks at this computer's disk, so it is safe for an address somebody else wrote. */
+export function parseRepository(text) {
   const address = /^\w[\w.-]*\/\w[\w.-]*(#.+)?$/.test(text) ? `https://github.com/${text}` : text;
   if (!/^https:\/\//i.test(address) || !URL.canParse(address)) throw new AgentPluginError('invalid_source', HELP);
   const url = new URL(address);
@@ -89,6 +94,8 @@ export async function cloneRepository(subprocess, { url, ref, path = '.', sha },
   if (isPartial) await must('-C', folder, 'sparse-checkout', 'set', path);
   if (sha) await must('-C', folder, 'fetch', '--quiet', '--depth', '1', '--no-recurse-submodules', 'origin', sha);
   if (isLate) await must('-C', folder, 'checkout', '--quiet', '--detach', sha ?? 'HEAD');
+  // The folder may be a link to another one, which only the whole repository has.
+  if (isPartial && !existsSync(join(folder, path))) await must('-C', folder, 'sparse-checkout', 'disable');
   return (await run('-C', folder, 'rev-parse', 'HEAD')).stdout;
 }
 
