@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHostKit, fetchWithDeadline, readGrants, sameOrigin } from '../shared/host-kit.js';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHostKit, fetchWithDeadline, openStateFile, readGrants, sameOrigin } from '../shared/host-kit.js';
 import { createHost } from './support/host.mjs';
 
 class DemoError extends Error {
@@ -94,4 +97,67 @@ test('an https address that answers plain http says so, so the user can switch t
       fetchWithDeadline('https://a.dev', {}, { ErrorClass: DemoError, timeoutMs: 40, fetchImpl: plainHttp }, (r) => r.text()),
       { code: 'network', reason: 'tls' }, code);
   }
+});
+
+/** `content` undefined leaves the folder without a state file. */
+function stateFile(content) {
+  const folder = mkdtempSync(join(tmpdir(), 'state-file-'));
+  const file = join(folder, 'items.json');
+  if (content !== undefined) writeFileSync(file, content);
+  const warnings = [];
+  const open = () => openStateFile(file, {
+    plugin: 'demo',
+    parse: ({ items }) => { if (!Array.isArray(items)) throw new Error('unknown format'); return items; },
+    logger: { warn: (...args) => warnings.push(args) },
+  });
+  return { folder, file, open, warnings };
+}
+
+test('a state file that is missing or fine opens with no notice', () => {
+  for (const [content, value] of [[undefined, undefined], ['{"items":[1]}', [1]]]) {
+    const { file, open, warnings } = stateFile(content);
+    const state = open();
+    assert.deepEqual([state.value, state.unreadable, warnings], [value, null, []]);
+    state.write({ items: [2] });
+    assert.deepEqual(open().value, [2]);
+    assert.equal(state.unreadable, null, file);
+  }
+});
+
+test('a damaged state file is only moved when something is saved, and the notice lasts until it is deleted', () => {
+  for (const damaged of ['{"items":[1],}', '{"other":1}', 'null', '']) {
+    const { folder, file, open, warnings } = stateFile(damaged);
+    const state = open();
+    assert.equal(state.value, undefined);
+    assert.equal(warnings.length, 1);
+    assert.deepEqual(state.unreadable, { file, original: 'items.json' });
+    assert.equal(readFileSync(file, 'utf8'), damaged);
+
+    state.write({ items: [2] });
+    state.write({ items: [3] });
+    const copy = state.unreadable.file;
+    assert.equal(readFileSync(copy, 'utf8'), damaged);
+    assert.equal(readdirSync(folder).length, 2, 'only the first save moves a file');
+    const later = open();
+    assert.deepEqual([later.value, later.unreadable.file], [[3], copy]);
+    rmSync(copy);
+    assert.equal(later.unreadable, null);
+  }
+});
+
+test('a damaged state file comes back when the save that replaced it fails', () => {
+  const { file, open } = stateFile('{');
+  const state = open();
+  assert.throws(() => state.write({ items: 1n }), TypeError);
+  assert.equal(readFileSync(file, 'utf8'), '{');
+  assert.equal(state.unreadable.file, file);
+});
+
+test('deleting the damaged state file while the harness runs does not block the next save', () => {
+  const { file, open } = stateFile('{');
+  const state = open();
+  rmSync(file);
+  assert.equal(state.unreadable, null);
+  state.write({ items: [1] });
+  assert.deepEqual([open().value, state.unreadable], [[1], null]);
 });

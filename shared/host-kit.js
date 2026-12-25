@@ -7,9 +7,9 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 /** A request the kit itself refuses, before a plugin handler runs. */
 class RequestError extends Error {
@@ -269,4 +269,61 @@ export function writeJsonAtomic(file, value) {
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
   renameSync(temp, file);
+}
+
+/**
+ * A plugin's JSON state file that never costs the user what it cannot read.
+ *
+ * A damaged file (a slip in a manual edit, a disk error) must neither stop the
+ * plugin nor be replaced: it stays where it is until something is saved, and
+ * is then moved aside.
+ *
+ * @param options.parse - turns the parsed JSON into the state, and throws when it is not one.
+ * @returns `value` (undefined without a readable file), `write`, and `unreadable`, which tells the panel where the damaged file is.
+ */
+export function openStateFile(file, { plugin, parse, logger }) {
+  const prefix = `${basename(file)}.unreadable-`;
+  let value;
+  let damage = null;
+  /** The damaged file once it is out of the way, also by an earlier start; its time makes the names sort by age. */
+  let keptAs = null;
+  try {
+    value = parse(JSON.parse(readFileSync(file, 'utf8')));
+  } catch (error) {
+    if (error.code !== 'ENOENT') damage = error;
+  }
+  if (damage) logger?.warn?.('%s: could not read %s, starting empty: %s', plugin, file, damage.message);
+  else {
+    try {
+      const latest = readdirSync(dirname(file)).filter((name) => name.startsWith(prefix)).sort().at(-1);
+      if (latest) keptAs = join(dirname(file), latest);
+    } catch {
+      // No folder yet, so nothing was kept in it.
+    }
+  }
+  return {
+    value,
+    get unreadable() {
+      const kept = damage ? file : keptAs;
+      return kept && existsSync(kept) ? { file: kept, original: basename(file) } : null;
+    },
+    write(next) {
+      // The user may have deleted the damaged file by hand.
+      if (!damage || !existsSync(file)) {
+        writeJsonAtomic(file, next);
+        damage = null;
+        return;
+      }
+      const copy = join(dirname(file), prefix + new Date().toISOString().replace(/[:.]/g, '-'));
+      renameSync(file, copy);
+      try {
+        writeJsonAtomic(file, next);
+      } catch (error) {
+        renameSync(copy, file);
+        throw error;
+      }
+      keptAs = copy;
+      damage = null;
+    },
+  };
 }

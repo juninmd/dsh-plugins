@@ -197,6 +197,9 @@ export function createCharts({ React, format }) {
       });
     }
 
+    /** Between two gaps a line has no length, so only a dot shows the value. */
+    const isAlone = (values, at) => (values[at - 1] ?? null) === null && (values[at + 1] ?? null) === null;
+
     function lines() {
       return series.map(({ values }, i) => {
         const runs = [];
@@ -209,7 +212,7 @@ export function createCharts({ React, format }) {
         return h('g', { key: i },
           kind === 'area' ? runs.map((run, r) => h('polygon', { key: `a${r}`, points: `${run[0][0]},${y(0)} ${points(run)} ${run[run.length - 1][0]},${y(0)}`, fill: color(i), fillOpacity: 0.1 })) : null,
           runs.map((run, r) => h('polyline', { key: r, points: points(run), fill: 'none', stroke: color(i), strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' })),
-          values.map((value, at) => (value !== null && (at === active || at === lastAt || labels.length === 1)
+          values.map((value, at) => (value !== null && (at === active || at === lastAt || isAlone(values, at))
             ? h('circle', { key: at, cx: x(at), cy: y(value), r: 4, fill: color(i), stroke: 'var(--dsw-alias-bg-layer-1)', strokeWidth: 2 }) : null)));
       });
     }

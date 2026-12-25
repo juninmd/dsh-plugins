@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
         dismiss: 'Dismiss',
       },
       pt: {
@@ -63,6 +64,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
         dismiss: 'Fechar',
       },
     };
@@ -204,6 +206,11 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
+      }
+
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
       function glyph(size, children) {
         return h('svg', {
@@ -228,7 +235,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -238,11 +245,14 @@ window.__ModuleLoader__.load({
       subtitle: 'Packages of skills, commands, MCP servers, and hooks, the same ones other agents use.',
       sourceLabel: 'Repository or folder',
       sourcePlaceholder: 'owner/repository',
-      sourceHint: 'Agent Plugins, Claude Code, Codex, and Cursor plugins work. Enter a GitHub repository, the https address of any git repository, or the full path of a folder on this computer. Nothing runs before you review it.',
+      sourceHint: 'Agent Plugins, Claude Code, Codex, and Cursor plugins work, and so do repositories of skills. Enter a GitHub repository, the https address of any git repository, or the full path of a folder on this computer. Nothing runs before you review it.',
       review: 'Review',
       reviewing: 'Reading…',
       reviewTitle: 'Review before installing',
       reviewCount: '{n} plugin(s) found in this address.',
+      reviewFilter: 'Search these plugins',
+      reviewShown: 'Showing {shown} of {n}.',
+      reviewNone: 'No plugin with these words.',
       close: 'Close',
       install: 'Install',
       installRun: 'Install and allow the commands',
@@ -256,6 +266,7 @@ window.__ModuleLoader__.load({
       noPlugins: 'No plugin installed yet. Enter a repository above, such as awslabs/agent-plugins.',
       by: 'by {author}',
       madeFor: 'Made for {app}',
+      collection: 'Collection of skills',
       off: 'Off',
       broken: 'Not loaded',
       skills: 'Skills ({n})',
@@ -314,6 +325,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'The address now has another plugin in place of this one.',
       errorReviewExpired: 'This review expired. Enter the address again.',
       errorNameTaken: 'Another plugin with this name is installed. Remove it first.',
+      errorNameKept: 'The list of plugins that could not be read may have one with this name, and its files are still here. Repair that list, or delete it to install this one.',
       errorConfirmCommands: 'Confirm the commands before they run.',
       errorUnsupportedVersion: 'This plugin uses a version of the format that is not supported yet.',
       errorNoSignin: 'This server does not use a browser sign-in.',
@@ -328,11 +340,14 @@ window.__ModuleLoader__.load({
       subtitle: 'Pacotes de skills, comandos, servidores MCP e hooks, os mesmos que outros agentes usam.',
       sourceLabel: 'Repositório ou pasta',
       sourcePlaceholder: 'dono/repositorio',
-      sourceHint: 'Aceita plugins no formato Agent Plugins, do Claude Code, do Codex e do Cursor. Informe um repositório do GitHub, o endereço https de qualquer repositório git ou o caminho completo de uma pasta deste computador. Nada roda antes da sua revisão.',
+      sourceHint: 'Aceita plugins no formato Agent Plugins, do Claude Code, do Codex e do Cursor, e repositórios de skills. Informe um repositório do GitHub, o endereço https de qualquer repositório git ou o caminho completo de uma pasta deste computador. Nada roda antes da sua revisão.',
       review: 'Revisar',
       reviewing: 'Lendo…',
       reviewTitle: 'Revise antes de instalar',
       reviewCount: '{n} plugin(s) encontrado(s) neste endereço.',
+      reviewFilter: 'Buscar nestes plugins',
+      reviewShown: 'Mostrando {shown} de {n}.',
+      reviewNone: 'Nenhum plugin com essas palavras.',
       close: 'Fechar',
       install: 'Instalar',
       installRun: 'Instalar e permitir os comandos',
@@ -346,6 +361,7 @@ window.__ModuleLoader__.load({
       noPlugins: 'Nenhum plugin instalado ainda. Informe um repositório acima, como awslabs/agent-plugins.',
       by: 'por {author}',
       madeFor: 'Feito para {app}',
+      collection: 'Coleção de skills',
       off: 'Desligado',
       broken: 'Não carregado',
       skills: 'Skills ({n})',
@@ -404,6 +420,7 @@ window.__ModuleLoader__.load({
       errorRenamed: 'O endereço agora tem outro plugin no lugar deste.',
       errorReviewExpired: 'Esta revisão expirou. Informe o endereço de novo.',
       errorNameTaken: 'Já existe outro plugin instalado com este nome. Remova-o antes.',
+      errorNameKept: 'A lista de plugins que não pôde ser lida pode ter um com este nome, e os arquivos dele ainda estão aqui. Conserte essa lista, ou apague para instalar este.',
       errorConfirmCommands: 'Confirme os comandos antes que eles rodem.',
       errorUnsupportedVersion: 'Este plugin usa uma versão do formato que ainda não é suportada.',
       errorNoSignin: 'Este servidor não usa login no navegador.',
@@ -413,6 +430,7 @@ window.__ModuleLoader__.load({
     };
 
     const kit = createClientKit({ React, ns: 'agentPlugins', prefix: 'agp', panelId: PANEL_ID, dictionaries: { en, pt } });
+    const REVIEW_PAGE = 20;
     const pascal = (code) => code.replace(/(?:^|_)([a-z])/g, (_match, letter) => letter.toUpperCase());
     /** Only pages a sign-in may use: https, or http on this computer. */
     const isSignInUrl = (url) => /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url || '');
@@ -470,8 +488,10 @@ window.__ModuleLoader__.load({
     function Panel({ t }) {
       const id = useId();
       const [plugins, setPlugins] = useState(null);
+      const [unreadable, setUnreadable] = useState(null);
       const [source, setSource] = useState('');
       const [review, setReview] = useState(null);
+      const [filter, setFilter] = useState('');
       const [confirming, setConfirming] = useState('');
       const [busy, setBusy] = useState('');
       const [notice, setNotice] = useState('');
@@ -481,9 +501,14 @@ window.__ModuleLoader__.load({
       async function send(body) {
         const result = await requestJson(API, { body });
         setPlugins(result.plugins);
+        setUnreadable(result.unreadable);
         return result;
       }
-      const refresh = async () => setPlugins((await requestJson(API)).plugins);
+      async function refresh() {
+        const state = await requestJson(API);
+        setPlugins(state.plugins);
+        setUnreadable(state.unreadable);
+      }
 
       /** Run one request; `key` names the control that shows progress. */
       async function run(key, request) {
@@ -511,6 +536,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         // Keyboard and screen reader users land on what just appeared.
         if (review) reviewTitle.current?.focus();
+        setFilter('');
       }, [review?.id]);
 
       const working = busy !== '';
@@ -571,7 +597,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'agp-line' }, h('h3', { className: 'agp-name' }, plugin.title),
           plugin.version ? h('span', { className: 'agp-hint' }, plugin.version) : null,
           plugin.author ? h('span', { className: 'agp-hint' }, t('by', { author: plugin.author })) : null,
-          plugin.app ? h('span', { className: 'agp-badge' }, t('madeFor', { app: plugin.app })) : null, ...badges),
+          plugin.app ? h('span', { className: 'agp-badge' }, plugin.app === 'Agent Skills' ? t('collection') : t('madeFor', { app: plugin.app })) : null, ...badges),
         h('div', { className: 'agp-target' }, plugin.source, plugin.commit ? ` · ${plugin.commit}` : ''));
 
       function renderPackage(item) {
@@ -586,6 +612,21 @@ window.__ModuleLoader__.load({
           item.runsCommands && !item.isDone ? h('p', { className: 'agp-text agp-warn', role: 'note' }, t('runWarning')) : null,
           h(Components, { t, plugin: item, isReview: !item.isDone, renderServer: (server) => renderServer(item, { name: server.name, target: server.target }) }),
           item.isDone ? null : h('div', { className: 'agp-actions' }, button(label, () => install(item), { variant: ' agp-btnPrimary', 'aria-label': `${label}: ${item.title}` })));
+      }
+
+      /** A list of hundreds shows a page at a time, and a search over names, descriptions, and skills. */
+      function renderPackages(packages) {
+        const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+        const matches = packages.filter(({ title, name = '', description = '', skills = [] }) => {
+          const text = [title, name, description, ...skills.map((skill) => skill.name)].join(' ').toLowerCase();
+          return words.every((word) => text.includes(word));
+        });
+        const shown = matches.slice(0, REVIEW_PAGE);
+        return h('div', { className: 'agp-stack' },
+          packages.length > REVIEW_PAGE ? h('div', { className: 'agp-line agp-filter' },
+            h('input', { type: 'search', className: 'agp-input agp-source', value: filter, placeholder: t('reviewFilter'), 'aria-label': t('reviewFilter'), onChange: (event) => setFilter(event.target.value) }),
+            h('span', { className: 'agp-hint', role: 'status' }, matches.length === 0 ? t('reviewNone') : t('reviewShown', { shown: shown.length, n: matches.length }))) : null,
+          shown.map(renderPackage));
       }
 
       function pluginActions(plugin) {
@@ -625,6 +666,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'agp-headMain' },
               h('h1', { className: 'agp-title' }, t('title')),
               h('p', { className: 'agp-sub' }, t('subtitle')))),
+          h(kit.Unreadable, { t, unreadable }),
           notice ? h('p', { className: 'agp-banner agp-bannerSuccess', role: 'status' },
             h('span', null, notice),
             h('button', { type: 'button', className: 'agp-bannerClose', 'aria-label': t('dismiss'), onClick: () => setNotice('') }, '×')) : null,
@@ -645,7 +687,7 @@ window.__ModuleLoader__.load({
               h('h2', { id: `${id}-review`, ref: reviewTitle, tabIndex: -1, className: 'agp-section' }, t('reviewTitle')),
               button(t('close'), closeReview)),
             review.packages.length > 1 ? h('p', { className: 'agp-hint' }, t('reviewCount', { n: review.packages.length })) : null,
-            h('div', { className: 'agp-stack' }, review.packages.map(renderPackage))) : null,
+            renderPackages(review.packages)) : null,
           h('h2', { className: 'agp-section' }, t('yourPlugins')),
           plugins === null
             ? (error

@@ -26,6 +26,12 @@ export const EXT_UI = 'io.modelcontextprotocol/ui';
 export const MCP_APP_MIME = 'text/html;profile=mcp-app';
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
+/** A tool may do real work: a build, a report, a slow query. */
+export const CALL_TIMEOUT_MS = 240_000;
+/** A server that never stops answering `nextCursor` must not hold the list forever. */
+export const MAX_LIST_PAGES = 50;
+/** All the pages together may take as long as this many slow requests. */
+const LIST_ROUNDS = 3;
 /** ETag entries kept across all servers; `resources/read` keys grow with every distinct URI. */
 export const MAX_ETAG_ENTRIES = 256;
 export const CACHEABLE_METHODS = new Set([
@@ -226,7 +232,7 @@ function makeCacheKey(serverId, method, params) {
 /**
  * Create an MCP client instance supporting stateless 2026-07-28 and legacy 2025-11-25.
  */
-export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS, callTimeoutMs = CALL_TIMEOUT_MS } = {}) {
   const etagCache = new Map();
   const legacySessions = new Map();
   let nextId = 1;
@@ -252,6 +258,7 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
   }
 
   async function rawRpc(server, method, params = {}, { signal, skipCache = false } = {}) {
+    const deadlineMs = method === 'tools/call' ? callTimeoutMs : timeoutMs;
     const id = nextId++;
     const version = server.protocolVersion || SPEC_2026;
     const isCacheable = CACHEABLE_METHODS.has(method) && !skipCache;
@@ -278,7 +285,7 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
       method: 'POST',
       headers,
       body: JSON.stringify({ jsonrpc: '2.0', id, method, params: bodyParams }),
-    }, { ErrorClass: McpClientError, timeoutMs, signal, fetchImpl }, async (response) => ({
+    }, { ErrorClass: McpClientError, timeoutMs: deadlineMs, signal, fetchImpl }, async (response) => ({
       response,
       text: response.ok ? await response.text() : '',
     }));
@@ -363,14 +370,45 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
     }
   }
 
+  /**
+   * Every page of a list; `field` names the array in each answer and `key` what tells its items apart.
+   * `cached` when no page changed, `incomplete` when a later page failed or took too long.
+   */
+  async function listAll(server, method, { field, key }, options) {
+    const items = new Map();
+    const seen = new Set();
+    const until = Date.now() + LIST_ROUNDS * timeoutMs;
+    let cached = true;
+    let cursor;
+    let incomplete = false;
+    do {
+      seen.add(cursor);
+      let page;
+      try {
+        page = await call(server, method, cursor === undefined ? {} : { cursor }, options);
+      } catch (error) {
+        // What was read is worth more than an error, unless there is nothing or the user gave up.
+        if (cursor === undefined || error?.code === 'aborted') throw error;
+        incomplete = true;
+        break;
+      }
+      const found = page.result?.[field];
+      for (const item of Array.isArray(found) ? found : []) items.set(item?.[key] ?? items.size, item);
+      cached &&= page.cached;
+      cursor = page.result?.nextCursor;
+      if (typeof cursor !== 'string' || cursor === '' || seen.has(cursor)) break;
+      incomplete = seen.size >= MAX_LIST_PAGES || Date.now() > until;
+    } while (!incomplete);
+    return { items: [...items.values()], cached, ...(incomplete ? { incomplete } : {}) };
+  }
+
   async function listTools(server, options = {}) {
-    const { result, cached } = await call(server, 'tools/list', {}, options);
-    const tools = Array.isArray(result?.tools) ? result.tools : [];
+    const { items: tools, ...rest } = await listAll(server, 'tools/list', { field: 'tools', key: 'name' }, options);
     const enriched = tools.map((tool) => ({
       ...tool,
       uiResourceUri: extractToolUiUri(tool),
     }));
-    return { tools: enriched, cached };
+    return { tools: enriched, ...rest };
   }
 
   async function callTool(server, toolName, args = {}, { asTask = false, signal } = {}) {
@@ -390,9 +428,8 @@ export function createMcpClient({ fetchImpl = globalThis.fetch, timeoutMs = DEFA
   }
 
   async function listResources(server, options = {}) {
-    const { result, cached } = await call(server, 'resources/list', {}, options);
-    const resources = Array.isArray(result?.resources) ? result.resources : [];
-    return { resources, cached };
+    const { items: resources, ...rest } = await listAll(server, 'resources/list', { field: 'resources', key: 'uri' }, options);
+    return { resources, ...rest };
   }
 
   async function readResource(server, uri, options = {}) {

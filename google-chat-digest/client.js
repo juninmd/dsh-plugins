@@ -42,6 +42,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'The request was cancelled.',
         errorInternalError: 'Something went wrong in the plugin. The harness log has the details.',
         errorUnknown: 'The request failed.',
+        unreadable: 'What this plugin had saved could not be read, so it started empty. Nothing was deleted: the file is at {file}. To bring it back, close the harness, repair the file, and name it {original}. If you no longer need it, delete it and this notice goes away.',
         dismiss: 'Dismiss',
       },
       pt: {
@@ -61,6 +62,7 @@ window.__ModuleLoader__.load({
         errorAborted: 'A requisição foi cancelada.',
         errorInternalError: 'Algo deu errado no plugin. O log do harness tem os detalhes.',
         errorUnknown: 'A requisição falhou.',
+        unreadable: 'Não foi possível ler o que este plugin tinha salvo, então ele começou vazio. Nada foi apagado: o arquivo está em {file}. Para recuperar, feche o harness, conserte o arquivo e deixe o nome dele como {original}. Se não precisar mais dele, apague o arquivo e este aviso some.',
         dismiss: 'Fechar',
       },
     };
@@ -202,6 +204,11 @@ window.__ModuleLoader__.load({
         return { id: `${id}-panel-${tab}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}`, tabIndex: 0 };
       }
 
+      /** Says where the damaged state file is; `unreadable` comes from the Host's `openStateFile`. */
+      function Unreadable({ t, unreadable }) {
+        return unreadable ? h('p', { className: `${prefix}-banner ${prefix}-bannerError`, role: 'alert' }, t('unreadable', unreadable)) : null;
+      }
+
       /** A 24×24 outline icon that inherits the text color; hidden from screen readers. */
       function glyph(size, children) {
         return h('svg', {
@@ -226,7 +233,7 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, glyph, register };
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
     }
     /* #endregion shared/client-kit.js */
 
@@ -283,7 +290,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Finish the sign-in on Google\'s page. This panel updates by itself.',
       pasteAddress: 'The page did not open after the sign-in? Paste its address here',
       finish: 'Finish',
-      cancel: 'Cancel',
       reconnect: 'Google no longer accepts this access. Sign in again to go back to receiving digests.',
       times: 'Times of the day',
       timeN: 'Time {n}',
@@ -368,7 +374,6 @@ window.__ModuleLoader__.load({
       signInWaiting: 'Termine o login na página do Google. Este painel se atualiza sozinho.',
       pasteAddress: 'A página não abriu depois do login? Cole aqui o endereço dela',
       finish: 'Concluir',
-      cancel: 'Cancelar',
       reconnect: 'O Google não aceita mais este acesso. Entre de novo para voltar a receber os resumos.',
       times: 'Horários do dia',
       timeN: 'Horário {n}',
@@ -755,6 +760,7 @@ window.__ModuleLoader__.load({
           host && !settings ? iconButton('settings', t('settings'), () => { setFailure(null); setSettings(true); }) : null,
           onClose ? iconButton('close', t('close'), onClose, { ref: closeButton }) : null),
         h('div', { className: 'gcd-body' },
+          h(kit.Unreadable, { t, unreadable: host?.unreadable }),
           error ? h('div', { className: 'gcd-banner gcd-bannerError', role: 'alert' },
             h('span', null, errorText(error, t)),
             failure ? h('button', { type: 'button', className: 'gcd-bannerClose', 'aria-label': t('dismiss'), onClick: () => setFailure(null) }, '×') : null) : null,

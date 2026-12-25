@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { MAX_MEMORIES, createStore, defaultStateFile, tokens } from '../store.js';
@@ -112,4 +112,40 @@ test('store keeps style, private mode, and instructions across reloads', async (
   assert.equal(again.privateMode, true);
   assert.deepEqual(again.instructions, { about: 'Dev', respond: 'Short' });
   assert.throws(() => again.setStyle('loud'), { code: 'invalid_style' });
+});
+
+test('an unreadable state file is moved aside before anything is saved over it', async () => {
+  for (const broken of ['{"v":1,"memories":[{"text":"Mora em Franca"}],}', '[]', '']) {
+    const file = tempFile();
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, broken);
+    const store = createStore({ file });
+    assert.ok(store.loadError);
+    await store.setMode('fun');
+    assert.equal(readFileSync(store.keptAs, 'utf8'), broken);
+    assert.equal(readdirSync(dirname(file)).length, 2);
+    const again = createStore({ file });
+    assert.equal(again.loadError, null, 'the next start reads the new file');
+    assert.equal(again.keptAs, store.keptAs, 'and still says where the old one is');
+    rmSync(store.keptAs);
+    assert.equal(createStore({ file }).keptAs, null);
+  }
+});
+
+test('the unreadable file goes back to its place when the new one cannot be written', async () => {
+  const file = tempFile();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, '{');
+  const store = createStore({ file });
+  await assert.rejects(store.mutateCrew((crew) => { crew.notJson = 1n; }), { code: 'io_error' });
+  assert.deepEqual([readFileSync(file, 'utf8'), store.keptAs, readdirSync(dirname(file)).length], ['{', null, 1]);
+});
+
+test('nothing is saved when the unreadable file cannot be moved aside', { skip: process.platform === 'win32' }, async () => {
+  // Nothing named like this can be read as a file, or replaced by one.
+  const file = join('/dev/null', 'state.json');
+  const store = createStore({ file });
+  assert.equal(store.keptAs, null);
+  await assert.rejects(store.setMode('fun'), { code: 'io_error' });
+  assert.equal(store.mode, 'grok');
 });

@@ -120,3 +120,25 @@ test('a task started before a restart can still be found after it, and the file 
   apply(again.ctx, { stateFile });
   assert.deepEqual((await again.call('POST', '/api/mcp/tasks', { action: 'list' })).json().tasks, []);
 });
+
+test('a browser that gives up on a tool also ends the request to the server', async () => {
+  const original = globalThis.fetch;
+  let ended = false;
+  globalThis.fetch = (_url, init) => new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => { ended = true; reject(init.signal.reason); }); });
+  try {
+    const { ctx, routes } = createHost();
+    apply(ctx, config());
+    const saved = makeRes();
+    await routes.get('/api/mcp/servers').handler(makeReq('POST', { action: 'save', url: 'https://slow.example.com/mcp' }), saved);
+    const { id } = JSON.parse(saved.body).server;
+    let close;
+    const res = Object.assign(makeRes(), { writableEnded: false, once: (_event, listener) => { close = listener; } });
+    const pending = routes.get('/api/mcp/call').handler(makeReq('POST', { serverId: id, tool: 'x' }), res);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    close();
+    await pending;
+    assert.equal(ended, true);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
