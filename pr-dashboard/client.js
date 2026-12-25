@@ -326,6 +326,18 @@ window.__ModuleLoader__.load({
       errorBadRequest: 'The request was refused.',
       errorConflict: 'A server with this address already exists. Use Edit to change its token or name.',
       truncated: 'Showing up to {limit} pull requests per server in each list.',
+      filterLabel: 'Filter this list',
+      filterSearch: 'Search by title, repository, number, or author',
+      filterRepo: 'Repository',
+      filterAllRepos: 'All repositories',
+      filterReady: 'Ready to merge',
+      filterFailing: 'CI failing',
+      filterConflict: 'Conflicts',
+      filterChanges: 'Changes requested',
+      filterDraft: 'Drafts',
+      filterShown: '{shown} of {n}',
+      filterClear: 'Clear filters',
+      filterNone: 'No pull request matches these filters.',
       fetchedAt: 'Servers checked {time}',
       reviewNote: 'GitHub lists pull requests with your review requested. GitLab lists merge requests where you are assigned as reviewer, including ones you already approved. Required-approver rules are not computed.',
     };
@@ -430,6 +442,18 @@ window.__ModuleLoader__.load({
       errorBadRequest: 'A requisição foi recusada.',
       errorConflict: 'Já existe um servidor com este endereço. Use Editar para alterar o token ou o nome.',
       truncated: 'Mostrando até {limit} pull requests por servidor em cada lista.',
+      filterLabel: 'Filtrar esta lista',
+      filterSearch: 'Buscar por título, repositório, número ou autor',
+      filterRepo: 'Repositório',
+      filterAllRepos: 'Todos os repositórios',
+      filterReady: 'Prontos para merge',
+      filterFailing: 'CI falhou',
+      filterConflict: 'Com conflito',
+      filterChanges: 'Mudanças pedidas',
+      filterDraft: 'Rascunhos',
+      filterShown: '{shown} de {n}',
+      filterClear: 'Limpar filtros',
+      filterNone: 'Nenhum pull request com esses filtros.',
       fetchedAt: 'Servidores verificados {time}',
       reviewNote: 'O GitHub lista pull requests com sua revisão solicitada. O GitLab lista merge requests em que você está designado como revisor, inclusive os que você já aprovou. Regras de aprovadores obrigatórios não são calculadas.',
     };
@@ -474,6 +498,20 @@ window.__ModuleLoader__.load({
     };
     const MAX_NEWS = 5;
 
+    const isDraft = (item) => item.isDraft === true || item.status === 'draft';
+    /** What the user looks for in a long list; a pull request can be in more than one. */
+    const STATES = [
+      { id: 'ready', key: 'filterReady', has: (item) => item.status === 'ready' },
+      { id: 'failing', key: 'filterFailing', has: (item) => item.checks === 'failing' || item.status === 'checks_failing' },
+      { id: 'conflict', key: 'filterConflict', has: (item) => item.status === 'conflict' },
+      { id: 'changes', key: 'filterChanges', has: (item) => item.reviewDecision === 'changes_requested' },
+      { id: 'draft', key: 'filterDraft', has: isDraft },
+    ];
+    const NO_FILTER = { search: '', repo: '', state: '' };
+    const isOn = ({ search, repo, state }) => search !== '' || repo !== '' || state !== '';
+    /** A list that fits on the screen needs no filter. */
+    const MIN_TO_FILTER = 6;
+
     const STYLES = `${kitStyles('prd')}
 .prd-news { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--dsw-alias-brand-primary); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
 .prd-newsHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -493,6 +531,13 @@ window.__ModuleLoader__.load({
 .prd-provider { font-weight: 500; }
 .prd-repo { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
 .prd-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.prd-filters { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.prd-search { flex: 1 1 260px; }
+.prd-repoSelect { flex: 0 1 260px; }
+.prd-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12.5px; line-height: 18px; cursor: pointer; }
+.prd-chip[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary); font-weight: 500; }
+.prd-chip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+@media (pointer: coarse) { .prd-chip { height: 40px; border-radius: 20px; } }
 @media (max-width: 560px) { .prd-badges { justify-content: flex-start; } }
 .prd-emptyTitle { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; }
 .prd-emptyText { margin: 0; max-width: 560px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
@@ -705,10 +750,46 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'prd-badge', 'data-tone': tone, title }, label);
     }
 
+    const plain = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const numberOf = (item) => `${item.provider === 'gitlab' ? '!' : '#'}${item.number}`;
+    const repoKey = (item) => `${item.hostId} ${item.repo}`;
+
+    /** The pull requests of `items` in the repository and with the words of `filter`, before its state. */
+    function matching(items, { search, repo }) {
+      const words = plain(search).split(/\s+/).filter(Boolean);
+      return items.filter((item) => {
+        const text = plain(`${item.title} ${item.repo}${numberOf(item)} ${numberOf(item)} ${item.author ?? ''}`);
+        return (repo === '' || repoKey(item) === repo) && words.every((word) => text.includes(word));
+      });
+    }
+
+    function Filters({ items, found, shown, filter, onChange, t }) {
+      const change = (part) => onChange({ ...filter, ...part });
+      const searchBox = useRef(null); // the button that clears the filter goes away with it, and would take the focus along
+      const repos = new Map(items.map((item) => [repoKey(item), item.repo]));
+      // The one chosen on the other list stays on the menu, or the menu would say "all" over a filtered list.
+      if (filter.repo !== '' && !repos.has(filter.repo)) repos.set(filter.repo, filter.repo.slice(filter.repo.indexOf(' ') + 1));
+      const total = (key) => items.filter((item) => repoKey(item) === key).length;
+      const states = STATES.map((state) => ({ ...state, count: found.filter(state.has).length })).filter(({ id, count }) => count > 0 || filter.state === id);
+      return h('div', { className: 'prd-filters', role: 'search', 'aria-label': t('filterLabel') },
+        h('div', { className: 'prd-line' },
+          h('input', { ref: searchBox, type: 'search', className: 'prd-input prd-search', value: filter.search, placeholder: t('filterSearch'), 'aria-label': t('filterSearch'), onChange: (event) => change({ search: event.target.value }) }),
+          repos.size > 1 ? h('select', { className: 'prd-input prd-repoSelect', value: filter.repo, 'aria-label': t('filterRepo'), onChange: (event) => change({ repo: event.target.value }) },
+            h('option', { value: '' }, t('filterAllRepos')),
+            [...repos].sort(([, left], [, right]) => left.localeCompare(right)).map(([key, repo]) => h('option', { key, value: key }, `${repo} (${total(key)})`))) : null),
+        h('div', { className: 'prd-line' },
+          states.map(({ id, key, count }) => h('button', {
+            key: id, type: 'button', className: 'prd-chip', 'aria-pressed': filter.state === id ? 'true' : 'false',
+            onClick: () => change({ state: filter.state === id ? '' : id }),
+          }, t(key), h('span', { className: 'prd-count' }, String(count)))),
+          h('span', { className: 'prd-hint', role: 'status' }, t('filterShown', { shown: shown.length, n: items.length })),
+          isOn(filter) ? h('button', { type: 'button', className: 'prd-chip', onClick: () => { onChange(NO_FILTER); searchBox.current?.focus?.(); } }, t('filterClear')) : null));
+    }
+
     function PullRequestRow({ item, t, now }) {
       const merge = item.status ? MERGE_META[item.status] : null;
       const review = item.reviewDecision ? REVIEW_META[item.reviewDecision] : null;
-      const drafted = item.isDraft === true || item.status === 'draft';
+      const drafted = isDraft(item);
       const checks = CHECKS_META[item.checks];
       const showMerge = item.status && item.status !== 'draft' && !(checks && SAME_AS_CHECKS[item.status] === item.checks);
       const showReview = review
@@ -738,7 +819,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'prd-rowMeta' },
             h('span', { className: 'prd-provider' }, item.hostLabel || item.hostBaseUrl || provider),
             h('span', { className: 'prd-metaSep', 'aria-hidden': true }, '·'),
-            h('span', { className: 'prd-repo' }, `${item.repo} ${item.provider === 'gitlab' ? '!' : '#'}${item.number}`),
+            h('span', { className: 'prd-repo' }, `${item.repo} ${numberOf(item)}`),
             item.author ? [
               h('span', { key: 's1', className: 'prd-metaSep', 'aria-hidden': true }, '·'),
               h('span', { key: 'a' }, t('byAuthor', { author: item.author })),
@@ -909,6 +990,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = useState(null);
       const [view, setView] = useState('list');
       const [tab, setTab] = useState('authored');
+      const [filter, setFilter] = useState(NO_FILTER);
       const [formOpen, setFormOpen] = useState(false);
       const [editingHost, setEditingHost] = useState(null);
       const [confirmingId, setConfirmingId] = useState(null);
@@ -1187,6 +1269,10 @@ window.__ModuleLoader__.load({
       }
 
       function renderTabPanel(id, panelItems, panelTruncated, emptyKey) {
+        const isFiltered = isOn(filter);
+        const found = isFiltered ? matching(panelItems, filter) : panelItems;
+        const state = STATES.find((item) => item.id === filter.state);
+        const shown = state ? found.filter(state.has) : found;
         return h('div', {
           key: id,
           ...kit.tabPanelProps('prd', id),
@@ -1203,8 +1289,13 @@ window.__ModuleLoader__.load({
           ? (usableHosts.length > 0 || errors.length === 0
             ? h('p', { className: 'prd-emptyText', role: 'status' }, t(emptyKey))
             : h('p', { className: 'prd-emptyText', role: 'status' }, t('allHostsFailed')))
-          : h('ul', { className: 'prd-list' },
-            panelItems.map((item) => h(PullRequestRow, { key: item.id, item, t, now }))));
+          : [
+            panelItems.length >= MIN_TO_FILTER || isFiltered
+              ? h(Filters, { key: 'filters', items: panelItems, found, shown, filter, onChange: setFilter, t }) : null,
+            shown.length === 0
+              ? h('p', { key: 'none', className: 'prd-emptyText' }, t('filterNone'))
+              : h('ul', { key: 'list', className: 'prd-list' }, shown.map((item) => h(PullRequestRow, { key: item.id, item, t, now }))),
+          ]);
       }
 
       let content;

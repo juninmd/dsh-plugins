@@ -214,13 +214,14 @@ export function mapGitHubReviewDecision(raw) {
   return null;
 }
 
-export function mapGitHubStatus(isDraft, mergeStateStatus, reviewDecision) {
+export function mapGitHubStatus(isDraft, mergeStateStatus, reviewDecision, checks = null) {
   if (isDraft) return 'draft';
   switch (mergeStateStatus) {
     case 'CLEAN': return 'ready';
     case 'BEHIND': return 'behind';
     case 'DIRTY': return 'conflict';
-    case 'UNSTABLE': return 'checks_failing';
+    // Also what GitHub says while the checks still run.
+    case 'UNSTABLE': return checks === 'running' ? 'checks_running' : 'checks_failing';
     case 'BLOCKED': return reviewDecision === 'REVIEW_REQUIRED' ? 'awaiting_approval' : 'blocked';
     case 'HAS_HOOKS': return 'checks_required';
     case 'DRAFT': return 'draft';
@@ -284,6 +285,7 @@ function toGitHubItem(node, host, kind, viewerLogin) {
   const isDraft = node.isDraft === true;
   const rawMerge = typeof node.mergeStateStatus === 'string' ? node.mergeStateStatus : null;
   const rawReview = typeof node.reviewDecision === 'string' ? node.reviewDecision : null;
+  const checks = checksOf(GITHUB_CHECKS, node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state);
   return {
     id: `github:${host.id}:${repository}#${number}`,
     provider: 'github',
@@ -298,9 +300,9 @@ function toGitHubItem(node, host, kind, viewerLogin) {
       ? node.author.login : kind === 'authored' ? viewerLogin : null,
     isDraft,
     reviewDecision: mapGitHubReviewDecision(rawReview),
-    status: mapGitHubStatus(isDraft, rawMerge, rawReview),
+    status: mapGitHubStatus(isDraft, rawMerge, rawReview, checks),
     statusRaw: rawMerge,
-    checks: checksOf(GITHUB_CHECKS, node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state),
+    checks,
     updatedAt: typeof node.updatedAt === 'string' ? node.updatedAt : null,
     createdAt: typeof node.createdAt === 'string' ? node.createdAt : null,
   };
