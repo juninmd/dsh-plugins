@@ -1,91 +1,85 @@
+<div align="center">
+
+<img src="grok-mode/icon.svg" alt="" width="72" height="72" />
+
 # dsh-plugins
 
-My DeepSeek Harness plugin collection.
+**Seven plugins that turn [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) into the place where your day happens.**<br/>
+Agents with memory and routines, pull requests, charts in the chat, Google Chat digests, and MCP servers.
+
+[![License](https://img.shields.io/github/license/juninmd/dsh-plugins?style=flat-square)](LICENSE)
+![Runtime dependencies: none](https://img.shields.io/badge/runtime_dependencies-none-2ea44f?style=flat-square)
+![Node.js 20.3 or newer](https://img.shields.io/badge/node-%E2%89%A5_20.3-339933?style=flat-square)
+![Interface in English and Portuguese](https://img.shields.io/badge/interface-EN_%C2%B7_PT-5b5bd6?style=flat-square)
+
+[Install](#installation) · [Plugins](#plugins) · [How it works](#how-it-works) · [Develop](#development) · [Roadmap](#roadmap)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/chat-dark.png" />
+  <img src=".github/assets/chat.png" alt="A chat where the agent answers with metrics and a chart, beside a sidebar with three agents and the panels of the plugins" width="860" />
+</picture>
+
+</div>
+
+## Installation
+
+In DeepSeek Harness 0.3.0-rc.4 or newer:
+
+1. Open **Plugins** and switch on **Custom plugin indexes** under **Experimental plugins**.
+2. In the new **Discover** tab, choose **Add index source** and paste `https://github.com/juninmd/dsh-plugins`.
+3. Press **Install** on the plugins you want, then **Enable now**.
+
+Each plugin installs alone. Discover shows **Update available** when there is a newer version. A copy linked from a local folder has to be removed before installing the listed one.
+
+Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1, on Linux.
 
 ## Plugins
 
-### [Grok mode](grok-mode/README.md)
+| Plugin | What it gives you |
+|---|---|
+| [Grok mode](grok-mode/README.md) | Your own agents, with personality, memory, voice, group chats, and routines |
+| [Pull requests](pr-dashboard/README.md) | Every open pull request of GitHub and GitLab, with CI and what is new |
+| [A2UI](a2ui-renderer/README.md) | Charts, tables, forms, and buttons that the agent draws inside the chat |
+| [Google Chat digest](google-chat-digest/README.md) | Your conversations by subject, three times a day, and what they ask of you |
+| [Connect MCP](mcp-connect/README.md) | Any MCP server, from a marketplace or from whatever its page gives you to paste |
+| [Agent Plugins](agent-plugins/README.md) | A marketplace of plugins made for Claude Code, Codex, and Cursor, and repositories of skills |
+| [MCP Client](mcp-client/README.md) | MCP `2026-07-28` with Tasks and MCP Apps |
 
-A Grok-style experience: your own agents with personality, avatar, voice, and routines in the main sidebar, plus personality modes, response styles, custom instructions, long-term memory with a private mode, and DeepSearch research reports.
+### Tour
 
-![Agents in the sidebar and an agent profile](docs/evidence/grok-mode/agents-profile-pt.png)
+| | |
+|---|---|
+| ![Three agents with avatar, style, and routines](.github/assets/grok-mode.png)<br/>**Grok mode.** Agents live in the sidebar, remember what you tell them, and hand work to each other. Routines run on a schedule, after another routine, or when the harness opens. | ![A list of 74 pull requests with search, repository menu, and state buttons](.github/assets/pull-requests.png)<br/>**Pull requests.** GitHub, GitLab, and self-managed servers in one list, with CI, search, filters, and news since your last visit. |
+| ![The to-do list of the digests beside a chat](.github/assets/google-chat.png)<br/>**Google Chat digest.** Read-only access, one summary per subject, and one list with what is waiting for you. | ![The marketplace with search, lists, and categories](.github/assets/agent-plugins.png)<br/>**Agent Plugins.** About 2,900 plugins from five public lists, and any list or repository you add. The review shows every command before anything runs. |
+| ![The marketplace of MCP servers](.github/assets/connect-mcp.png)<br/>**Connect MCP.** Pick a server from the marketplace, or paste an address, a command, or the JSON of another app. | ![A chart and metrics drawn in the chat, in the dark theme](.github/assets/chat-dark.png)<br/>**A2UI.** The answer is an interface, and a click goes back to the agent. |
 
-- **Like Grok Bot**: each agent has its own memory plus shared facts about you, live status in the sidebar (working, needs your OK, new reply), browser notifications, a primary agent that hands tasks to teammates (`agent_message`), monthly and one-time routines with run history, and pinned or hidden agents.
-- **Group chats** with 2 to 6 agents in one conversation, and **a model per agent** that leaves your default model alone.
-- **Bot settings**: a screen to create, edit, duplicate, delete, export, and import agent profiles (JSON). Tools `agent_list`, `agent_create`, `agent_update`, `agent_delete`, `agent_export`, and `agent_import` let you manage the bots from any chat.
-- **Sidebar layout**: Standard, Compact (default), or Grid, which restyle the harness's own sidebar so more chats fit.
-- **My agents**: each agent is a sidebar row with its avatar and last-message preview; its profile has chat, routines with on/off switches, suggestions, and a voice. `/agent <name>` brings one into any chat.
-- Modes: **Grok**, **Fun**, **DeepSearch**, **DeeperSearch**, and **Off**; styles: **Default**, **Concise**, **Formal**, **Socratic**.
-- Custom instructions ("what to know about you" and "how to respond"), editable memory with export, and **private mode**.
-- Commands `/grok`, `/style`, `/private`, `/remember`, `/forget`, `/memories`, `/agent`; tools `grok_mode`, `memory_remember`/`search`/`update`/`forget`, `agent_routine_create`, `agent_routine_update`, and `agent_message`.
+The screens are the real harness with sample data and a scripted model.
 
-### [Google Chat digest](google-chat-digest/README.md)
+## How it works
 
-Your Google Chat conversations summarized three times a day, by subject, in a sidebar of its own.
+Each plugin has two halves that only talk over HTTP. Tokens stay in the harness, on your computer.
 
-![A digest open beside the chat](docs/evidence/google-chat-digest/digest-pt.png)
+```mermaid
+flowchart LR
+  subgraph Browser
+    P["client.js<br/>panel"]
+  end
+  subgraph Host["DeepSeek Harness, on your computer"]
+    R["index.js<br/>routes and agent tools"]
+    C[("credential store<br/>tokens")]
+    D[("data folder<br/>state in JSON")]
+  end
+  A["Agent"] -- tool call --> R
+  P -- "authenticated route" --> R
+  R --- C
+  R --- D
+  R -- "with a deadline" --> E["GitHub · GitLab · Google Chat · MCP servers"]
+```
 
-- One button in the main sidebar, with a dot when there is a new digest.
-- Rich text, emojis, pending items, media previews, and links back to each conversation.
-- Reads through Google's Chat MCP server with read-only access; the times are yours to choose.
-
-### [Pull request dashboard](pr-dashboard/README.md)
-
-A sidebar panel that lists open pull requests you created and pull requests where your review is requested, across GitHub, GitLab, and self-managed servers (custom domains supported).
-
-- **CI status** on every pull request, and **news** since your last visit: review requested, CI failed, changes requested, approved. A dot in the sidebar and, if you allow it, a browser notification.
-- Two tabs: **Created by me** and **Review requested** (GitLab shows merge requests where you are assigned as reviewer).
-- Add servers with a URL and a personal access token. Tokens stay on the Host in the credentials store and are never returned to the browser.
-- Open PRs/MRs in a new tab; no merge/approve actions from the panel.
-- Read-only `pr_dashboard` agent tool that returns the same overview as JSON.
-- At most 300 pull requests per server per list; results cached for 60 seconds.
-
-### [A2UI Surfaces](a2ui-renderer/README.md)
-
-Declarative **Agent-to-User Interface (A2UI v0.9 / v0.9.1 / v1.0)** renderer plugin for cards, forms, lists, progress bars, and approval flows.
-
-![A chart and metrics drawn inside the chat](docs/evidence/rivals-2026-12-24/a2ui-chat-dark.png)
-
-- **Inside the chat**: surfaces appear in the agent's answer and stay there; a click goes back to the agent as your message.
-- **Charts, sortable tables, tabs, and metrics**, on top of the standard catalog.
-- Safe component catalog with zero `dangerouslySetInnerHTML`/`eval` and strict URL sanitization.
-- RFC 6901 JSON Pointer data binding with prototype-pollution guards and two-way form inputs.
-- Supports `createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`, `callRendererFunction`, and `agentFunctionResponse`.
-- Agent tools: `a2ui_render` and `a2ui_actions`.
-
-### [MCP Client (2026-07-28)](mcp-client/README.md)
-
-Stateless **Model Context Protocol (`2026-07-28`)** client plugin with optional `2025-11-25` legacy mode.
-
-- Sends `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method` per request with ETag caching and SSE response parsing.
-- **Tasks (`io.modelcontextprotocol/tasks`, SEP-2663)**: `tasks/get`, `tasks/update`, and `tasks/cancel`.
-- **MCP Apps (`io.modelcontextprotocol/ui`, SEP-1865)**: validates `ui://` and `text/html;profile=mcp-app`, rendered inside a sandboxed `<iframe>`.
-- Tokens stay in the Host `credentials` store and never reach the browser.
-- Servers can be tested, edited, and removed from the panel, with errors explained in English or Portuguese.
-- Agent tools: `mcp_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_task`, and `mcp_read_resource`.
-
-### [MCP Connect](mcp-connect/README.md)
-
-The short way to connect an MCP server: paste whatever its page gives you, and the tools reach every agent.
-
-![A pasted server, one from the catalog, and one that failed with its reason](docs/evidence/mcp-connect/servers-pt.png)
-
-- **Paste anything**: an address, an `npx`/`uvx`/`docker` command, `claude mcp add …`, a Cursor install link, or the JSON of another app. Blanks such as `<your key>` become fields.
-- **Marketplace**: 12 servers we checked, about 1,400 from GitHub's MCP Registry by stars, and the official registry with thousands more. Also **import** from Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, and Gemini CLI.
-- Finds the right path and the sign-in by itself: browser login (OAuth), token, or none.
-- Secrets go to the credential store; a local command only runs after you confirm it.
-- Connects through the harness's own MCP manager. Use **MCP Client** above for Tasks and MCP Apps.
-
-### [Agent Plugins](agent-plugins/README.md)
-
-Installs plugins of the open [Agent Plugins](https://agent-plugins.org) format, and the ones made for Claude Code, Codex, and Cursor.
-
-![Plugins installed from the AWS repository and from a folder](docs/evidence/agent-plugins/installed-pt.png)
-
-- **Marketplace** with about 2,900 plugins from the lists of Claude Code, Cursor, Codex, and AWS, and from any list you add.
-- Also from a GitHub repository, any https git address, or a local folder.
-- Brings **skills**, **MCP servers** (with browser sign-in), and **hooks** for the five events of the format.
-- Shows every command in a review, and runs nothing before you allow it. An update is reviewed again.
+- **No token reaches the browser**, a log, or a server other than the one it was saved for.
+- **No runtime dependency and no build step**: what is in the repository is what runs.
+- **Nothing from a third party runs before you review it** in Agent Plugins and Connect MCP.
+- Every text is in English and Portuguese, and the panels follow the light and dark themes.
 
 ## Roadmap
 
@@ -99,69 +93,35 @@ Proposals, most valuable first. The first three replace our own code with featur
 
 X search still needs an API or an MCP server.
 
-## Installation
+## Development
 
-From the DeepSeek Harness UI:
+Requires Node.js 20.3 or newer. There is nothing to install.
 
-1. Open **Plugins** and switch on **Custom plugin indexes** under **Experimental plugins**.
-2. In the new **Discover** tab, choose **Add index source** and paste `https://github.com/juninmd/dsh-plugins`.
-3. Press **Install** on the plugins you want, then **Enable now**.
+```bash
+npm test                       # every suite, the same command CI runs
+npm --prefix grok-mode test    # one plugin
+npm run sync                   # copy shared/ into each plugin after editing it
+npm run release-index          # list a new version in index.json
+npm run bench                  # Host hot paths; compare with the base branch
+```
 
-![The four plugins in Discover](docs/evidence/plugin-index-2026-12-22/discover-pt.png)
-
-Discover shows **Update available** when a newer version is listed. A copy linked from a local folder has to be removed before installing the listed one.
-
-To work on a plugin, link its folder from a local checkout instead:
+To work on a plugin inside your harness, link its folder:
 
 ```bash
 dsh plugin --profile web add link:/path/to/dsh-plugins/grok-mode
 ```
 
-Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1. 0.3.0-rc.4 is the oldest version MCP Connect and Agent Plugins accept. Routes use the WebServer's `auth: 'required'` admission introduced in 0.2.2.
+| Folder | What it holds |
+|---|---|
+| `<plugin>/` | One package: `index.js` for the harness, `client.js` for the browser, and its tests |
+| `shared/` | Code used by every plugin, copied into each one ([ADR 0001](docs/adr/0001-shared-kit.md)) |
+| `index.json` | What the harness reads to list and install the plugins |
+| `test/` | Contracts every plugin must keep, and the shared fakes |
+| [`homolog/`](homolog/README.md) | Runs the plugins in a real harness, with a scripted model and fake servers, without an API key |
+| `docs/adr/` | Architecture decisions |
+| `bench/` | Micro-benchmarks |
 
-## Repository layout
-
-```text
-grok-mode/               Grok-style personality, memory, and DeepSearch plugin package
-pr-dashboard/            Pull request dashboard plugin package
-a2ui-renderer/           A2UI v0.9/v0.9.1/v1.0 declarative UI renderer plugin
-google-chat-digest/      Google Chat summaries by subject, three times a day
-agent-plugins/           Installs skills, commands, MCP servers, and hooks from agent plugins
-mcp-connect/             Connects MCP servers from pasted text, a catalog, or other apps
-mcp-client/              MCP 2026-07-28 stateless client (Tasks + MCP Apps) plugin
-shared/                  Host and client code used by every plugin (copied into each one)
-scripts/                 sync-shared.mjs writes those copies; build-index.mjs updates index.json
-index.json               Plugin index the harness reads to list and install the plugins
-test/                    Contracts every plugin must keep, and the shared test fakes
-docs/adr/                Architecture decisions
-homolog/                 Scripted model for homologating the plugins inside a real harness
-bench/                   Micro-benchmarks for the Host-side hot paths
-```
-
-All plugins have zero runtime npm dependencies: the client receives React from the DeepSeek Harness module loader, and the Host uses Node's built-in `fetch` and `node:crypto`.
-
-## Development
-
-Requires Node.js 20.3 or newer; no install step is needed.
-
-Code used by more than one plugin lives in `shared/`. After changing it, run `npm run sync` to copy it into each package; `npm test` fails while a copy is out of date. The reasons are in [ADR 0001](docs/adr/0001-shared-kit.md).
-
-Run every suite with `npm test` from the repository root (this is what the `Validate` workflow runs on each pull request through `juninmd/base-actions`), or one plugin at a time:
-
-```bash
-npm test                       # every plugin, the same command CI runs
-npm --prefix pr-dashboard test
-npm --prefix a2ui-renderer test
-npm --prefix mcp-client test
-npm --prefix mcp-connect test
-npm --prefix agent-plugins test
-npm --prefix grok-mode test
-npm --prefix google-chat-digest test
-```
-
-To check the plugins inside a running DeepSeek Harness without an API key, follow [homolog/README.md](homolog/README.md).
-
-To measure the Host-side hot paths (memory search, A2UI updates, the state route the panel polls, MCP SSE parsing), run `node bench/run.mjs`; pass words to filter cases (`node bench/run.mjs a2ui`) or `--json` for machine-readable output. Run it on the base branch and on yours to compare.
+[AGENTS.md](AGENTS.md) has the code map and the rules for people and coding agents.
 
 ### Releasing a plugin
 

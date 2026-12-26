@@ -21,7 +21,7 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 
 | Plugin | Host files | What they own |
 |---|---|---|
-| `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js` | A2UI message engine and surfaces; `pointer.js` is also inlined into `client.js` |
+| `a2ui-renderer` | `index.js`, `protocol.js`, `pointer.js`, `expressions.js`, `pattern.js`, `charts.js`, `icons.js` | A2UI message engine and surfaces; every file but `index.js` and `protocol.js` is inlined into `client.js`. `pattern.js` matches the agent's regular expressions in bounded time; never build a `RegExp` from its text |
 | `agent-plugins` | `index.js`, `sources.js`, `library.js`, `marketplace.js`, `package.js`, `manifest.js`, `app-formats.js`, `files.js`, `frontmatter.js`, `components.js`, `hooks.js`, `hook-runner.js`, `tool-profiles.js` | packages of the open Agent Plugins format and of Claude Code, Codex, and Cursor (`app-formats.js`): download and review, validation, and registration of their skills, MCP servers, and hooks in the harness ([ADR 0003](docs/adr/0003-agent-plugins.md)); `marketplace.js` reads the public lists ([ADR 0006](docs/adr/0006-marketplaces.md)) |
 | `google-chat-digest` | `index.js`, `google-auth.js`, `chat.js`, `summary.js`, `media.js`, `digests.js` | Google sign-in, reads from Google's Chat MCP server, one model request without tools, and the three daily digests ([ADR 0004](docs/adr/0004-google-chat-digest.md)) |
 | `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew-base.js`, `crew.js`, `groups.js`, `models.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents", group chats, model per agent |
@@ -35,18 +35,22 @@ Routes: `/api/a2ui/*`, `/api/agent-plugins/{packages,marketplace}`, `/api/google
 
 `shared/` is the only source of code common to every plugin. `npm run sync` copies it into each plugin (`<plugin>/host-kit.js`, and a `#region shared/client-kit.js (generated …)` block in each `client.js`), because a package must install alone ([ADR 0001](docs/adr/0001-shared-kit.md)).
 
-- `shared/host-kit.js`: `createHostKit(ctx, …)` returns `route`, `tool`; also `describeError`, `sendJson`, `fetchWithDeadline` (timeout plus network `reason`), `readGrants`, `grantPayload`, `sameOrigin`, `RECORD_ID_PATTERN`, `pluginDataFile` (`$DSH_HOME/data/<plugin>/<file>`), `writeJsonAtomic` (0600 file, temp plus rename), `clientLocale` (last UI language a panel sent).
-- `shared/client-kit.js`: `requestJson`, `kitHeaders`, `kitStyles`, `createClientKit(…)` returns `errorText`, `Tabs`, `tabPanelProps`, `glyph`, `register`.
+- `shared/host-kit.js`: `createHostKit(ctx, …)` returns `route`, `tool`; also `describeError`, `sendJson`, `fetchWithDeadline` (timeout plus network `reason`), `readGrants`, `grantPayload`, `sameOrigin`, `RECORD_ID_PATTERN`, `pluginDataFile` (`$DSH_HOME/data/<plugin>/<file>`), `writeJsonAtomic` (0600 file, temp plus rename), `openStateFile` (reads a state file, and keeps a damaged one aside), `clientLocale` (last UI language a panel sent).
+- `shared/client-kit.js`: `requestJson`, `kitHeaders`, `kitStyles`, `createClientKit(…)` returns `errorText`, `Tabs`, `tabPanelProps`, `Unreadable`, `glyph`, `register`.
 
 Before writing a helper, check these two files. Logic needed by two plugins goes in `shared/`.
 
 ## Commands
 
-- `npm test`: every suite, the same command CI runs (`test/` checks the kit, package manifests, `index.json`, and that the copies are in sync).
-- `npm run sync`: rewrite the generated copies after editing `shared/` or `a2ui-renderer/pointer.js`.
-- `npm run release-index`: list a plugin's new version in `index.json`, after committing it (README, "Releasing a plugin").
-- `node bench/run.mjs [filter]`: Host hot paths; compare with the base branch.
-- `homolog/README.md`: run the plugins inside a real harness with a scripted model, no API key. Host edits need a harness restart; `client.js` edits need a page reload.
+| Command | When |
+|---|---|
+| `npm test` | Before every commit. The same command CI runs; `test/` also checks manifests, `index.json`, and that the copies are in sync |
+| `npm --prefix <plugin> test` | While working on one plugin |
+| `npm run sync` | After editing `shared/` or a file of `a2ui-renderer/` that is inlined (see the code map) |
+| `npm run release-index` | Only to publish, after committing the new `version` (README, "Releasing a plugin") |
+| `node bench/run.mjs [filter]` | When you touch a Host hot path; compare with the base branch |
+
+To see a change in the real harness without an API key, follow `homolog/README.md`: a scripted model and fake servers. Host edits need a harness restart, `client.js` edits a page reload.
 
 ## Rules
 
@@ -54,7 +58,9 @@ Before writing a helper, check these two files. Logic needed by two plugins goes
 - Register routes with `kit.route` and tools with `kit.tool`, and make outbound calls with `fetchWithDeadline`. They carry the authentication, body limits, error codes, and timeouts.
 - Tokens stay on the Host: never return, log, or send one to an origin other than the one it was saved for.
 - The Host answers failures with a stable `code` and, for network failures, a `reason`; the panel translates them (`error<Code><Reason>` keys). Add every text to both the `en` and `pt` dictionaries, placeholders and `aria-label`s included (a test checks).
-- Plugin state on disk goes through `pluginDataFile` and `writeJsonAtomic`, and `apply` accepts `config.stateFile` so tests write to a temp folder.
+- Plugin state on disk goes through `pluginDataFile` and `openStateFile` (or `writeJsonAtomic` for a file that can be rebuilt), and `apply` accepts `config.stateFile` so tests write to a temp folder.
 - Colors come from the harness theme tokens (`--dsw-alias-*`). Check panels in light and dark, and with the keyboard.
 - A bug fix comes with a test that fails without it. A new package file goes in that package's `files`.
+- A pull request that changes the look or the behavior has a print before and after, taken in the real harness and committed under `docs/evidence/<branch>/`.
+- Merging a change of `index.json` publishes. Leave `version` and `index.json` out of a pull request that is not meant to publish.
 - `index.json` is what people install from. Do not edit or repoint a version that is already listed; release a new one.
