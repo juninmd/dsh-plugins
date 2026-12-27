@@ -551,6 +551,19 @@
       },
       "versions": [
         {
+          "version": "1.5.0",
+          "publishTimestamp": 1798409211,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "524aa35a64ce8d55b6f3e7b1a4a0d73bd5331b6d",
+            "path": "pr-dashboard"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
+        {
           "version": "1.4.1",
           "publishTimestamp": 1798202829,
           "source": {
