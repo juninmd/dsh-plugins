@@ -15,7 +15,7 @@ import {
 import {
   MAX_GROUPS, MAX_GROUP_MEMBERS, MIN_GROUP_MEMBERS, createGroup, groupForSession, groupPromptText, removeGroup, updateGroup,
 } from './groups.js';
-import { createHostKit } from './host-kit.js';
+import { createHostKit, followChats } from './host-kit.js';
 import { installModels } from './models.js';
 import { commandText } from './commands.js';
 import { MODE_IDS, STYLE_IDS, personalityText } from './personas.js';
@@ -66,54 +66,23 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
   const handoffs = [];
   const kit = createHostKit(ctx, { plugin: 'grok-mode', toolError });
   const models = installModels(ctx);
-  let sessions = null;
+  const chats = followChats(ctx, 'grok-mode-crew');
   const running = new Set();
 
   if (!store.crew.seeded) store.mutateCrew((crew) => ops.seed(crew)).catch(() => {});
   else if (ops.resume(structuredClone(store.crew), startedAt) > 0) store.mutateCrew((crew) => { ops.resume(crew, startedAt); }).catch(() => {});
 
-  /* ---------- optional session controller (routines and "open chat") ---------- */
-
-  ctx.plugin({
-    name: 'grok-mode-crew-sessions',
-    inject: ['sessionController'],
-    apply(sub) {
-      sessions = sub.sessionController;
-      sub.effect(() => () => { sessions = null; }, 'grok-mode: crew session controller');
-    },
-  });
-
-  let workspaces = null;
-  ctx.plugin({
-    name: 'grok-mode-crew-workspaces',
-    inject: ['workspaceRegistry'],
-    apply(sub) {
-      workspaces = sub.workspaceRegistry;
-      sub.effect(() => () => { workspaces = null; }, 'grok-mode: crew workspace registry');
-    },
-  });
-
-  /** Where agent chats live: the configured directory, else the first Workspace, else the harness default. */
-  function sessionLocation() {
-    if (cwd) return { cwd };
-    try {
-      const first = workspaces?.list?.()[0];
-      if (first?.id) return { workspaceId: first.id };
-    } catch {
-      // fall through to the harness default directory
-    }
-    return {};
-  }
+  /* ---------- chats (routines and "open chat") ---------- */
 
   function requireSessions() {
-    if (!sessions) throw new CrewError('unavailable', 'This harness profile has no session controller, so agents cannot open sessions.');
-    return sessions;
+    if (!chats.sessions) throw new CrewError('unavailable', 'This harness profile has no session controller, so agents cannot open sessions.');
+    return chats.sessions;
   }
 
   /** Start a chat for an agent or a group and make it that owner's home chat. */
   async function newSessionFor(owner) {
     const controller = requireSessions();
-    const created = await controller.create(sessionLocation());
+    const created = await controller.create(cwd ? { cwd } : chats.location());
     const sessionId = created.sessionId;
     await store.mutateCrew((crew) => {
       const target = [...crew.agents, ...crew.groups].find((item) => item.id === owner.id);
@@ -153,7 +122,7 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
     const changed = patch.model && (patch.model.provider !== before?.provider || patch.model.model !== before?.model);
     if (changed) await models.requireListed(patch.model);
     const agent = await store.mutateCrew((crew) => ops.update(crew, id, patch));
-    if (changed && agent.homeSessionId && sessions) await useModel(agent, agent.homeSessionId);
+    if (changed && agent.homeSessionId && chats.sessions) await useModel(agent, agent.homeSessionId);
     return agent;
   }
 
@@ -289,7 +258,7 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
   let isTicking = false;
 
   async function tick() {
-    if (!sessions || isTicking) return;
+    if (!chats.sessions || isTicking) return;
     isTicking = true;
     try {
       await runStartupRoutines();
@@ -715,7 +684,7 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
     /** The agent id a session belongs to, or undefined for a plain chat. */
     agentIdFor: (sessionId) => (sessionId ? ops.agentForSession(store.crew, sessionId)?.id : undefined),
     handleAction,
-    view: () => publicCrew(store.crew, { schedulerReady: sessions !== null }),
+    view: () => publicCrew(store.crew, { schedulerReady: chats.sessions !== null }),
     tick,
   };
 }

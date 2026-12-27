@@ -237,7 +237,21 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
+      /** Follows the harness's chat navigation while it is loaded; `current()` is null without it. */
+      function followNavigation(ctx) {
+        let navigation = null;
+        ctx.plugin?.({
+          name: `${panelId}-navigation`,
+          inject: ['uiWorkspace'],
+          apply(sub) {
+            navigation = sub.uiWorkspace;
+            sub.effect(() => () => { navigation = null; }, `${panelId}: chat navigation`);
+          },
+        });
+        return () => (typeof navigation?.openSession === 'function' ? navigation : null);
+      }
+
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register, followNavigation };
     }
     /* #endregion shared/client-kit.js */
 

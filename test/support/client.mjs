@@ -84,7 +84,8 @@ function createLayout() {
   };
 }
 
-export async function loadClient(plugin) {
+/** `navigation` is the harness's `uiWorkspace`, for panels that open chats. */
+export async function loadClient(plugin, { navigation } = {}) {
   let definition;
   globalThis.window = { __ModuleLoader__: { load(value) { definition = value; } } };
   await import(`../../${plugin}/client.js?load=${Math.random()}`);
@@ -100,6 +101,9 @@ export async function loadClient(plugin) {
   const layout = createLayout();
   bundle.apply({
     layout,
+    plugin({ inject, apply }) {
+      if (navigation && inject.every((service) => service === 'uiWorkspace')) apply({ uiWorkspace: navigation, effect() {} });
+    },
     effect(callback) { disposers.push(callback()); },
     locale: {
       register(ns, locale, dictionary) {

@@ -1,6 +1,7 @@
 /**
- * A local stand-in for the GraphQL API of a GitHub Enterprise server, for
- * pr-dashboard. It serves a long list of open pull requests.
+ * A local stand-in for the API of a GitHub Enterprise server, for pr-dashboard.
+ * It serves a long list of open pull requests, and each of them in depth: a
+ * small diff, an open review thread, and the log of a failed job.
  *
  *   node homolog/fake-github.mjs   # port 4960, or FAKE_GITHUB_PORT
  *
@@ -23,6 +24,28 @@ const STATES = [
   ['DRAFT', null, 'SUCCESS', true], ['CLEAN', null, 'SUCCESS'], ['BLOCKED', 'CHANGES_REQUESTED', 'SUCCESS'], ['BEHIND', 'APPROVED', 'SUCCESS'],
 ];
 
+const PATCH = `@@ -10,7 +10,7 @@ export function freight(items) {
+   const total = items.reduce((sum, item) => sum + item.weight, 0);
+-  return Math.round(total * RATE * 100) / 100;
++  return Math.floor(total * RATE * 100) / 100;
+ }`;
+const LOG = ['npm test', '✖ freight rounds half up', '  AssertionError: Expected values to be strictly equal: 10.12 !== 10.13', '      at test/freight.test.js:18:10', '##[error]Process completed with exit code 1.', 'Post job cleanup.']
+  .map((line, index) => `2026-12-27T10:00:0${index}.0000000Z ${line}`).join('\n');
+
+/** The answer to the query of one pull request. */
+function inDepth(pull) {
+  const run = pull.commits.nodes[0].commit.statusCheckRollup;
+  const isFailing = run.state === 'FAILURE';
+  return {
+    ...pull, body: 'O frete saía com um centavo a mais.', state: 'OPEN', baseRefName: 'main', headRefName: 'frete', changedFiles: 1,
+    comments: { nodes: [] }, reviews: { nodes: [] },
+    reviewThreads: { nodes: [{ isResolved: false, path: 'src/freight.js', line: 12, comments: { nodes: [{ author: { login: 'carla' }, body: 'E quando o peso é zero?', createdAt: pull.updatedAt }] } }] },
+    commits: { nodes: [{ commit: { statusCheckRollup: { ...run, contexts: { nodes: [
+      { __typename: 'CheckRun', databaseId: 700 + pull.number, name: 'unit', conclusion: isFailing ? 'FAILURE' : 'SUCCESS', detailsUrl: pull.url, title: null, summary: null, checkSuite: { app: { slug: 'github-actions' } } },
+    ] } } } }] },
+  };
+}
+
 export function createFakeGitHub(count = 74) {
   const now = Date.now();
   const failed = new Set();
@@ -38,7 +61,14 @@ export function createFakeGitHub(count = 74) {
   };
   const list = (nodes) => ({ issueCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes });
   return createServer((req, res) => {
-    req.resume().on('end', () => {
+    let body = '';
+    req.setEncoding('utf8').on('data', (chunk) => { body += chunk; }).on('end', () => {
+      if (/\/actions\/jobs\/\d+\/logs$/.test(req.url)) return void res.end(LOG);
+      if (/\/pulls\/\d+\/files/.test(req.url)) {
+        return void res.setHeader('content-type', 'application/json').end(JSON.stringify([{ filename: 'src/freight.js', status: 'modified', additions: 1, deletions: 1, patch: PATCH }]));
+      }
+      const { number } = body.startsWith('{') ? JSON.parse(body).variables ?? {} : {};
+      if (number) return void res.setHeader('content-type', 'application/json').end(JSON.stringify({ data: { repository: { pullRequest: inDepth(pull(number, number > 100 ? 'carla' : 'antonio')) } } }));
       const [, failing] = /^\/fail\/(\d+)$/.exec(req.url) ?? [];
       if (failing) failed.add(Number(failing));
       const viewer = { login: 'antonio' };

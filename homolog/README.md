@@ -34,7 +34,7 @@ Open the printed URL, pick a workspace, and chat:
 
 ### Pull request dashboard
 
-Run `node homolog/fake-github.mjs` and add the server `http://127.0.0.1:4960` in the panel, with any token. It has 74 pull requests in seven repositories.
+Run `node homolog/fake-github.mjs` and add the server `http://127.0.0.1:4960` in the panel, with any token. It has 74 pull requests in seven repositories, and a diff and a job log for each.
 
 ### Google Chat digest
 
@@ -109,5 +109,10 @@ Twelfth run (2026-12-25, marketplaces, harness 0.3.0-rc.5), pt-BR, light, dark, 
 - Agent Plugins: searched "figma" in five lists, reviewed and installed one, and the card changed to **Installed**. Added and removed the list `wshobson/agents`; a list already there was refused.
 - 80 plugins spread over the four largest lists were downloaded for review: 76 had a part the harness can use, 3 only had parts of their app, and 1 repository was gone. Half of them took under a second.
 - MCP Connect: loaded more popular servers, searched both registries, reviewed a local command, and connected Context7 from a review and DeepWiki with one click.
+
+Thirteenth run (2026-12-27, harness 0.4.0-rc.1 and 0.3.0-rc.5), pt-BR, light, dark, and at 390px:
+- The seven plugins loaded in both, and every panel opened without an error in the page or a failed request.
+- Pull requests: **Explain the failure**, with the keyboard, opened a titled chat where the model called `pr_read` and got the diff and the log. **Review with the agent** chose the workspace `catalogo` for `loja/catalogo`, though it was not the first.
+- Outside the harness, `detail.js` read a merge request of the real gitlab.com, the log of a real GitHub Actions failure was cut at its error, and the GraphQL query was validated against GitHub's published schema.
 
 Screenshots: [`docs/evidence`](../docs/evidence).

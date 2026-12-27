@@ -227,7 +227,21 @@ window.__ModuleLoader__.load({
         return t;
       }
 
-      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register };
+      /** Follows the harness's chat navigation while it is loaded; `current()` is null without it. */
+      function followNavigation(ctx) {
+        let navigation = null;
+        ctx.plugin?.({
+          name: `${panelId}-navigation`,
+          inject: ['uiWorkspace'],
+          apply(sub) {
+            navigation = sub.uiWorkspace;
+            sub.effect(() => () => { navigation = null; }, `${panelId}: chat navigation`);
+          },
+        });
+        return () => (typeof navigation?.openSession === 'function' ? navigation : null);
+      }
+
+      return { errorText, Tabs, tabPanelProps, Unreadable, glyph, register, followNavigation };
     }
     /* #endregion shared/client-kit.js */
 
@@ -961,7 +975,7 @@ window.__ModuleLoader__.load({
 
     const AGENT_PANEL_PREFIX = 'grok-agent-';
     const agentPanelId = (agentId) => `${AGENT_PANEL_PREFIX}${agentId}`;
-    let navigation = null;
+    let navigation = () => null;
 
     /** One crew snapshot shared by the sidebar rows, trailing previews, and panels. */
     const crewStore = { data: null, memories: [], listeners: new Set(), inflight: null, etag: null };
@@ -1113,8 +1127,8 @@ window.__ModuleLoader__.load({
     }
     let getService = () => null;
     function workspaceNavigation() {
-      const nav = navigation || getService('uiWorkspace');
-      return nav && typeof nav.openSession === 'function' ? nav : null;
+      const nav = navigation() || getService('uiWorkspace');
+      return typeof nav?.openSession === 'function' ? nav : null;
     }
     function openSession(sessionId) {
       const nav = workspaceNavigation();
@@ -2395,16 +2409,7 @@ label.grk-btn:focus-within { outline: 2px solid var(--dsw-alias-brand-primary); 
         notifyText = t;
 
         getService = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) || null : null; } catch { return null; } };
-        if (typeof ctx.plugin === 'function') {
-          ctx.plugin({
-            name: 'grok-mode-navigation',
-            inject: ['uiWorkspace'],
-            apply(sub) {
-              navigation = sub.uiWorkspace;
-              sub.effect(() => () => { navigation = null; }, 'grok-mode: workspace navigation');
-            },
-          });
-        }
+        navigation = kit.followNavigation(ctx);
         if (typeof ctx.plugin === 'function') {
           // Live status (working, waiting for an OK, unread) comes from the harness's own session status table.
           // Its service key is `uiSession:sessionStatus` since 0.4 and `uiSession.sessionStatus` before; follow whichever comes first.

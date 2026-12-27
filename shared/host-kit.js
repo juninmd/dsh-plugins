@@ -327,3 +327,36 @@ export function openStateFile(file, { plugin, parse, logger }) {
     },
   };
 }
+
+/**
+ * The harness's chats, followed while they are loaded: a profile without a Web UI has neither service.
+ *
+ * @returns `sessions` (the session controller, or null) and `location(wanted)`, the argument for `sessions.create`:
+ *   the Workspace whose title `wanted` accepts, else the first one, else the harness's default folder.
+ */
+export function followChats(ctx, plugin) {
+  const chats = {
+    sessions: null,
+    workspaces: null,
+    location(wanted) {
+      try {
+        const list = chats.workspaces?.list?.() ?? [];
+        const chosen = (wanted && list.find(({ title }) => wanted(String(title ?? '')))) || list[0];
+        return chosen?.id ? { workspaceId: chosen.id } : {};
+      } catch {
+        return {}; // the registry is still starting
+      }
+    },
+  };
+  for (const [key, service] of [['sessions', 'sessionController'], ['workspaces', 'workspaceRegistry']]) {
+    ctx.plugin({
+      name: `${plugin}-${key}`,
+      inject: [service],
+      apply(sub) {
+        chats[key] = sub[service];
+        sub.effect(() => () => { chats[key] = null; }, `${plugin}: ${service}`);
+      },
+    });
+  }
+  return chats;
+}
