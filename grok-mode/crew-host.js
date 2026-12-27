@@ -109,11 +109,31 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
     }
   }
 
+  /** Whether the home chat takes typing. An empty chat outside every Workspace does not: the harness asks for a Workspace instead. */
+  async function isUsable(sessionId, workspaces) {
+    if (cwd || !workspaces || workspaces.some(({ sessionIds }) => sessionIds?.includes(sessionId))) return true;
+    try {
+      const { items } = await requireSessions().list({}, AbortSignal.timeout(10_000));
+      return items.find((item) => item.sessionId === sessionId)?.blank !== true;
+    } catch (error) {
+      ctx.logger?.debug?.('grok-mode: could not list the chats: %s', error?.message ?? error);
+      return true;
+    }
+  }
+
+  /** The chat the user goes to in order to type: the home chat, or a new one. */
+  async function openToType(owner, fresh) {
+    requireSessions();
+    const workspaces = chats.workspaceList();
+    if (!fresh && owner.homeSessionId && await isUsable(owner.homeSessionId, workspaces)) return { sessionId: owner.homeSessionId, created: false };
+    if (!cwd && workspaces?.length === 0) throw new CrewError('no_workspace', 'Add a workspace first: a new chat needs one.');
+    return { sessionId: await newSessionFor(owner), created: true };
+  }
+
   async function openGroup(groupId, { fresh = false } = {}) {
     const group = store.crew.groups.find((g) => g.id === groupId);
     if (!group) throw new CrewError('not_found', `No group with id ${groupId}.`);
-    if (group.homeSessionId && !fresh) return { sessionId: group.homeSessionId, created: false };
-    return { sessionId: await newSessionFor(group), created: true };
+    return openToType(group, fresh);
   }
 
   /** Save an agent from the panel; a new model also takes effect in the agent's current chat. */
@@ -126,9 +146,15 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
     return agent;
   }
 
-  async function openAgent(agentId, { fresh = false } = {}) {
+  function requireAgent(agentId) {
     const agent = store.crew.agents.find((a) => a.id === agentId);
     if (!agent) throw new CrewError('not_found', `No agent with id ${agentId}.`);
+    return agent;
+  }
+
+  /** The chat that gets a message from here, which works in any folder. */
+  async function openAgent(agentId, { fresh = false } = {}) {
+    const agent = requireAgent(agentId);
     if (agent.homeSessionId && !fresh) return { sessionId: agent.homeSessionId, created: false };
     return { sessionId: await newSessionFor(agent), created: true };
   }
@@ -673,7 +699,7 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
       case 'open-group':
         return await openGroup(String(body.id), { fresh: body.fresh === true });
       case 'open-agent':
-        return await openAgent(String(body.agentId), { fresh: body.fresh === true });
+        return await openToType(requireAgent(String(body.agentId)), body.fresh === true);
       default:
         return undefined;
     }
