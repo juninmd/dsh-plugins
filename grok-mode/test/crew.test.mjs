@@ -22,8 +22,8 @@ function fakeSessions() {
   };
 }
 
-async function setup({ sessions } = {}) {
-  const env = createHost({ sessions });
+async function setup({ sessions, workspaces } = {}) {
+  const env = createHost({ sessions, workspaces });
   const file = join(mkdtempSync(join(tmpdir(), 'grok-crew-')), 'state.json');
   apply(env.ctx, { stateFile: file });
   await flush();
@@ -223,6 +223,35 @@ test('open-agent creates one titled home session and reuses it; run-routine prom
   const saved = JSON.parse(readFileSync(file, 'utf8'));
   assert.ok(saved.crew.agents[0].routines[0].lastRunAt);
   assert.equal(saved.crew.bindings['s-new-1'], mika.id);
+});
+
+test('an agent opened before there is a workspace is not left in a chat that takes no typing', async () => {
+  const sessions = fakeSessions();
+  const workspaces = [];
+  const blank = new Set();
+  sessions.list = async () => ({ items: ['s-new-1', 's-new-2', 's-new-3'].map((sessionId) => ({ sessionId, blank: blank.has(sessionId) })) });
+  const { call } = await setup({ sessions, workspaces });
+  const mika = (await call()).body.crew.agents[0];
+  const open = () => call({ action: 'open-agent', agentId: mika.id });
+
+  const refused = await open();
+  assert.deepEqual([refused.status, refused.body.error.code], [409, 'no_workspace']);
+  assert.deepEqual(sessions.calls.create, []);
+
+  // A message from the panel is sent from here, so it needs no workspace, and its chat can go on.
+  const asked = await call({ action: 'ask-agent', agentId: mika.id, text: 'oi' });
+  assert.equal((await open()).body.sessionId, asked.body.sessionId);
+
+  // An empty home chat of version 1.6.0 or older gives way once there is a workspace.
+  blank.add(asked.body.sessionId);
+  workspaces.push({ id: 'w1', title: 'notes', sessionIds: [] });
+  const replaced = await open();
+  assert.deepEqual([replaced.body.created, sessions.calls.create.at(-1)], [true, { workspaceId: 'w1' }]);
+
+  // The new one is just as empty, and stays: it is in the workspace.
+  blank.add(replaced.body.sessionId);
+  workspaces[0].sessionIds.push(replaced.body.sessionId);
+  assert.deepEqual([(await open()).body.sessionId, sessions.calls.create.length], [replaced.body.sessionId, 2]);
 });
 
 test('without a session controller, opening an agent reports 503', async () => {

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
-/** Context with in-memory services. `sessions` mounts a session controller, `workspaces` a list of `{ id, title }`, `llm` a model catalog; `rejection` emulates harnesses before 0.2.2. */
+/** Context with in-memory services. `sessions` mounts a session controller, `workspaces` a list of `{ id, title, sessionIds }`, `llm` a model catalog; `rejection` emulates harnesses before 0.2.2. */
 export function createHost({ sessions, workspaces, llm, rejection } = {}) {
   const env = {
     records: new Map(), routes: new Map(), tools: new Map(), sections: new Map(),

@@ -115,4 +115,7 @@ Thirteenth run (2026-12-27, harness 0.4.0-rc.1 and 0.3.0-rc.5), pt-BR, light, da
 - Pull requests: **Explain the failure**, with the keyboard, opened a titled chat where the model called `pr_read` and got the diff and the log. **Review with the agent** chose the workspace `catalogo` for `loja/catalogo`, though it was not the first.
 - Outside the harness, `detail.js` read a merge request of the real gitlab.com, the log of a real GitHub Actions failure was cut at its error, and the GraphQL query was validated against GitHub's published schema.
 
+Fourteenth run (2026-12-27, grok-mode without a workspace, harness 0.4.0-rc.1 and 0.3.0-rc.5), from an empty profile, pt-BR:
+- Found and fixed: **Chat** on an agent before any workspace existed opened an empty chat that took no typing, and it stayed the agent's chat after a workspace was added. The panel now asks for the workspace first, and a chat left like that by an older version is replaced.
+
 Screenshots: [`docs/evidence`](../docs/evidence).

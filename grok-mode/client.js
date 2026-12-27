@@ -258,6 +258,7 @@ window.__ModuleLoader__.load({
       errorNotFound: 'This item no longer exists. Reload the page.',
       errorPrivateMode: 'Private mode is on, so memories cannot change.',
       errorUnavailable: 'This harness profile cannot open sessions for agents.',
+      errorNoWorkspace: 'To chat, first add a workspace: the folder button beside Workspaces, in the sidebar. Then open the chat again.',
       modesHeading: 'Personality',
       modesHelp: 'Applies to every session from the next reply. Also: /grok fun in the chat.',
       mode_grok: 'Grok',
@@ -545,6 +546,7 @@ window.__ModuleLoader__.load({
       errorNotFound: 'Este item não existe mais. Recarregue a página.',
       errorPrivateMode: 'O modo privado está ligado, então as memórias não podem mudar.',
       errorUnavailable: 'Este perfil do harness não consegue abrir sessões para os agentes.',
+      errorNoWorkspace: 'Para conversar, adicione antes um espaço de trabalho: o botão de pasta ao lado de Espaços de trabalho, na barra lateral. Depois abra a conversa de novo.',
       modesHeading: 'Personalidade',
       modesHelp: 'Vale para todas as sessões a partir da próxima resposta. Também: /grok fun no chat.',
       mode_grok: 'Grok',
@@ -1610,7 +1612,7 @@ window.__ModuleLoader__.load({
           if (after) await after(result);
           return result;
         } catch (failure) {
-          setError(`${t('saveFailed')} ${kit.errorText(failure, t)}`);
+          setError(failure.code === 'no_workspace' ? kit.errorText(failure, t) : `${t('saveFailed')} ${kit.errorText(failure, t)}`);
           return null;
         } finally {
           setBusy('');
