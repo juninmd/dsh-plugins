@@ -248,7 +248,7 @@ async function readGitHub(host, repo, number, fetchImpl, signal) {
   };
 }
 
-const countLines = (diff, sign) => (String(diff ?? '').match(new RegExp(`^\\${sign}`, 'gm')) ?? []).length;
+const countLines = (diff, sign) => String(diff ?? '').split('\n').filter((line) => line.startsWith(sign)).length;
 
 function gitlabFiles(project, headers, number, fetchImpl, signal) {
   return readPages((page) => `${project}/merge_requests/${number}/diffs?per_page=${PAGE_SIZE}&page=${page}`, headers, 'GitLab', fetchImpl, signal)
