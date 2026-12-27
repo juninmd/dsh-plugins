@@ -13,6 +13,7 @@
  *   sidebar shows the agent as working.
  * - A hand-off from another agent (`↪ Name: …`) is acknowledged in character.
  *
+ * - A task from the Pull requests panel makes it call `pr_read`.
  * - A request of google-chat-digest gets topics about the conversations of
  *   `fake-google.mjs`, plus a picture and a link the plugin must drop.
  *
@@ -61,6 +62,9 @@ export function script(payload) {
     const call = part.type === 'text' ? part.text.match(/^CALL (\w+) (\{.*\})\s*$/s) : null;
     if (call) return [{ type: 'tool_use', name: call[1], input: JSON.parse(call[2]) }];
   }
+  // A button of the Pull requests panel names the tool and its arguments.
+  const pull = pending.map((part) => part.text?.match(/pr_read \(repo "(.+?)", number (\d+), hostId "(.+?)"\)/)).find(Boolean);
+  if (pull && (payload.tools ?? []).some(({ name }) => name === 'pr_read')) return [{ type: 'tool_use', name: 'pr_read', input: { repo: pull[1], number: Number(pull[2]), hostId: pull[3] } }];
   if (JSON.stringify(payload).includes('You write a digest of a person')) return [{ type: 'text', text: chatDigest(pending) }];
   const system = Array.isArray(payload.system) ? payload.system.map((b) => b.text || '').join('\n') : String(payload.system || '');
   const persona = system.match(/# You are (.+?) \(grok-mode agent\)(?:\nRole: (.+?)\.\n)?/);

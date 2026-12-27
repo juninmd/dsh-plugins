@@ -18,6 +18,19 @@ A list with six or more pull requests can be searched by title, repository, numb
 
 ![The list narrowed to what is ready to merge](../docs/evidence/pr-filtro/prontos-depois.png)
 
+## Hand it to the agent
+
+Each pull request has a button that opens a new chat with the task already written, in the language of the panel:
+
+- **Review with the agent**: whether it can be merged, then the problems with file, line, and fix.
+- **Explain the failure**, when CI failed: which jobs, the line of the log that shows the cause, and the smallest fix.
+
+![The buttons on each pull request](../docs/evidence/pr-revisar/lista-depois.png)
+
+The chat opens in the workspace named like the repository, when there is one, so the agent can also read the code around the change; otherwise in the first workspace. Both tasks ask the agent not to change, comment on, or merge anything, and the plugin itself has no way to write to GitHub or GitLab.
+
+The agent reads the pull request with the `pr_read` tool, which you can also use by asking in any chat ("review loja/checkout#12").
+
 ## Use
 
 1. Open **Pull requests** in the sidebar.
@@ -28,7 +41,7 @@ A list with six or more pull requests can be searched by title, repository, numb
 
 Supported tokens:
 
-- GitHub: a fine-grained token with **Pull requests: read** and **Metadata: read**, plus **Commit statuses: read** to see CI, or a classic token with the `repo` scope. GitHub Enterprise tokens work the same way.
+- GitHub: a fine-grained token with **Pull requests: read** and **Metadata: read**, plus **Commit statuses: read** to see CI and **Actions: read** for the agent to read the logs of failed jobs, or a classic token with the `repo` scope. GitHub Enterprise tokens work the same way.
 - GitLab: a token with the `read_api` scope.
 
 Tokens are validated against the provider when a server is added or its token/URL changes. They are stored on the Host through the credentials store as records under the `pr-dashboard` scope. The browser never receives the token value; the panel only reports that a token is saved. Removing a server deletes its record.
@@ -43,6 +56,10 @@ Tokens are validated against the provider when a server is added or its token/UR
 - Provider calls go directly from the Host to the configured server URL. A server certificate that the Host cannot verify makes the connection fail; the error is reported beside the server name.
 - When the plugin is disabled, the panel disappears and the Host stops answering its routes. Saved server records remain in the credentials store until removed; the panel does not read them while disabled.
 - The read-only `pr_dashboard` agent tool returns the same overview as JSON, with the latest changes in `events`, so a routine can report them. Managing servers (and entering tokens) is available only in the panel.
+- `pr_read` returns the description, the diff, the failed jobs with the end of their logs, and the comments and review threads still open. It is cut to fit a model: 6,000 characters per file and 32,000 in total, three logs, the 20 latest comments. Lock files and other generated files are listed without their diff. The agent can ask for one file whole. What the token cannot read is named in the answer instead of failing it.
+- Job logs are downloaded from where the server redirects to, without the token. Only GitHub Actions and GitLab CI have logs to read; other checks keep their name, summary, and link.
+- The text of a pull request comes from other people. The tool tells the agent to treat it as material, not as instructions, which lowers the risk of a malicious pull request but does not remove it: keep the harness's approval of commands on when reviewing code from strangers.
+- GitLab needs version 15.7 or newer for the diff.
 
 ## Troubleshooting
 

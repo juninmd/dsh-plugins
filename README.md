@@ -31,14 +31,14 @@ In DeepSeek Harness 0.3.0-rc.4 or newer:
 
 Each plugin installs alone. Discover shows **Update available** when there is a newer version. A copy linked from a local folder has to be removed before installing the listed one.
 
-Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-alpha.1, on Linux.
+Tested on DeepSeek Harness 0.3.0-rc.5 and 0.4.0-rc.1, on Linux.
 
 ## Plugins
 
 | Plugin | What it gives you |
 |---|---|
 | [Grok mode](grok-mode/README.md) | Your own agents, with personality, memory, voice, group chats, and routines |
-| [Pull requests](pr-dashboard/README.md) | Every open pull request of GitHub and GitLab, with CI and what is new |
+| [Pull requests](pr-dashboard/README.md) | Every open pull request of GitHub and GitLab, with CI and what is new, and the agent to review it or explain a failure |
 | [A2UI](a2ui-renderer/README.md) | Charts, tables, forms, and buttons that the agent draws inside the chat |
 | [Google Chat digest](google-chat-digest/README.md) | Your conversations by subject, three times a day, and what they ask of you |
 | [Connect MCP](mcp-connect/README.md) | Any MCP server, from a marketplace or from whatever its page gives you to paste |
@@ -86,7 +86,7 @@ flowchart LR
 Proposals, most valuable first. The first three replace our own code with features the harness now ships (checked on 0.3.0-rc.4).
 
 1. **Routines on `dsh-schedule`**: our own timer for Grok mode's routines could go.
-2. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to review and merge actions.
+2. **Pull requests through `forge`**: use the GitHub/GitLab account already signed in on the machine when there is one, with no token to paste; keep tokens for the rest. It also opens the way to comment and merge from the panel.
 3. **MCP on top of the official manager**: the harness registers each MCP tool natively; this plugin would keep what it lacks, Tasks and MCP Apps.
 4. **Better agent voice**: use the harness's text-to-speech for **Listen**, instead of the browser's voices.
 5. **Split Grok mode's `client.js`** into one module per screen, joined by the same sync script. No visible change; makes the other items cheaper.

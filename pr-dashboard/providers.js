@@ -11,8 +11,8 @@ import { fetchWithDeadline } from './host-kit.js';
 export const SCOPE = 'pr-dashboard';
 export const MAX_ITEMS_PER_LIST = 300;
 
-const PAGE_SIZE = 100;
-const MAX_PAGES = 3;
+export const PAGE_SIZE = 100;
+export const MAX_PAGES = 3;
 const REQUEST_TIMEOUT_MS = 15_000;
 const USER_AGENT = 'dsh-pr-dashboard';
 
@@ -92,7 +92,7 @@ export function hostIdFor(provider, baseUrl) {
   return id;
 }
 
-function profileFor(provider, baseUrl) {
+export function profileFor(provider, baseUrl) {
   const url = new URL(baseUrl);
   if (provider === 'github') {
     const root = url.pathname === '' || url.pathname === '/';
@@ -110,7 +110,7 @@ function profileFor(provider, baseUrl) {
   return { apiBase: `${baseUrl}/api/v4` };
 }
 
-function githubHeaders(token) {
+export function githubHeaders(token) {
   return {
     authorization: `Bearer ${token}`,
     accept: 'application/vnd.github+json',
@@ -119,7 +119,7 @@ function githubHeaders(token) {
   };
 }
 
-function gitlabHeaders(token) {
+export function gitlabHeaders(token) {
   return {
     'private-token': token,
     accept: 'application/json',
@@ -127,7 +127,7 @@ function gitlabHeaders(token) {
   };
 }
 
-function statusError(response) {
+export function statusError(response) {
   const status = response.status;
   if (status === 401) {
     return new ProviderError('unauthorized', 'The provider refused the token (401). Check the token and its scopes.');
@@ -167,11 +167,11 @@ async function readJson(response, label) {
   }
 }
 
-function exchange(url, init, fetchImpl, signal, consume) {
+export function exchange(url, init, fetchImpl, signal, consume) {
   return fetchWithDeadline(url, init, { ErrorClass: ProviderError, timeoutMs: REQUEST_TIMEOUT_MS, signal, fetchImpl }, consume);
 }
 
-async function requestJson(url, init, fetchImpl, signal, label) {
+export async function requestJson(url, init, fetchImpl, signal, label) {
   return exchange(url, init, fetchImpl, signal, async (response) => {
     if (!response.ok) throw statusError(response);
     return readJson(response, label);
@@ -259,13 +259,13 @@ export function mapGitLabStatus(draft, raw) {
   }
 }
 
-const GITHUB_CHECKS = { SUCCESS: 'passing', FAILURE: 'failing', ERROR: 'failing', PENDING: 'running', EXPECTED: 'running' };
-const GITLAB_CHECKS = {
+export const GITHUB_CHECKS = { SUCCESS: 'passing', FAILURE: 'failing', ERROR: 'failing', PENDING: 'running', EXPECTED: 'running' };
+export const GITLAB_CHECKS = {
   SUCCESS: 'passing', FAILED: 'failing', RUNNING: 'running', PENDING: 'running', CREATED: 'running', PREPARING: 'running',
   WAITING_FOR_RESOURCE: 'running', WAITING_FOR_CALLBACK: 'running',
 };
 /** The result of CI, or null without one; a cancelled or manual pipeline says nothing about the code. */
-const checksOf = (table, raw) => (typeof raw === 'string' && Object.hasOwn(table, raw) ? table[raw] : null);
+export const checksOf = (table, raw) => (typeof raw === 'string' && Object.hasOwn(table, raw) ? table[raw] : null);
 
 function gitlabRepo(mr) {
   const references = mr && typeof mr === 'object' && mr.references && typeof mr.references === 'object'
@@ -373,7 +373,7 @@ const GITHUB_MORE_QUERY = `
   }
 `;
 
-async function githubGraphql(host, token, query, variables, fetchImpl, signal) {
+export async function githubGraphql(host, token, query, variables, fetchImpl, signal) {
   const { graphqlUrl } = profileFor('github', host.baseUrl);
   const body = await exchange(graphqlUrl, {
     method: 'POST',

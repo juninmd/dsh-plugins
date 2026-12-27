@@ -27,16 +27,16 @@ agent  --tool call-->  kit.tool (index.js, Host)  -- same functions as the route
 | `grok-mode` | `index.js`, `personas.js`, `store.js`, `commands.js`, `crew-base.js`, `crew.js`, `groups.js`, `models.js`, `crew-host.js` | personality prompt, memories in one state file, slash commands, "my agents", group chats, model per agent |
 | `mcp-client` | `index.js`, `protocol.js`, `task-store.js` | MCP servers as credential records, stateless MCP calls, tracked Tasks file |
 | `mcp-connect` | `index.js`, `command.js`, `parse.js`, `draft.js`, `detect.js`, `catalog.js`, `registry.js`, `sources.js`, `servers.js` | pasted text to a draft without secrets, sign-in detection, and registrations in the harness's `mcpManager` ([ADR 0002](docs/adr/0002-mcp-connect.md)) |
-| `pr-dashboard` | `index.js`, `providers.js`, `changes.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters |
+| `pr-dashboard` | `index.js`, `providers.js`, `changes.js`, `detail.js`, `tasks.js` | forge hosts as credential records, GitHub / GHE / GitLab adapters; `detail.js` reads one pull request for the agent (`pr_read`), `tasks.js` has the messages of the buttons that open a chat |
 
-Routes: `/api/a2ui/*`, `/api/agent-plugins/{packages,marketplace}`, `/api/google-chat-digest/{state,digest}`, `/api/grok-mode/state`, `/api/mcp/{servers,tools,call,tasks,resources}`, `/api/mcp-connect/{servers,drafts}`, `/api/pr-dashboard/{hosts,overview}`.
+Routes: `/api/a2ui/*`, `/api/agent-plugins/{packages,marketplace}`, `/api/google-chat-digest/{state,digest}`, `/api/grok-mode/state`, `/api/mcp/{servers,tools,call,tasks,resources}`, `/api/mcp-connect/{servers,drafts}`, `/api/pr-dashboard/{hosts,overview,tasks}`.
 
 ## Shared kit
 
 `shared/` is the only source of code common to every plugin. `npm run sync` copies it into each plugin (`<plugin>/host-kit.js`, and a `#region shared/client-kit.js (generated …)` block in each `client.js`), because a package must install alone ([ADR 0001](docs/adr/0001-shared-kit.md)).
 
-- `shared/host-kit.js`: `createHostKit(ctx, …)` returns `route`, `tool`; also `describeError`, `sendJson`, `fetchWithDeadline` (timeout plus network `reason`), `readGrants`, `grantPayload`, `sameOrigin`, `RECORD_ID_PATTERN`, `pluginDataFile` (`$DSH_HOME/data/<plugin>/<file>`), `writeJsonAtomic` (0600 file, temp plus rename), `openStateFile` (reads a state file, and keeps a damaged one aside), `clientLocale` (last UI language a panel sent).
-- `shared/client-kit.js`: `requestJson`, `kitHeaders`, `kitStyles`, `createClientKit(…)` returns `errorText`, `Tabs`, `tabPanelProps`, `Unreadable`, `glyph`, `register`.
+- `shared/host-kit.js`: `createHostKit(ctx, …)` returns `route`, `tool`; also `describeError`, `sendJson`, `fetchWithDeadline` (timeout plus network `reason`), `readGrants`, `grantPayload`, `sameOrigin`, `RECORD_ID_PATTERN`, `pluginDataFile` (`$DSH_HOME/data/<plugin>/<file>`), `writeJsonAtomic` (0600 file, temp plus rename), `openStateFile` (reads a state file, and keeps a damaged one aside), `clientLocale` (last UI language a panel sent), `followChats` (session controller and Workspaces, to open chats).
+- `shared/client-kit.js`: `requestJson`, `kitHeaders`, `kitStyles`, `createClientKit(…)` returns `errorText`, `Tabs`, `tabPanelProps`, `Unreadable`, `glyph`, `register`, `followNavigation` (go to a chat).
 
 Before writing a helper, check these two files. Logic needed by two plugins goes in `shared/`.
 
