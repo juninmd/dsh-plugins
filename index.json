@@ -283,6 +283,19 @@
       },
       "versions": [
         {
+          "version": "1.6.1",
+          "publishTimestamp": 1798410475,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juninmd/dsh-plugins",
+            "commit": "5de03802b978266c94c5c18cedaffc5693d94f66",
+            "path": "grok-mode"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        },
+        {
           "version": "1.6.0",
           "publishTimestamp": 1798237730,
           "source": {
