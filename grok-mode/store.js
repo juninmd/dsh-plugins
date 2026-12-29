@@ -152,10 +152,13 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     writeJsonAtomic(file, state);
   }
 
+  /** Descending ISO-8601 UTC timestamp order without locale overhead. */
+  const compareDesc = (a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0);
+
   /** Apply `mutate` to a copy, persist it, then publish; failures leave state unchanged. */
-  function commit(mutate) {
+  function commit(mutate, cloneState = structuredClone) {
     const run = queue.then(() => {
-      const next = structuredClone(state);
+      const next = cloneState(state);
       const result = mutate(next);
       const previous = state;
       state = next;
@@ -172,19 +175,22 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     return run;
   }
 
+  const cloneShallow = (s) => ({ ...s });
+  const cloneCrew = (s) => ({ ...s, crew: structuredClone(s.crew) });
+  const cloneInstructions = (s) => ({ ...s, instructions: { ...s.instructions } });
+  const cloneMemories = (s) => ({ ...s, memories: s.memories.slice() });
+
   function snapshot() {
     return structuredClone(state);
   }
 
-  // Token sets keyed by memory content, so a search does not re-normalize every memory.
-  const tokenCache = new Map();
+  // Token sets keyed by immutable memory object, so searches avoid re-normalizing and string key allocations.
+  const tokenCache = new WeakMap();
   function memoryTokens(memory) {
-    const key = `${memory.text}\u0000${memory.tags.join('\u0000')}`;
-    let have = tokenCache.get(key);
+    let have = tokenCache.get(memory);
     if (have === undefined) {
-      if (tokenCache.size >= MAX_MEMORIES * 2) tokenCache.clear();
       have = new Set([...tokens(memory.text), ...memory.tags.flatMap(tokens)]);
-      tokenCache.set(key, have);
+      tokenCache.set(memory, have);
     }
     return have;
   }
@@ -197,7 +203,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
   function search(query, limit = 10, { agentId } = {}) {
     const max = Math.max(1, Math.min(50, Number.isInteger(limit) ? limit : 10));
     const wanted = tokens(query ?? '');
-    const ordered = [...visibleMemories(state.memories, agentId)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const ordered = [...visibleMemories(state.memories, agentId)].sort(compareDesc);
     if (wanted.length === 0) return ordered.slice(0, max).map((m) => ({ ...m, score: 0 }));
     const scored = [];
     for (const memory of ordered) {
@@ -209,7 +215,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
       }
       if (hits > 0) scored.push({ ...memory, score: Math.round((hits / wanted.length) * 100) / 100 });
     }
-    scored.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt));
+    scored.sort((a, b) => b.score - a.score || compareDesc(a, b));
     return scored.slice(0, max);
   }
 
@@ -226,7 +232,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     get crew() { return state.crew; },
     /** Run `fn(crew)` on a draft copy of the crew and persist it; throws leave state unchanged. */
     mutateCrew(fn) {
-      return commit((next) => fn(next.crew));
+      return commit((next) => fn(next.crew), cloneCrew);
     },
     snapshot,
     search,
@@ -236,19 +242,19 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
     },
     setMode(mode) {
       if (!isMode(mode)) throw new StoreError('invalid_mode', `Unknown mode "${mode}".`);
-      return commit((next) => { next.mode = mode; return mode; });
+      return commit((next) => { next.mode = mode; return mode; }, cloneShallow);
     },
     setFollowUps(value) {
       if (typeof value !== 'boolean') throw new StoreError('bad_request', 'followUps must be a boolean.');
-      return commit((next) => { next.followUps = value; return value; });
+      return commit((next) => { next.followUps = value; return value; }, cloneShallow);
     },
     setStyle(style) {
       if (!isStyle(style)) throw new StoreError('invalid_style', `Unknown style "${style}".`);
-      return commit((next) => { next.style = style; return style; });
+      return commit((next) => { next.style = style; return style; }, cloneShallow);
     },
     setPrivateMode(value) {
       if (typeof value !== 'boolean') throw new StoreError('bad_request', 'privateMode must be a boolean.');
-      return commit((next) => { next.privateMode = value; return value; });
+      return commit((next) => { next.privateMode = value; return value; }, cloneShallow);
     },
     setInstructions({ about, respond } = {}) {
       const patch = {};
@@ -261,7 +267,7 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         }
         patch[key] = trimmed;
       }
-      return commit((next) => { Object.assign(next.instructions, patch); return { ...next.instructions }; });
+      return commit((next) => { Object.assign(next.instructions, patch); return { ...next.instructions }; }, cloneInstructions);
     },
     update(id, { text, tags } = {}) {
       const clean = text === undefined ? undefined : cleanText(text);
@@ -270,13 +276,18 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         return Promise.reject(new StoreError('bad_request', `Memory text is longer than ${MAX_MEMORY_CHARS} characters.`));
       }
       return commit((next) => {
-        const memory = next.memories.find((m) => m.id === id);
-        if (!memory) throw new StoreError('not_found', `No memory with id ${id}.`);
-        if (clean !== undefined) memory.text = clean;
-        if (tags !== undefined) memory.tags = cleanTags(tags);
-        memory.updatedAt = now().toISOString();
+        const index = next.memories.findIndex((m) => m.id === id);
+        if (index === -1) throw new StoreError('not_found', `No memory with id ${id}.`);
+        const prev = next.memories[index];
+        const memory = {
+          ...prev,
+          text: clean !== undefined ? clean : prev.text,
+          tags: tags !== undefined ? cleanTags(tags) : prev.tags,
+          updatedAt: now().toISOString(),
+        };
+        next.memories[index] = memory;
         return { ...memory };
-      });
+      }, cloneMemories);
     },
     /** Save a memory; `agentId` keeps it in that agent's own memory instead of the shared one. */
     remember(text, tags, { agentId = null } = {}) {
@@ -291,21 +302,26 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
       return commit((next) => {
         const at = now().toISOString();
         const key = clean.toLowerCase();
-        const existing = next.memories.find((m) => m.text.toLowerCase() === key && m.agentId === owner);
-        if (existing) {
-          existing.updatedAt = at;
-          existing.tags = [...new Set([...existing.tags, ...cleanedTags])].slice(0, MAX_TAGS);
-          return { memory: { ...existing }, created: false };
+        const existingIndex = next.memories.findIndex((m) => m.text.toLowerCase() === key && m.agentId === owner);
+        if (existingIndex !== -1) {
+          const prev = next.memories[existingIndex];
+          const updated = {
+            ...prev,
+            updatedAt: at,
+            tags: [...new Set([...prev.tags, ...cleanedTags])].slice(0, MAX_TAGS),
+          };
+          next.memories[existingIndex] = updated;
+          return { memory: { ...updated }, created: false };
         }
         const memory = { id: `m_${randomBytes(4).toString('hex')}`, text: clean, tags: cleanedTags, createdAt: at, updatedAt: at, agentId: owner };
         next.memories.unshift(memory);
         let evicted = null;
         if (next.memories.length > MAX_MEMORIES) {
-          next.memories.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+          next.memories.sort(compareDesc);
           evicted = next.memories.pop();
         }
         return { memory: { ...memory }, created: true, evicted };
-      });
+      }, cloneMemories);
     },
     forget(id) {
       if (typeof id !== 'string' || id === '') return Promise.reject(new StoreError('bad_request', 'Memory id is required.'));
@@ -314,19 +330,19 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         if (index === -1) throw new StoreError('not_found', `No memory with id ${id}.`);
         const [removed] = next.memories.splice(index, 1);
         return removed;
-      });
+      }, cloneMemories);
     },
     /** Move a memory between an agent's own memory and the shared one. */
     setOwner(id, agentId) {
       const owner = cleanAgentId(agentId);
       if (agentId !== null && owner === null) return Promise.reject(new StoreError('bad_request', 'agentId must be an agent id or null.'));
       return commit((next) => {
-        const memory = next.memories.find((m) => m.id === id);
-        if (!memory) throw new StoreError('not_found', `No memory with id ${id}.`);
-        memory.agentId = owner;
-        memory.updatedAt = now().toISOString();
+        const index = next.memories.findIndex((m) => m.id === id);
+        if (index === -1) throw new StoreError('not_found', `No memory with id ${id}.`);
+        const memory = { ...next.memories[index], agentId: owner, updatedAt: now().toISOString() };
+        next.memories[index] = memory;
         return { ...memory };
-      });
+      }, cloneMemories);
     },
     /** Drop an agent's own memories, as when the agent is deleted. */
     forgetAgent(agentId) {
@@ -334,14 +350,14 @@ export function createStore({ file = defaultStateFile(), now = () => new Date() 
         const before = next.memories.length;
         next.memories = next.memories.filter((m) => m.agentId !== agentId);
         return before - next.memories.length;
-      });
+      }, cloneShallow);
     },
     clear() {
       return commit((next) => {
         const count = next.memories.length;
         next.memories = [];
         return count;
-      });
+      }, cloneShallow);
     },
   };
 }

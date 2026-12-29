@@ -229,3 +229,30 @@ test('the panel learns where the unreadable agents and memories went', async () 
   await env.call('POST', STATE_PATH, { action: 'set-mode', mode: 'fun' });
   assert.equal(readFileSync(unreadable.file, 'utf8'), '{"memories": [');
 });
+
+test('GET /state caches its ETag across unchanged polls and invalidates on every state change', async () => {
+  const { call } = setup();
+  await new Promise(setImmediate);
+  const first = await call('GET', STATE_PATH);
+  assert.equal(first.statusCode, 200);
+  const etag = first.headers.etag;
+  assert.ok(etag);
+
+  const poll = await call('GET', STATE_PATH, undefined, { 'if-none-match': etag });
+  assert.equal(poll.statusCode, 304);
+  assert.equal(poll.headers.etag, etag);
+  assert.equal(poll.body, '');
+
+  await call('POST', STATE_PATH, { action: 'set-mode', mode: 'fun' });
+  const afterMode = await call('GET', STATE_PATH, undefined, { 'if-none-match': etag });
+  assert.equal(afterMode.statusCode, 200);
+  assert.notEqual(afterMode.headers.etag, etag);
+  assert.equal(afterMode.json().mode, 'fun');
+
+  const etag2 = afterMode.headers.etag;
+  await call('POST', STATE_PATH, { action: 'remember', text: 'Drinks coffee black' });
+  const afterMemory = await call('GET', STATE_PATH, undefined, { 'if-none-match': etag2 });
+  assert.equal(afterMemory.statusCode, 200);
+  assert.notEqual(afterMemory.headers.etag, etag2);
+  assert.equal(afterMemory.json().memories.length, 1);
+});

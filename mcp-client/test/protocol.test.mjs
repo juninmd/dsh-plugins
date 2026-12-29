@@ -332,3 +332,21 @@ test('a tool has longer to answer than the other requests, and still has an end'
   await assert.rejects(patient.listTools(plainServer), { code: 'timeout' });
   await assert.rejects(createMcpClient({ fetchImpl, callTimeoutMs: 20 }).callTool(plainServer, 'slow'), { code: 'timeout' });
 });
+
+test('parseRpcBody scans SSE in one pass across CRLF, [DONE], malformed events, and stops at matching id', () => {
+  const stream = [
+    'event: message',
+    'data: not-json',
+    '',
+    '  data: [DONE]',
+    'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}',
+    'data: {"jsonrpc":"2.0","id":7,"result":{"ok":true}}',
+    'data: {"jsonrpc":"2.0","id":99,"result":{"ok":false}}',
+    'data: {broken',
+  ].join('\r\n');
+  assert.deepEqual(parseRpcBody(stream, 'text/event-stream; charset=utf-8', 7), {
+    jsonrpc: '2.0',
+    id: 7,
+    result: { ok: true },
+  });
+});

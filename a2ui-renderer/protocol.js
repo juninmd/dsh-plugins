@@ -243,7 +243,8 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       rootId: surface.components[surface.rootId] ? surface.rootId : Object.keys(surface.components)[0] ?? surface.rootId,
       declaredRoot: surface.rootId,
       components: Object.values(surface.components),
-      dataModel: structuredClone(surface.dataModel),
+      // dataModel is replaced via copy-on-write (setPointer/deletePointer) and cloned on write in createSurface/recordAction.
+      dataModel: surface.dataModel,
       createdAt: surface.createdAt,
       updatedAt: surface.updatedAt,
       resetAt: surface.resetAt,

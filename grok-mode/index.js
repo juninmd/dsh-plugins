@@ -36,7 +36,7 @@ export function memoryContextText(memories) {
   if (!Array.isArray(memories) || memories.length === 0) return '';
   const lines = [];
   let size = 0;
-  const ordered = [...memories].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const ordered = [...memories].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
   for (const memory of ordered.slice(0, CONTEXT_MAX_MEMORIES)) {
     const tags = memory.tags.length > 0 ? ` (${memory.tags.join(', ')})` : '';
     const line = `- [${memory.id}] ${memory.text}${tags}`;
@@ -293,11 +293,22 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  let cachedState = null;
+  store.onChange(() => { cachedState = null; });
+
+  function getCachedState() {
+    const ready = crew ? crew.schedulerReady() : null;
+    if (cachedState && cachedState.schedulerReady === ready) return cachedState;
+    const body = JSON.stringify({ ok: true, ...publicState(store, crew) });
+    const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+    cachedState = { body, etag, schedulerReady: ready };
+    return cachedState;
+  }
+
   kit.route(STATE_PATH, {
     GET: ({ req, res }) => {
       // The panel polls this route; an unchanged state answers 304 so the browser skips the body and the re-render.
-      const body = JSON.stringify({ ok: true, ...publicState(store, crew) });
-      const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+      const { body, etag } = getCachedState();
       res.setHeader('etag', etag);
       res.setHeader('cache-control', 'no-cache');
       if (req.headers?.['if-none-match'] === etag) {

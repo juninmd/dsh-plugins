@@ -60,7 +60,19 @@ function cleanAvatar(value, name) {
 
 /** Parse "HH:MM" into minutes after midnight, or null. */
 export function parseTime(value) {
-  const match = typeof value === 'string' ? value.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/) : null;
+  if (typeof value !== 'string') return null;
+  if (value.length === 5 && value.charCodeAt(2) === 58) {
+    const h1 = value.charCodeAt(0) - 48;
+    const h2 = value.charCodeAt(1) - 48;
+    const m1 = value.charCodeAt(3) - 48;
+    const m2 = value.charCodeAt(4) - 48;
+    if (h1 >= 0 && h1 <= 2 && h2 >= 0 && h2 <= 9 && m1 >= 0 && m1 <= 5 && m2 >= 0 && m2 <= 9) {
+      const hour = h1 * 10 + h2;
+      if (hour < 24) return hour * 60 + m1 * 10 + m2;
+    }
+    return null;
+  }
+  const match = value.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
@@ -563,10 +575,15 @@ export function createCrewOps(now = () => new Date()) {
     },
     /** Routines whose latest scheduled time has not run yet, including one missed while the harness was closed. */
     dueRoutines(crew, date = now()) {
-      return crew.agents.flatMap((agent) => agent.routines.flatMap((routine) => {
-        const slot = routine.enabled && routine.since ? lastSlot(routine, date) : null;
-        return slot && slot > new Date(routine.since) ? [{ agent, routine, slot }] : [];
-      }));
+      const due = [];
+      for (const agent of crew.agents) {
+        for (const routine of agent.routines) {
+          if (!routine.enabled || !routine.since) continue;
+          const slot = lastSlot(routine, date);
+          if (slot && slot.getTime() > Date.parse(routine.since)) due.push({ agent, routine, slot });
+        }
+      }
+      return due;
     },
   };
 }
