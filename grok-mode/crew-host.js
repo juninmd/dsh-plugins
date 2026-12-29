@@ -711,6 +711,7 @@ export function installCrew(ctx, store, { now = () => new Date(), startedAt = ne
     agentIdFor: (sessionId) => (sessionId ? ops.agentForSession(store.crew, sessionId)?.id : undefined),
     handleAction,
     view: () => publicCrew(store.crew, { schedulerReady: chats.sessions !== null }),
+    schedulerReady: () => chats.sessions !== null,
     tick,
   };
 }

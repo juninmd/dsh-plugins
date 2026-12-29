@@ -278,3 +278,16 @@ test('updates in the same millisecond still have their own time', (t) => {
   assert.equal(new Set(times).size, 3);
   assert.deepEqual([...times].sort(), times);
 });
+
+test('dataModel snapshots stay isolated via copy-on-write without cloning unchanged subtrees', () => {
+  const input = { rows: [{ id: 1 }, { id: 2 }], form: { name: 'a' } };
+  const store = createA2UIStore();
+  const created = store.applyMessage({ createSurface: { surfaceId: 's', dataModel: input } });
+  input.form.name = 'mutated-input';
+  assert.equal(created.surface.dataModel.form.name, 'a');
+
+  const updated = store.applyMessage({ updateDataModel: { surfaceId: 's', path: '/form/name', value: 'b' } });
+  assert.equal(created.surface.dataModel.form.name, 'a');
+  assert.equal(updated.surface.dataModel.form.name, 'b');
+  assert.equal(created.surface.dataModel.rows, updated.surface.dataModel.rows);
+});

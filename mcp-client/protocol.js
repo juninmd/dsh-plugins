@@ -172,25 +172,29 @@ export function parseRpcBody(text, contentType, expectedId) {
   }
 
   if (ct.includes('text/event-stream')) {
-    const dataLines = [];
-    for (const rawLine of trimmed.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (line.startsWith('data:')) {
-        const chunk = line.slice(5).trim();
-        if (chunk !== '' && chunk !== '[DONE]') dataLines.push(chunk);
-      }
-    }
     let fallback = null;
-    for (const payload of dataLines) {
-      let msg;
-      try {
-        msg = JSON.parse(payload);
-      } catch {
-        continue;
+    let pos = 0;
+    const len = trimmed.length;
+    while (pos < len) {
+      let end = trimmed.indexOf('\n', pos);
+      if (end === -1) end = len;
+      const lineEnd = end > pos && trimmed.charCodeAt(end - 1) === 13 ? end - 1 : end;
+      let start = pos;
+      while (start < lineEnd && trimmed.charCodeAt(start) <= 32) start += 1;
+      pos = end + 1;
+      if (trimmed.startsWith('data:', start)) {
+        const chunk = trimmed.slice(start + 5, lineEnd).trim();
+        if (chunk === '' || chunk === '[DONE]') continue;
+        let msg;
+        try {
+          msg = JSON.parse(chunk);
+        } catch {
+          continue;
+        }
+        if (!msg || typeof msg !== 'object') continue;
+        if (msg.id === expectedId) return msg;
+        if ('result' in msg || 'error' in msg) fallback = msg;
       }
-      if (!msg || typeof msg !== 'object') continue;
-      if (msg.id === expectedId) return msg;
-      if ('result' in msg || 'error' in msg) fallback = msg;
     }
     if (fallback) return fallback;
     throw new McpClientError('invalid_sse', 'No JSON-RPC response found in event stream.');
