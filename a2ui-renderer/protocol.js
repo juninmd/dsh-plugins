@@ -152,27 +152,28 @@ function normalizeComponent(raw) {
   // Support both flat v0.9/v1.0 `{ id, component: "Button", label: ... }`
   // and wrapped `{ id, component: { Button: { label: ... } } }`.
   let type;
-  let props = {};
+  let result;
   if (typeof raw.component === 'string') {
     type = raw.component;
-    props = { ...raw };
-    delete props.id;
-    delete props.component;
-  } else if (isPlainObject(raw.component)) {
+    if (!ALLOWED_COMPONENTS.has(type)) {
+      throw new A2UIProtocolError('unsupported_component', `Unsupported component type "${type}".`);
+    }
+    return { ...raw, id, component: type };
+  }
+  if (isPlainObject(raw.component)) {
     const keys = Object.keys(raw.component);
     if (keys.length !== 1) {
       throw new A2UIProtocolError('invalid_component', `Component "${id}" wrapper must have exactly one component key.`);
     }
     type = keys[0];
+    if (!ALLOWED_COMPONENTS.has(type)) {
+      throw new A2UIProtocolError('unsupported_component', `Unsupported component type "${type}".`);
+    }
     const inner = raw.component[type];
-    props = isPlainObject(inner) ? { ...inner } : {};
-  } else {
-    throw new A2UIProtocolError('invalid_component', `Component "${id}" is missing a valid component type.`);
+    result = isPlainObject(inner) ? { ...inner, id, component: type } : { id, component: type };
+    return result;
   }
-  if (!ALLOWED_COMPONENTS.has(type)) {
-    throw new A2UIProtocolError('unsupported_component', `Unsupported component type "${type}".`);
-  }
-  return { id, component: type, ...props };
+  throw new A2UIProtocolError('invalid_component', `Component "${id}" is missing a valid component type.`);
 }
 
 /**
@@ -306,10 +307,17 @@ export function createA2UIStore({ functions = createDefaultFunctionRegistry(), n
       // Validate the whole batch first so a bad component leaves the surface untouched.
       const incoming = payload.components.map(normalizeComponent);
       let surface = surfaces.get(surfaceId);
-      const known = new Set(Object.keys(surface ? surface.components : {}));
-      for (const comp of incoming) known.add(comp.id);
-      if (known.size > MAX_COMPONENTS_PER_SURFACE) {
-        throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+      const existing = surface ? surface.components : null;
+      let total = existing ? Object.keys(existing).length : 0;
+      const added = new Set();
+      for (const comp of incoming) {
+        if ((!existing || !Object.hasOwn(existing, comp.id)) && !added.has(comp.id)) {
+          added.add(comp.id);
+          total += 1;
+          if (total > MAX_COMPONENTS_PER_SURFACE) {
+            throw new A2UIProtocolError('component_limit', `Surface "${surfaceId}" reached ${MAX_COMPONENTS_PER_SURFACE} components.`);
+          }
+        }
       }
       if (!surface) {
         makeRoom();

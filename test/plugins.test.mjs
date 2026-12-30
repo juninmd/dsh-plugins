@@ -80,3 +80,13 @@ test('panel placeholders and accessible labels go through the dictionaries', () 
     assert.deepEqual(literals.map((match) => match[0]), [], `${plugin}: use t('…') for user-facing text`);
   }
 });
+
+test('shared kit styles provide container-query responsiveness and reduced-motion-safe micro-animations', async () => {
+  const { kitStyles } = await import('../shared/client-kit.js');
+  const css = kitStyles('tst');
+  assert.match(css, /container-type:\s*inline-size/);
+  assert.match(css, /@container\s*\(max-width:\s*520px\)/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*no-preference\)/);
+  assert.match(css, /transition:/);
+  assert.match(css, /overscroll-behavior-x:\s*contain/);
+});
